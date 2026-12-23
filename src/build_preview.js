@@ -193,9 +193,9 @@ const viewerScript = `
     uniform sampler2D uShadowMap;
     uniform int uShadeMode; // 0 = studio clay, 1 = joint map, 2 = wire overlay
     uniform vec3 uJointColor;
-    uniform vec3 uMatColor[5];
-    uniform float uMatRough[5];
-    uniform float uMatMetal[5];
+    uniform vec3 uMatColor[3];
+    uniform float uMatRough[3];
+    uniform float uMatMetal[3];
     uniform int uIsWire;
 
     out vec4 fragColor;
@@ -268,7 +268,7 @@ const viewerScript = `
         return;
       }
 
-      int mid = clamp(int(floor(vMatId + 0.5)), 0, 4);
+      int mid = clamp(int(floor(vMatId + 0.5)), 0, 2);
       vec3 albedo = uMatColor[mid];
       float rough = uMatRough[mid];
       float metal = uMatMetal[mid];
@@ -479,10 +479,10 @@ const viewerScript = `
     return entry;
   }
 
-  // ---- Material uniform arrays ----
-  const matColors = new Float32Array(15);
-  const matRough = new Float32Array(5);
-  const matMetal = new Float32Array(5);
+  // ---- Material uniform arrays (3 unarmed Body-kun materials) ----
+  const matColors = new Float32Array(9);
+  const matRough = new Float32Array(3);
+  const matMetal = new Float32Array(3);
   MATERIALS.forEach((m, i) => {
     matColors[i * 3 + 0] = m.baseColor[0];
     matColors[i * 3 + 1] = m.baseColor[1];
@@ -504,7 +504,6 @@ const viewerScript = `
   let state = {
     pose: 'reference',
     finish: 'gray',
-    katana: true,
     shade: 0, // 0 clay, 1 joint map, 2 wire
     az: CAM_PRESETS.ref.az,
     el: CAM_PRESETS.ref.el,
@@ -516,12 +515,9 @@ const viewerScript = `
   function applyFinish(finish) {
     state.finish = finish;
     if (finish === 'black') {
-      // Official Bandai S.H.Figuarts Solid Black Body-kun (satin obsidian plastic)
       matColors[0] = 0.024; matColors[1] = 0.026; matColors[2] = 0.030; matRough[0] = 0.34; matMetal[0] = 0.08;
       matColors[3] = 0.016; matColors[4] = 0.018; matColors[5] = 0.022; matRough[1] = 0.30; matMetal[1] = 0.08;
       matColors[6] = 0.007; matColors[7] = 0.008; matColors[8] = 0.010; matRough[2] = 0.72; matMetal[2] = 0.00;
-      matColors[9] = 0.16;  matColors[10] = 0.17; matColors[11] = 0.19; matRough[3] = 0.28; matMetal[3] = 0.36;
-      matColors[12] = 0.03; matColors[13] = 0.03; matColors[14] = 0.035; matRough[4] = 0.56; matMetal[4] = 0.10;
     } else {
       MATERIALS.forEach((m, i) => {
         matColors[i * 3 + 0] = m.baseColor[0];
@@ -540,7 +536,7 @@ const viewerScript = `
   const lightVP = m4.multiply(lightProj, lightView);
 
   function rebuildFigure() {
-    state.fig = createBodyKun(state.pose, { showKatana: state.katana });
+    state.fig = createBodyKun(state.pose);
     for (const n of state.fig.nodes) uploadMesh(n.mesh);
     const s = state.fig.stats;
     document.getElementById('statReadout').textContent =
@@ -740,8 +736,6 @@ const viewerScript = `
   document.querySelectorAll('[data-pose]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.pose = btn.dataset.pose;
-      state.katana = (state.pose === 'reference' || state.pose === 'action');
-      document.getElementById('btnKatana').classList.toggle('active', state.katana);
       setActive('[data-pose]', btn);
       rebuildFigure();
     });
@@ -783,12 +777,6 @@ const viewerScript = `
       renderThumbnails();
       renderMain();
     });
-  });
-
-  document.getElementById('btnKatana').addEventListener('click', (e) => {
-    state.katana = !state.katana;
-    e.currentTarget.classList.toggle('active', state.katana);
-    rebuildFigure();
   });
 
   window.addEventListener('resize', renderMain);
@@ -960,8 +948,6 @@ const html = `<!doctype html>
       <button class="pill active" data-pose="reference">Reference</button>
       <button class="pill" data-pose="standing">Standing</button>
       <button class="pill" data-pose="apose">A-Pose</button>
-      <button class="pill" data-pose="action">Guard</button>
-      <button class="pill active" id="btnKatana">Katana</button>
     </div>
     <div class="ctrl-group">
       <button class="pill active" data-finish="gray">Gray</button>

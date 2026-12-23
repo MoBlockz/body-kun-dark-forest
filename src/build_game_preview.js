@@ -1,4 +1,4 @@
-// Bundles the entire WebGL2 HDR 3D game into a self-contained game-preview.html
+// Bundles the pitch-black midnight Samurai Jack WebGL2 HDR game into game-preview.html
 // (zero external URLs, T3 html_render compliant fixed-height layout, synchronous opening frame).
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -20,19 +20,19 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Body-kun // Dark Misty Forest — Interactive 3D Game</title>
+<title>Body-kun // Midnight Woods — Pitch-Black HDR WebGL2 Game</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0;
     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-    color: var(--foreground, #e6eeea);
+    color: var(--foreground, #e6eef8);
   }
   .wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; }
   .viewport {
     position: relative; width: 100%; height: 500px;
     border-radius: var(--radius, 10px); overflow: hidden;
-    border: 1px solid var(--border, #26302d); background: #0d1211;
+    border: 1px solid var(--border, #1e2633); background: #020305;
   }
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   #gameCanvas:active { cursor: grabbing; }
@@ -41,14 +41,14 @@ const html = `<!doctype html>
     display: flex; justify-content: space-between; align-items: center; pointer-events: none;
   }
   .badge {
-    background: rgba(10,15,14,0.62); border: 1px solid rgba(190,212,200,0.18);
+    background: rgba(3,6,11,0.70); border: 1px solid rgba(185,208,238,0.20);
     backdrop-filter: blur(6px); padding: 4px 9px; border-radius: 7px;
-    font-size: 11px; color: #e4ede8; display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: #e6eef8; display: flex; align-items: center; gap: 8px;
   }
-  .badge strong { letter-spacing: 0.05em; }
+  .badge strong { letter-spacing: 0.06em; }
   .hud-hint {
-    position: absolute; bottom: 8px; left: 10px; font-size: 10.5px; color: #dce7e1;
-    background: rgba(10,15,14,0.62); backdrop-filter: blur(6px);
+    position: absolute; bottom: 8px; left: 10px; font-size: 10.5px; color: #dce7f5;
+    background: rgba(3,6,11,0.68); backdrop-filter: blur(6px);
     padding: 3px 8px; border-radius: 6px; pointer-events: none;
   }
   .controls {
@@ -64,8 +64,8 @@ const html = `<!doctype html>
   }
   button.pill:hover { background: var(--secondary, #e9ecf0); }
   button.pill.active {
-    background: var(--primary, #1f2825); color: var(--primary-foreground, #ffffff);
-    border-color: var(--primary, #1f2825);
+    background: var(--primary, #121923); color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #121923);
   }
   #errBox {
     display: none; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
@@ -80,23 +80,18 @@ const html = `<!doctype html>
   <div class="viewport">
     <canvas id="gameCanvas" width="712" height="500"></canvas>
     <div class="hud-top">
-      <div class="badge"><strong>BODY-KUN // DARK WOODS</strong><span id="hudState">IDLE</span></div>
+      <div class="badge"><strong>BODY-KUN // MIDNIGHT WOODS</strong><span id="hudState">IDLE</span></div>
       <div class="badge"><span id="hudFps">-- FPS</span></div>
     </div>
-    <div class="hud-hint">Click + WASD move · Shift sprint · Space jump / double-jump · Drag look · E slash · B gray/black</div>
+    <div class="hud-hint">Click + WASD move · Shift sprint · Space jump / double-jump · Drag look · B gray/black · R reset</div>
   </div>
   <div class="controls">
     <div class="ctrl-group">
       <button class="pill active" data-finish="gray">Gray</button>
       <button class="pill" data-finish="black">Black</button>
-      <button class="pill active" id="btnKatana">Katana</button>
-      <button class="pill" id="btnSlash">Slash</button>
       <button class="pill" id="btnReset">Reset</button>
     </div>
     <div class="ctrl-group">
-      <button class="pill active" data-mood="mist">Deep Mist</button>
-      <button class="pill" data-mood="twilight">Twilight</button>
-      <button class="pill" data-mood="dawn">Dawn</button>
       <button class="pill active" data-qual="ultra">Ultra</button>
       <button class="pill" data-qual="high">High</button>
       <button class="pill" data-qual="perf">Perf</button>

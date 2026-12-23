@@ -2,14 +2,14 @@
 
 import { TAU, PI, clamp, lerp, smoothstep, v3, makeBasisFromUp, m4 } from './math.js';
 
-// Shared material palette across WebGL2 PBR preview and glTF 2.0 export (true linear albedos)
+// Shared unarmed Body-kun material palette across WebGL2 PBR preview and glTF 2.0 export (true linear albedos)
 export const MATERIALS = [
   {
     id: 0,
     name: 'BodyKun_PVC_Shell',
-    baseColor: [0.235, 0.245, 0.265], // True Bandai cool medium-gray matte PVC (linear)
-    srgbHex: '#84888e',
-    roughness: 0.55,
+    baseColor: [0.24, 0.25, 0.27], // True Bandai cool medium-gray matte PVC (linear)
+    srgbHex: '#868990',
+    roughness: 0.52,
     metallic: 0.02,
   },
   {
@@ -17,32 +17,16 @@ export const MATERIALS = [
     name: 'BodyKun_Joint_Hardware',
     baseColor: [0.13, 0.14, 0.16], // Darker satin joint hardware
     srgbHex: '#63676e',
-    roughness: 0.48,
+    roughness: 0.46,
     metallic: 0.06,
   },
   {
     id: 2,
     name: 'BodyKun_Socket_Interior',
-    baseColor: [0.035, 0.038, 0.044], // Deep recessed joint cavities
-    srgbHex: '#313439',
+    baseColor: [0.032, 0.035, 0.042], // Deep recessed joint cavities
+    srgbHex: '#2e3137',
     roughness: 0.82,
     metallic: 0.0,
-  },
-  {
-    id: 3,
-    name: 'Katana_Blade',
-    baseColor: [0.21, 0.22, 0.245], // Satin steel-gray blade
-    srgbHex: '#7e8289',
-    roughness: 0.30,
-    metallic: 0.34,
-  },
-  {
-    id: 4,
-    name: 'Katana_Fittings_Wrap',
-    baseColor: [0.11, 0.12, 0.135], // Tsuka-ito wrap & tsuba
-    srgbHex: '#5c6067',
-    roughness: 0.62,
-    metallic: 0.08,
   },
 ];
 

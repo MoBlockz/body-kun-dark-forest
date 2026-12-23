@@ -1,6 +1,6 @@
-# Body-kun // Dark Misty Forest
+# Body-kun // Midnight Woods
 
-A high-graphics, zero-dependency **WebGL2 HDR** third-person 3D game where you run, sprint, jump, double-jump, climb mossy boulders/logs, and swing a katana as a fully articulated **Bandai S.H.Figuarts Male Body-kun (Gray & Solid Black Ver.)** inside a dark, atmospheric misty forest.
+A pitch-black midnight **WebGL2 HDR** third-person 3D game inspired by *Samurai Jack*'s stark chiaroscuro atmosphere. Run, sprint, leap, and double-jump unarmed through a rain-drenched dark forest as a 32-joint articulated **Bandai S.H.Figuarts Male Body-kun (Gray & Solid Black Ver.)**.
 
 **Play Live:** https://ty-robb.github.io/body-kun-dark-forest/
 
@@ -10,28 +10,28 @@ A high-graphics, zero-dependency **WebGL2 HDR** third-person 3D game where you r
 |---|---|
 | `WASD` / Arrow Keys | Move (camera-relative) |
 | `Shift` | Sprint (with dynamic FOV boost) |
-| `Space` | Variable-height jump & mid-air double-jump |
+| `Space` | Soaring variable-height jump & aerial double-jump |
 | Mouse / Drag | Orbit camera (pointer lock on click, drag fallback) |
 | Scroll | Zoom camera distance |
-| `Left Click` / `E` | Katana slash flourish |
 | `B` | Toggle `Gray Ver.` / `Solid Black Ver.` |
-| `F` | Toggle katana equipped / unarmed |
-| `1` / `2` / `3` | Atmosphere (`Deep Mist` / `Moonlit Twilight` / `Silver Dawn`) |
 | `G` | Graphics quality (`Ultra` / `High` / `Perf`) |
-| `M` | Toggle procedural forest wind & foley audio |
-| `R` | Reset position to the misty trail start |
+| `M` | Toggle procedural midnight rain, wind & footstep audio |
+| `R` | Reset position to the trail start |
 
-## Rendering & Architecture
+## Visuals & Engine
 
-- **Pure WebGL2 + Vanilla ES Modules** (zero build step, zero external CDNs or asset dependencies).
-- **Dual Shadow Maps**: `2048×2048` static forest shadow map with procedural foliage alpha-cutout (`discard;`) + `1024×1024` dynamic player shadow map following Body-kun every frame.
-- **HDR Offscreen Pipeline & Bloom**: `RGBA16F` (with automatic `RGBA8` fallback) → bright-pass extraction → separable 9-tap Gaussian blur → ACES filmic tone mapping → vignette & film grain.
-- **Atmospheric Dark Forest**: Displaced `104×104` woodland trail with specular mud puddles, tangent-plane-perturbed 3D bark & mossy boulder micro-normals, wind-swaying alpha-cutout pine needles / serrated bipinnate ferns / canopy leaf sprays, layered height fog with `fogStart`, and 12-step Interleaved Gradient Noise volumetric god-rays.
-- **33-Joint Articulated Body-kun**: Real-time procedural animation (breathing idle, walk/run/sprint stride with toe push-off, coyote time + jump buffer, double-jump tuck, landing squash, and diagonal katana slash) updating transforms on GPU-resident meshes with zero geometry rebuilds.
-- **Procedural Web Audio**: Synthesized forest breeze, footsteps, jumps, landing thuds, and katana whoosh.
+- **Always Pitch-Black Night**: Deep ink-black shadows & distant fog swallowing the woods beneath a giant luminous silver full moon with subtle lunar craters and twinkling stars.
+- **Samurai Jack Chiaroscuro**: High-contrast stark silver moonlight, razor-sharp Fresnel silver rim lighting on Body-kun and wet bark, and 16-step Interleaved Gradient Noise volumetric silver moonbeams.
+- **High-Graphics WebGL2 HDR Pipeline**:
+  - Dual shadow maps: `2048×2048` static alpha-cutout forest + `1024×1024` dynamic player shadow map.
+  - Readable `DEPTH_COMPONENT24` depth texture + 8-tap rotated-spiral contact **SSAO**.
+  - **2-level wide separable Gaussian HDR bloom** (`RGBA16F` with `RGBA8` fallback), ACES filmic tone mapping, subtle chromatic aberration, cinema vignette & night film grain.
+  - **Animated raindrop puddle ripples**, slanted falling silver night rain streaks, wet scaly bark & boulder tangent-plane micro-normals, wind-swaying alpha-cutout pine needles & serrated ferns.
+- **Unarmed 32-Joint Body-kun**: Zero sword; full real-time procedural martial-arts idle, sprint stride with toe push-off, soaring leap, double-jump tuck, and landing squash.
+- **Procedural Web Audio**: Continuous midnight rain & wind ambience, wet footsteps, jump whooshes, and landing thuds.
 
 ## Standalone Viewers & 3D Assets
 
-- `preview.html` — Articulated Male Body-kun studio viewer
+- `preview.html` — Unarmed Male Body-kun studio viewer
 - `forest-preview.html` — Dark Misty Forest environment viewer
 - `body-kun-reference.glb`, `body-kun-apose.glb`, `dark-forest.glb` — Exported binary glTF 2.0 assets

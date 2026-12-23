@@ -866,10 +866,8 @@ function buildWrist() {
   return mb;
 }
 
-// Sculpted palm + 5 multi-phalanx fingers (open relaxed, weapon-gripping, OR clenched fist)
 function buildHand(sgn, style = 'open') {
   const mb = new MeshBuilder(`hand_${sgn > 0 ? 'L' : 'R'}_${style}`);
-  const isGrip = style === 'grip';
   const isFist = style === 'fist';
   const HS = 1.14; // +14% larger hands matching all 3 Bandai photos
 
@@ -877,7 +875,7 @@ function buildHand(sgn, style = 'open') {
   loftShell(mb, {
     rings: 18,
     segs: 28,
-    center: (v) => [0, -v * 0.068 * HS, (isGrip || isFist ? -0.003 * v : 0.002 * Math.sin(v * PI)) * HS],
+    center: (v) => [0, -v * 0.068 * HS, (isFist ? -0.003 * v : 0.002 * Math.sin(v * PI)) * HS],
     frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
     radius: (th, v) => {
       const rx = evalCurve([
@@ -961,27 +959,8 @@ function buildHand(sgn, style = 'open') {
       -sgn,
       -0.55
     );
-  } else if (isGrip) {
-    const fSpecs = [
-      { z: 0.024, lens: [0.032, 0.024, 0.018], rads: [0.0088, 0.0082, 0.0074, 0.0062], curls: [1.32, 1.38, 1.10] },
-      { z: 0.007, lens: [0.035, 0.026, 0.019], rads: [0.0092, 0.0086, 0.0077, 0.0064], curls: [1.36, 1.42, 1.12] },
-      { z: -0.010, lens: [0.033, 0.024, 0.018], rads: [0.0088, 0.0082, 0.0073, 0.0061], curls: [1.38, 1.40, 1.12] },
-      { z: -0.026, lens: [0.027, 0.020, 0.015], rads: [0.0078, 0.0072, 0.0064, 0.0054], curls: [1.42, 1.42, 1.10] },
-    ];
-    for (const f of fSpecs) {
-      addFingerChain([sgn * 0.002, -0.064, f.z], [0, -1, 0], f.lens, f.rads, f.curls, -sgn, 0);
-    }
-    addFingerChain(
-      [-sgn * 0.013, -0.028, 0.029],
-      [-sgn * 0.35, -0.78, 0.52],
-      [0.028, 0.022],
-      [0.0105, 0.0088, 0.0072],
-      [0.65, 0.95],
-      -sgn,
-      -0.45
-    );
   } else {
-    // Relaxed open Body-kun hand (matching right hand in reference photos)
+    // Relaxed open Body-kun hand (matching reference photos)
     const fSpecs = [
       { z: 0.025, splay: 0.14, lens: [0.034, 0.025, 0.019], rads: [0.0083, 0.0076, 0.0068, 0.0052], curls: [0.22, 0.24, 0.20] },
       { z: 0.008, splay: 0.03, lens: [0.038, 0.027, 0.020], rads: [0.0086, 0.0078, 0.0069, 0.0054], curls: [0.26, 0.28, 0.22] },
@@ -1377,145 +1356,39 @@ function buildToe(sgn) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. KATANA (local origin = center of hand grip; blade extends along +Y)
 // ---------------------------------------------------------------------------
-function buildKatana() {
-  const mb = new MeshBuilder('katana');
-  // Sori curve bends subtly toward -Z (spine direction)
-  const bladeCurveZ = (t) => -0.052 * t * t;
-
-  // Tsuka (hilt) from y=-0.20 to y=+0.085 (hand grips around y=0)
-  loftShell(mb, {
-    rings: 38,
-    segs: 24,
-    center: (v) => [0, -0.20 + v * 0.285, 0.005 * (1 - v) * (1 - v)],
-    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
-    radius: (th, v) => [0.0115 * lerp(0.95, 1.05, v), 0.0175 * lerp(0.95, 1.05, v)],
-    sculpt: (p, th, v) => {
-      let [x, y, z] = p;
-      // High-contrast 3D diamond tsuka-ito cord wrap ridges (13 diamonds along hilt)
-      const wrap = Math.abs(Math.sin(v * PI * 13 + Math.abs(Math.cos(th)) * 2.2))
-                 * Math.abs(Math.sin(v * PI * 13 - Math.abs(Math.cos(th)) * 2.2));
-      const bump = smoothstep(0.05, 0.95, v) * (wrap * 0.0046 - 0.0014);
-      x += Math.cos(th) * bump;
-      z += Math.sin(th) * bump;
-      return [x, y, z];
-    },
-    aoFunc: (p, n, th, v) => {
-      const wrap = Math.abs(Math.sin(v * PI * 13 + Math.abs(Math.cos(th)) * 2.2))
-                 * Math.abs(Math.sin(v * PI * 13 - Math.abs(Math.cos(th)) * 2.2));
-      return 0.35 + wrap * 0.65;
-    },
-    bottomRim: { bevel: 0.002, inset: 0.002, depth: 0.004, capMat: 4, capAO: 0.45, flatCap: true },
-    topRim: { bevel: 0.002, inset: 0.002, depth: 0.004, capMat: 4, capAO: 0.45, flatCap: true },
-    matId: 4,
-  });
-
-  // Kashira (pommel cap) & fuchi collar
-  addCylinder(mb, [0, -0.205, 0.005], [0, -0.188, 0.005], 0.013, 0.013, 20, 4, 0.72, true, 1.0, 1.48);
-  addCylinder(mb, [0, 0.072, 0], [0, 0.088, 0], 0.0135, 0.0135, 20, 4, 0.75, true, 1.0, 1.48);
-
-  // Tsuba (handguard disk) with raised rim
-  addCylinder(mb, [0, 0.088, 0], [0, 0.098, 0], 0.044, 0.044, 32, 4, 0.78, true, 0.88, 1.06);
-  addTorus(mb, [0, 0.093, 0], [0, 1, 0], 0.042, 0.004, 32, 10, 4, 0.72, [0.88, 1.06]);
-
-  // Habaki (rectangular blade collar)
-  addCylinder(mb, [0, 0.098, 0], [0, 0.130, 0], 0.010, 0.0095, 16, 3, 0.88, true, 0.82, 1.85);
-
-  // Nagasa (curved single-edged katana blade from y=0.128 to y=1.088 — sleek uniform width + short crisp kissaki!)
-  const bSegs = 20;
-  const bRings = 48;
-  loftShell(mb, {
-    rings: bRings,
-    segs: bSegs,
-    center: (v) => [0, 0.128 + v * 0.96, bladeCurveZ(v)],
-    frame: (v) => {
-      const dzdt = -0.104 * v;
-      const up = v3.norm([0, 0.96, dzdt]);
-      const right = [1, 0, 0];
-      const fwd = v3.norm(v3.cross(right, up));
-      return { right, fwd, up };
-    },
-    radius: (th, v) => {
-      const tipTaper = 1 - smoothstep(0.93, 1.0, v) * 0.85;
-      const width = lerp(0.0155, 0.0135, v) * tipTaper;
-      const thick = lerp(0.0046, 0.0032, v) * (1 - smoothstep(0.94, 1.0, v) * 0.72);
-      return [thick, width];
-    },
-    sculpt: (p, th, v, f, c) => {
-      const halfW = lerp(0.0155, 0.0135, v);
-      const halfT = lerp(0.0046, 0.0032, v) * (1 - smoothstep(0.94, 1.0, v) * 0.75);
-      const s = Math.sin(th); // +1 edge, -1 continuous mune spine
-      const cA = Math.cos(th);
-      let thickScale = s > 0 ? lerp(1.0, 0.06, Math.pow(s, 0.85)) : lerp(1.0, 0.72, Math.pow(-s, 1.6));
-      // Traditional curved kissaki: spine stays continuous along -halfW while cutting edge sweeps up to meet spine!
-      const tipCurve = smoothstep(0.93, 1.0, v);
-      const zShift = lerp(s * halfW, -halfW, tipCurve * tipCurve * (s * 0.5 + 0.5));
-      const outX = Math.sign(cA) * Math.pow(Math.abs(cA), 0.7) * halfT * thickScale;
-      return [
-        c[0] + f.right[0] * outX + f.fwd[0] * zShift,
-        c[1] + f.right[1] * outX + f.fwd[1] * zShift,
-        c[2] + f.right[2] * outX + f.fwd[2] * zShift,
-      ];
-    },
-    aoFunc: (p, n, th, v) => 0.94 + Math.max(0, Math.sin(th)) * 0.06,
-    topPole: true,
-    bottomRim: { bevel: 0.001, inset: 0.001, depth: 0.002, capMat: 3, capAO: 0.5, flatCap: true },
-    matId: 3,
-  });
-
-  return mb;
-}
-
-// ---------------------------------------------------------------------------
-// 9. POSES (Euler XYZ in degrees for readable authoring)
+// 8. UNARMED POSES (Euler XYZ in degrees for readable authoring — ZERO sword)
 // ---------------------------------------------------------------------------
 const d = (x, y, z) => [x * DEG2RAD, y * DEG2RAD, z * DEG2RAD];
 
 export const POSES = {
   reference: {
     name: 'Reference',
-    showKatana: true,
-    leftHandStyle: 'grip',
+    leftHandStyle: 'open',
     rightHandStyle: 'open',
     pelvisPos: [0, 0.785, 0],
     rot: {
-      // Slight torso lean so figure stands upright with athletic poise
       pelvis: d(1, 10, -2),
       abdomen: d(-1, 5, 2),
       chest: d(1, 5, 2),
       neck_lower: d(4, -4, -2),
       neck_upper: d(3, -3, -2),
-      head: d(8, -5, -4),
+      head: d(6, -5, -3),
 
-      // Right arm (-X, viewer's left): hanging cleanly beside body with gentle elbow bend & relaxed open hand
       shoulder_R: d(6, 12, -19),
       upper_arm_R: d(0, -12, 0),
-      elbow_R: d(-15, 0, 0),
+      elbow_R: d(-16, 0, 0),
       forearm_R: d(0, 12, 0),
       wrist_R: d(-8, 6, 10),
       hand_R: d(2, -14, 8),
 
-      // Left arm (+X, viewer's right): solved analytically via 2-bone IK so fist sits UP-OUTWARD
-      // beside left shoulder with elbow tucked beside lower left ribs (exact V-silhouette!)
-      shoulder_L: d(0, 0, 0),
-      upper_arm_L: d(0, 0, 0),
-      elbow_L: d(0, 0, 0),
-      forearm_L: d(0, 0, 0),
-      wrist_L: d(0, 0, 0),
-      hand_L: d(0, 0, 0),
+      shoulder_L: d(2, -10, 22),
+      upper_arm_L: d(0, 10, 0),
+      elbow_L: d(-26, 0, 0),
+      forearm_L: d(0, -12, 0),
+      wrist_L: d(-6, -4, -8),
+      hand_L: d(2, 10, -6),
 
-      // Open left armpit V-shape clearing ribcage cleanly + graceful convex-up katana curve
-      leftArmIK: {
-        wristFromChest: [0.35, 0.145, -0.045],
-        poleDir: [0.66, -0.74, -0.14],
-      },
-      katana: null,
-      katanaTargetDir: [-0.89, 0.44, -0.14],
-      katanaEdgeUpHint: [-0.36, -0.88, 0.25],
-      katanaOffset: [-0.030, -0.056, 0.002],
-
-      // Right leg (-X, viewer's left): slightly forward stride matching reference contrapposto
       hip_R: d(-1, -6, -9),
       thigh_R: d(0, 3, 0),
       knee_R: d(4, 0, 0),
@@ -1524,12 +1397,11 @@ export const POSES = {
       foot_R: d(0, 0, 0),
       toe_R: d(0, 0, 0),
 
-      // Left leg (+X, viewer's right): stepped slightly wider & back, foot turned out ~54° flat
-      hip_L: d(1, 38, 19),
+      hip_L: d(1, 36, 18),
       thigh_L: d(0, 12, 0),
       knee_L: d(6, 0, 0),
       shin_L: d(0, 0, 0),
-      ankle_L: d(-5, 0, -19),
+      ankle_L: d(-5, 0, -18),
       foot_L: d(0, 0, 0),
       toe_L: d(0, 0, 0),
     },
@@ -1537,7 +1409,6 @@ export const POSES = {
 
   standing: {
     name: 'Standing',
-    showKatana: false,
     leftHandStyle: 'fist',
     rightHandStyle: 'fist',
     pelvisPos: [0, 0.785, 0],
@@ -1563,9 +1434,6 @@ export const POSES = {
       wrist_L: d(-4, 0, -6),
       hand_L: d(0, 6, 0),
 
-      katana: d(0, 0, 0),
-      katanaOffset: [-0.030, -0.056, 0.002],
-
       hip_R: d(-2, -6, -8),
       thigh_R: d(0, 2, 0),
       knee_R: d(4, 0, 0),
@@ -1586,7 +1454,6 @@ export const POSES = {
 
   apose: {
     name: 'A-Pose',
-    showKatana: false,
     leftHandStyle: 'open',
     rightHandStyle: 'open',
     pelvisPos: [0, 0.785, 0],
@@ -1612,9 +1479,6 @@ export const POSES = {
       wrist_L: d(0, 0, 0),
       hand_L: d(0, 0, 0),
 
-      katana: d(0, 0, 0),
-      katanaOffset: [0.032, -0.056, 0.002],
-
       hip_R: d(0, -6, -6),
       thigh_R: d(0, 0, 0),
       knee_R: d(2, 0, 0),
@@ -1632,59 +1496,10 @@ export const POSES = {
       toe_L: d(0, 0, 0),
     },
   },
-
-  action: {
-    name: 'Katana Guard',
-    showKatana: true,
-    leftHandStyle: 'grip',
-    rightHandStyle: 'open',
-    pelvisPos: [0, 0.76, 0],
-    rot: {
-      pelvis: d(6, -18, 2),
-      abdomen: d(6, 12, -2),
-      chest: d(6, 16, -2),
-      neck_lower: d(-6, -10, 2),
-      neck_upper: d(-4, -6, 0),
-      head: d(-4, -8, 2),
-
-      shoulder_R: d(-38, -22, -26),
-      upper_arm_R: d(0, 14, 0),
-      elbow_R: d(-58, 0, 0),
-      forearm_R: d(0, 18, 0),
-      wrist_R: d(-14, 0, 10),
-      hand_R: d(0, -24, 16),
-
-      shoulder_L: d(-58, 26, 20),
-      upper_arm_L: d(0, -10, 0),
-      elbow_L: d(-56, 0, 0),
-      forearm_L: d(0, -28, 0),
-      wrist_L: d(12, 0, 0),
-      hand_L: d(12, 0, -10),
-
-      katana: d(18, 12, 34),
-      katanaOffset: [-0.032, -0.056, 0.002],
-
-      hip_R: d(-22, -16, -14),
-      thigh_R: d(0, 0, 0),
-      knee_R: d(26, 0, 0),
-      shin_R: d(0, 0, 0),
-      ankle_R: d(-10, 0, 12),
-      foot_R: d(0, 0, 0),
-      toe_R: d(0, 0, 0),
-
-      hip_L: d(16, 26, 20),
-      thigh_L: d(0, 0, 0),
-      knee_L: d(18, 0, 0),
-      shin_L: d(0, 0, 0),
-      ankle_L: d(-28, 0, -16),
-      foot_L: d(0, 0, 0),
-      toe_L: d(0, 0, 0),
-    },
-  },
 };
 
 // ---------------------------------------------------------------------------
-// 10. ASSEMBLE HIERARCHICAL FIGURE & GROUND TO Y=0
+// 9. ASSEMBLE HIERARCHICAL FIGURE & GROUND TO Y=0 (32 articulated unarmed parts)
 // ---------------------------------------------------------------------------
 let _meshCache = null;
 
@@ -1709,10 +1524,8 @@ function getSharedMeshes() {
     wrist_R: buildWrist(),
     wrist_L: buildWrist(),
     hand_R_open: buildHand(-1, 'open'),
-    hand_R_grip: buildHand(-1, 'grip'),
     hand_R_fist: buildHand(-1, 'fist'),
     hand_L_open: buildHand(1, 'open'),
-    hand_L_grip: buildHand(1, 'grip'),
     hand_L_fist: buildHand(1, 'fist'),
 
     hip_R: buildHipCap(-1),
@@ -1729,14 +1542,12 @@ function getSharedMeshes() {
     foot_L: buildFoot(1),
     toe_R: buildToe(-1),
     toe_L: buildToe(1),
-    katana: buildKatana(),
   };
   return _meshCache;
 }
 
-export function createBodyKun(poseName = 'reference', options = {}) {
+export function createBodyKun(poseName = 'reference') {
   const pose = POSES[poseName] || POSES.reference;
-  const showKatana = options.showKatana ?? pose.showKatana;
   const meshes = getSharedMeshes();
   const r = pose.rot;
 
@@ -1781,10 +1592,6 @@ export function createBodyKun(poseName = 'reference', options = {}) {
   addNode('wrist_L', 'forearm_L', JOINT_LAYOUT.wrist_L, r.wrist_L, meshes.wrist_L);
   addNode('hand_L', 'wrist_L', JOINT_LAYOUT.hand_L, r.hand_L, meshes[`hand_L_${pose.leftHandStyle}`]);
 
-  if (showKatana) {
-    addNode('katana', 'hand_L', r.katanaOffset || [-0.028, -0.052, 0.002], r.katana || [0, 0, 0], meshes.katana);
-  }
-
   // Legs
   addNode('hip_R', 'pelvis', JOINT_LAYOUT.hip_R, r.hip_R, meshes.hip_R);
   addNode('thigh_R', 'hip_R', JOINT_LAYOUT.thigh_R, r.thigh_R, meshes.thigh_R);
@@ -1820,16 +1627,10 @@ export function createBodyKun(poseName = 'reference', options = {}) {
     const fNode = nodeMap[`foot_${side}`];
     const aNode = nodeMap[`ankle_${side}`];
     const wm = fNode.worldMatrix;
-    const fUp = v3.norm([wm[4], wm[5], wm[6]]);
-    // Compute world-space rotation that tilts fUp cleanly to [0, 1, 0], converted into ankle's parent frame
     const pWM = nodeMap[`shin_${side}`].worldMatrix;
-    const pUp = v3.norm([pWM[4], pWM[5], pWM[6]]);
     const fFwd = v3.norm([wm[8], 0, wm[10]]);
     const targetBasisRight = v3.norm(v3.cross([0, 1, 0], fFwd));
     const targetBasisFwd = v3.norm(v3.cross(targetBasisRight, [0, 1, 0]));
-    // Build desired world rotation matrix for foot
-    const pInv3 = m4.normalMatrix3(pWM); // orthogonal inverse = transpose for rigid transforms
-    // Actually transpose upper-left 3x3 of parent worldMatrix:
     const Rw = [
       targetBasisRight[0], targetBasisRight[1], targetBasisRight[2],
       0, 1, 0,
@@ -1840,112 +1641,6 @@ export function createBodyKun(poseName = 'reference', options = {}) {
       pWM[1], pWM[5], pWM[9],
       pWM[2], pWM[6], pWM[10],
     ];
-    // Rlocal = Rp^T * Rw (column-major multiply of 3x3)
-    const mul3 = (A, B) => {
-      const o = new Float32Array(9);
-      for (let c = 0; c < 3; c++) {
-        for (let rw = 0; rw < 3; rw++) {
-          o[c * 3 + rw] = A[0 * 3 + rw] * B[c * 3 + 0] + A[1 * 3 + rw] * B[c * 3 + 1] + A[2 * 3 + rw] * B[c * 3 + 2];
-        }
-      }
-      return o;
-    };
-    const Rloc = mul3(RpT, Rw);
-    const sy = clamp(-Rloc[2], -1, 1);
-    const ry = Math.asin(sy);
-    const rx = Math.abs(sy) < 0.9999 ? Math.atan2(Rloc[5], Rloc[8]) : Math.atan2(-Rloc[7], Rloc[4]);
-    const rz = Math.abs(sy) < 0.9999 ? Math.atan2(Rloc[1], Rloc[0]) : 0;
-    aNode.rot = [rx, ry, rz];
-    fNode.rot = [0, 0, 0];
-  }
-  updateWorld();
-
-  // Analytical 2-bone IK solver for left arm (exact V-silhouette + katana grip raised beside left shoulder)
-  if (r.leftArmIK) {
-    const chestWM = nodeMap.chest.worldMatrix;
-    const S = v3.transformPoint(nodeMap.shoulder_L.worldMatrix, [0, 0, 0]);
-    const chestOrigin = v3.transformPoint(chestWM, [0, 0, 0]);
-    const T = v3.add(chestOrigin, r.leftArmIK.wristFromChest);
-
-    // Measure exact bone segment lengths in local space
-    const uVec = v3.add(JOINT_LAYOUT.upper_arm_L, JOINT_LAYOUT.elbow_L);
-    const fVec = v3.add(JOINT_LAYOUT.forearm_L, JOINT_LAYOUT.wrist_L);
-    const L1 = v3.len(uVec);
-    const L2 = v3.len(fVec);
-    const sToT = v3.sub(T, S);
-    const d = clamp(v3.len(sToT), Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.01);
-    const dir = v3.norm(sToT);
-
-    // Project pole vector perpendicular to S->T line
-    const pole = v3.norm(r.leftArmIK.poleDir);
-    let perp = v3.sub(pole, v3.scale(dir, v3.dot(pole, dir)));
-    if (v3.lenSq(perp) < 1e-6) perp = [0, -1, 0];
-    perp = v3.norm(perp);
-
-    // Law of cosines for elbow position
-    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
-    const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-    const E = v3.add(v3.addScaled(S, dir, a), v3.scale(perp, h));
-
-    const upperDir = v3.norm(v3.sub(E, S));
-    const foreDir = v3.norm(v3.sub(T, E));
-
-    // Helper: convert desired world orthonormal 3x3 basis [right, up, fwd] into EulerXYZ inside parentWM
-    const basisToLocalEuler = (parentWM, right, up, fwd) => {
-      const Rw = [right[0], right[1], right[2], up[0], up[1], up[2], fwd[0], fwd[1], fwd[2]];
-      const RpT = [parentWM[0], parentWM[4], parentWM[8], parentWM[1], parentWM[5], parentWM[9], parentWM[2], parentWM[6], parentWM[10]];
-      const o = new Float32Array(9);
-      for (let c = 0; c < 3; c++) {
-        for (let rw = 0; rw < 3; rw++) {
-          o[c * 3 + rw] = RpT[0 * 3 + rw] * Rw[c * 3 + 0] + RpT[1 * 3 + rw] * Rw[c * 3 + 1] + RpT[2 * 3 + rw] * Rw[c * 3 + 2];
-        }
-      }
-      const sy = clamp(-o[2], -1, 1);
-      const ry = Math.asin(sy);
-      const rx = Math.abs(sy) < 0.9999 ? Math.atan2(o[5], o[8]) : Math.atan2(-o[7], o[4]);
-      const rz = Math.abs(sy) < 0.9999 ? Math.atan2(o[1], o[0]) : 0;
-      return [rx, ry, rz];
-    };
-
-    // Orient shoulder_L so local -Y points S->E, and local +Z faces toward forearm plane
-    const upS = v3.scale(upperDir, -1);
-    let rightS = v3.cross(foreDir, upS);
-    if (v3.lenSq(rightS) < 1e-6) rightS = [1, 0, 0];
-    rightS = v3.norm(rightS);
-    const fwdS = v3.norm(v3.cross(rightS, upS));
-    nodeMap.shoulder_L.rot = basisToLocalEuler(chestWM, rightS, upS, fwdS);
-    nodeMap.upper_arm_L.rot = [0, 0, 0];
-    updateWorld();
-
-    // Orient elbow_L so local -Y points E->T (cleanly inside upper_arm_L frame)
-    const upE = v3.scale(foreDir, -1);
-    const rightE = rightS;
-    const fwdE = v3.norm(v3.cross(rightE, upE));
-    nodeMap.elbow_L.rot = basisToLocalEuler(nodeMap.upper_arm_L.worldMatrix, rightE, upE, fwdE);
-    nodeMap.forearm_L.rot = [0, 0, 0];
-    updateWorld();
-
-    // Orient hand_L cleanly so fingers curl upward/around katana hilt axis
-    if (r.katanaTargetDir) {
-      const kDir = v3.norm(r.katanaTargetDir);
-      // Local +Y of hand points wrist->knuckles; align hand wrist->knuckles perpendicular to katana blade (up-inward)
-      const hUp = v3.norm(v3.cross(kDir, [0, 0, -1]));
-      const hRight = v3.norm(v3.cross(hUp, kDir));
-      const hFwd = kDir;
-      nodeMap.hand_L.rot = basisToLocalEuler(nodeMap.wrist_L.worldMatrix, hRight, hUp, hFwd);
-      updateWorld();
-    }
-  }
-
-  // If katana specifies a world-space direction target, solve its local EulerXYZ inside hand_L cleanly
-  if (showKatana && r.katanaTargetDir) {
-    const hWM = nodeMap.hand_L.worldMatrix;
-    const up = v3.norm(r.katanaTargetDir);
-    const fwdHint = v3.norm(r.katanaEdgeUpHint || [0, -1, 0]);
-    const right = v3.norm(v3.cross(up, fwdHint));
-    const fwd = v3.norm(v3.cross(right, up));
-    const Rw = [right[0], right[1], right[2], up[0], up[1], up[2], fwd[0], fwd[1], fwd[2]];
-    const RpT = [hWM[0], hWM[4], hWM[8], hWM[1], hWM[5], hWM[9], hWM[2], hWM[6], hWM[10]];
     const o = new Float32Array(9);
     for (let c = 0; c < 3; c++) {
       for (let rw = 0; rw < 3; rw++) {
@@ -1956,9 +1651,10 @@ export function createBodyKun(poseName = 'reference', options = {}) {
     const ry = Math.asin(sy);
     const rx = Math.abs(sy) < 0.9999 ? Math.atan2(o[5], o[8]) : Math.atan2(-o[7], o[4]);
     const rz = Math.abs(sy) < 0.9999 ? Math.atan2(o[1], o[0]) : 0;
-    nodeMap.katana.rot = [rx, ry, rz];
-    updateWorld();
+    aNode.rot = [rx, ry, rz];
+    fNode.rot = [0, 0, 0];
   }
+  updateWorld();
 
   // Compute lowest Y across both feet & toes, then shift pelvis cleanly so soles rest at Y=0.000
   let minFootY = Infinity;
@@ -1974,9 +1670,7 @@ export function createBodyKun(poseName = 'reference', options = {}) {
   nodeMap.pelvis.pos[1] -= minFootY;
   updateWorld();
 
-  // Compute overall bounding box (body-only and full including katana)
   const bounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-  const bodyBounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   let totalVerts = 0;
   let totalTris = 0;
   for (const n of nodes) {
@@ -1984,7 +1678,6 @@ export function createBodyKun(poseName = 'reference', options = {}) {
     const wm = n.worldMatrix;
     totalVerts += n.mesh.vertexCount;
     totalTris += n.mesh.triCount;
-    const isBody = n.name !== 'katana';
     for (let i = 0; i < p.length; i += 3) {
       const wx = wm[0] * p[i] + wm[4] * p[i + 1] + wm[8] * p[i + 2] + wm[12];
       const wy = wm[1] * p[i] + wm[5] * p[i + 1] + wm[9] * p[i + 2] + wm[13];
@@ -1995,14 +1688,6 @@ export function createBodyKun(poseName = 'reference', options = {}) {
       if (wx > bounds.max[0]) bounds.max[0] = wx;
       if (wy > bounds.max[1]) bounds.max[1] = wy;
       if (wz > bounds.max[2]) bounds.max[2] = wz;
-      if (isBody) {
-        if (wx < bodyBounds.min[0]) bodyBounds.min[0] = wx;
-        if (wy < bodyBounds.min[1]) bodyBounds.min[1] = wy;
-        if (wz < bodyBounds.min[2]) bodyBounds.min[2] = wz;
-        if (wx > bodyBounds.max[0]) bodyBounds.max[0] = wx;
-        if (wy > bodyBounds.max[1]) bodyBounds.max[1] = wy;
-        if (wz > bodyBounds.max[2]) bodyBounds.max[2] = wz;
-      }
     }
   }
 
@@ -2011,15 +1696,15 @@ export function createBodyKun(poseName = 'reference', options = {}) {
     nodes,
     nodeMap,
     bounds,
-    bodyBounds,
+    bodyBounds: bounds,
     meshes,
     updateWorld,
     stats: {
       parts: nodes.length,
       vertices: totalVerts,
       triangles: totalTris,
-      bodyHeight: bodyBounds.max[1] - bodyBounds.min[1],
-      minY: bodyBounds.min[1],
+      bodyHeight: bounds.max[1] - bounds.min[1],
+      minY: bounds.min[1],
     },
   };
 }

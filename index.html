@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Body-kun // Dark Misty Forest — WebGL2 3D Game</title>
+<title>Body-kun // Midnight Woods — WebGL2 HDR Game</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #0d1211;
+    background: #020305;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #e6eeea;
+    color: #e6eef8;
     user-select: none;
   }
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -20,16 +20,15 @@
     pointer-events: none; gap: 10px;
   }
   .badge {
-    pointer-events: auto;
-    background: rgba(11, 16, 15, 0.56);
-    border: 1px solid rgba(190, 212, 200, 0.16);
+    background: rgba(3, 5, 9, 0.68);
+    border: 1px solid rgba(185, 208, 238, 0.18);
     backdrop-filter: blur(8px);
     padding: 6px 11px; border-radius: 9px;
-    font-size: 12px; letter-spacing: 0.04em;
+    font-size: 12px; letter-spacing: 0.05em;
     display: flex; align-items: center; gap: 8px;
   }
-  .title { font-weight: 700; letter-spacing: 0.06em; font-size: 12px; }
-  .sub { opacity: 0.7; font-size: 11px; }
+  .title { font-weight: 700; letter-spacing: 0.08em; font-size: 12px; }
+  .sub { opacity: 0.72; font-size: 11px; }
   .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; opacity: 0.85; }
   .hud-bottom {
     position: fixed; bottom: 14px; left: 14px; right: 14px;
@@ -39,39 +38,39 @@
   .bar {
     pointer-events: auto;
     display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-    background: rgba(11, 16, 15, 0.58);
-    border: 1px solid rgba(190, 212, 200, 0.16);
+    background: rgba(3, 5, 9, 0.68);
+    border: 1px solid rgba(185, 208, 238, 0.18);
     backdrop-filter: blur(8px);
     padding: 4px 6px; border-radius: 9px;
   }
   button.pill {
     appearance: none; border: 1px solid transparent; background: transparent;
-    color: #d6e2dc; font-size: 11px; font-weight: 500;
+    color: #d2dfee; font-size: 11px; font-weight: 500;
     padding: 4px 9px; border-radius: 6px; cursor: pointer;
   }
   button.pill:hover { background: rgba(255,255,255,0.09); }
-  button.pill.active { background: rgba(220, 236, 226, 0.90); color: #111816; }
+  button.pill.active { background: rgba(226, 238, 255, 0.92); color: #05080f; }
   .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.14); margin: 0 2px; }
   #startOverlay {
     position: fixed; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 14px;
-    background: radial-gradient(circle at center, rgba(12,18,17,0.34), rgba(8,12,11,0.68));
+    background: radial-gradient(circle at center, rgba(3,5,10,0.28), rgba(1,2,4,0.72));
     cursor: pointer; transition: opacity 0.25s ease;
   }
   #startOverlay.hidden { opacity: 0; pointer-events: none; }
   .play-card {
-    background: rgba(12, 18, 17, 0.72);
-    border: 1px solid rgba(205, 225, 214, 0.22);
+    background: rgba(3, 6, 12, 0.78);
+    border: 1px solid rgba(196, 218, 248, 0.24);
     backdrop-filter: blur(12px);
     padding: 22px 30px; border-radius: 14px; text-align: center;
-    box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+    box-shadow: 0 20px 55px rgba(0,0,0,0.65);
   }
-  .play-card h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0.08em; font-weight: 700; }
-  .play-card p { margin: 0 0 14px; font-size: 12px; opacity: 0.78; }
-  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 11px; opacity: 0.9; }
+  .play-card h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0.10em; font-weight: 700; }
+  .play-card p { margin: 0 0 14px; font-size: 12px; opacity: 0.76; }
+  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 11px; opacity: 0.92; }
   kbd {
     display: inline-block; padding: 2px 6px; border-radius: 5px;
-    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.11); border: 1px solid rgba(255,255,255,0.22);
     font-family: ui-monospace, monospace; font-size: 10px;
   }
   #errBox {
@@ -87,7 +86,7 @@
 
 <div class="hud-top">
   <div class="badge">
-    <span class="title">BODY-KUN // DARK WOODS</span>
+    <span class="title">BODY-KUN // MIDNIGHT WOODS</span>
     <span class="sub" id="hudState">IDLE</span>
   </div>
   <div class="badge">
@@ -97,17 +96,17 @@
 
 <div id="startOverlay">
   <div class="play-card">
-    <h1>CLICK TO ENTER THE WOODS</h1>
-    <p>Articulated S.H.Figuarts Body-kun in a misty WebGL2 HDR forest</p>
+    <h1>CLICK TO ENTER THE NIGHT</h1>
+    <p>Unarmed S.H.Figuarts Body-kun · Pitch-Black Moonlit Forest</p>
     <div class="keys">
       <span><kbd>WASD</kbd> Move</span>
       <span><kbd>Shift</kbd> Sprint</span>
       <span><kbd>Space</kbd> Jump / Double-Jump</span>
       <span><kbd>Mouse</kbd> Look</span>
-      <span><kbd>Click</kbd>/<kbd>E</kbd> Slash</span>
-      <span><kbd>B</kbd> Gray/Black</span>
-      <span><kbd>1-3</kbd> Mood</span>
+      <span><kbd>B</kbd> Gray / Black</span>
       <span><kbd>G</kbd> Quality</span>
+      <span><kbd>M</kbd> Audio</span>
+      <span><kbd>R</kbd> Reset</span>
     </div>
   </div>
 </div>
@@ -117,15 +116,9 @@
     <button class="pill active" data-finish="gray">Gray</button>
     <button class="pill" data-finish="black">Black</button>
     <div class="sep"></div>
-    <button class="pill active" id="btnKatana">Katana</button>
-    <button class="pill" id="btnSlash">Slash</button>
     <button class="pill" id="btnReset">Reset</button>
   </div>
   <div class="bar">
-    <button class="pill active" data-mood="mist">Deep Mist</button>
-    <button class="pill" data-mood="twilight">Twilight</button>
-    <button class="pill" data-mood="dawn">Dawn</button>
-    <div class="sep"></div>
     <button class="pill active" data-qual="ultra">Ultra</button>
     <button class="pill" data-qual="high">High</button>
     <button class="pill" data-qual="perf">Perf</button>

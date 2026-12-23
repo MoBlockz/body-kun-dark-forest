@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Body-kun // Dark Misty Forest — Interactive 3D Game</title>
+<title>Body-kun // Midnight Woods — Pitch-Black HDR WebGL2 Game</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0;
     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-    color: var(--foreground, #e6eeea);
+    color: var(--foreground, #e6eef8);
   }
   .wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; }
   .viewport {
     position: relative; width: 100%; height: 500px;
     border-radius: var(--radius, 10px); overflow: hidden;
-    border: 1px solid var(--border, #26302d); background: #0d1211;
+    border: 1px solid var(--border, #1e2633); background: #020305;
   }
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   #gameCanvas:active { cursor: grabbing; }
@@ -24,14 +24,14 @@
     display: flex; justify-content: space-between; align-items: center; pointer-events: none;
   }
   .badge {
-    background: rgba(10,15,14,0.62); border: 1px solid rgba(190,212,200,0.18);
+    background: rgba(3,6,11,0.70); border: 1px solid rgba(185,208,238,0.20);
     backdrop-filter: blur(6px); padding: 4px 9px; border-radius: 7px;
-    font-size: 11px; color: #e4ede8; display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: #e6eef8; display: flex; align-items: center; gap: 8px;
   }
-  .badge strong { letter-spacing: 0.05em; }
+  .badge strong { letter-spacing: 0.06em; }
   .hud-hint {
-    position: absolute; bottom: 8px; left: 10px; font-size: 10.5px; color: #dce7e1;
-    background: rgba(10,15,14,0.62); backdrop-filter: blur(6px);
+    position: absolute; bottom: 8px; left: 10px; font-size: 10.5px; color: #dce7f5;
+    background: rgba(3,6,11,0.68); backdrop-filter: blur(6px);
     padding: 3px 8px; border-radius: 6px; pointer-events: none;
   }
   .controls {
@@ -47,8 +47,8 @@
   }
   button.pill:hover { background: var(--secondary, #e9ecf0); }
   button.pill.active {
-    background: var(--primary, #1f2825); color: var(--primary-foreground, #ffffff);
-    border-color: var(--primary, #1f2825);
+    background: var(--primary, #121923); color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #121923);
   }
   #errBox {
     display: none; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
@@ -63,23 +63,18 @@
   <div class="viewport">
     <canvas id="gameCanvas" width="712" height="500"></canvas>
     <div class="hud-top">
-      <div class="badge"><strong>BODY-KUN // DARK WOODS</strong><span id="hudState">IDLE</span></div>
+      <div class="badge"><strong>BODY-KUN // MIDNIGHT WOODS</strong><span id="hudState">IDLE</span></div>
       <div class="badge"><span id="hudFps">-- FPS</span></div>
     </div>
-    <div class="hud-hint">Click + WASD move · Shift sprint · Space jump / double-jump · Drag look · E slash · B gray/black</div>
+    <div class="hud-hint">Click + WASD move · Shift sprint · Space jump / double-jump · Drag look · B gray/black · R reset</div>
   </div>
   <div class="controls">
     <div class="ctrl-group">
       <button class="pill active" data-finish="gray">Gray</button>
       <button class="pill" data-finish="black">Black</button>
-      <button class="pill active" id="btnKatana">Katana</button>
-      <button class="pill" id="btnSlash">Slash</button>
       <button class="pill" id="btnReset">Reset</button>
     </div>
     <div class="ctrl-group">
-      <button class="pill active" data-mood="mist">Deep Mist</button>
-      <button class="pill" data-mood="twilight">Twilight</button>
-      <button class="pill" data-mood="dawn">Dawn</button>
       <button class="pill active" data-qual="ultra">Ultra</button>
       <button class="pill" data-qual="high">High</button>
       <button class="pill" data-qual="perf">Perf</button>
@@ -430,14 +425,14 @@ function makeBasisFromUp(upDir, fwdHint = [0, 0, 1]) {
 // === sculpt.js ===
 // Parametric anatomical lofting engine, chamfered shell rims, AO encoding, and primitives.
 
-// Shared material palette across WebGL2 PBR preview and glTF 2.0 export (true linear albedos)
+// Shared unarmed Body-kun material palette across WebGL2 PBR preview and glTF 2.0 export (true linear albedos)
 const MATERIALS = [
   {
     id: 0,
     name: 'BodyKun_PVC_Shell',
-    baseColor: [0.235, 0.245, 0.265], // True Bandai cool medium-gray matte PVC (linear)
-    srgbHex: '#84888e',
-    roughness: 0.55,
+    baseColor: [0.24, 0.25, 0.27], // True Bandai cool medium-gray matte PVC (linear)
+    srgbHex: '#868990',
+    roughness: 0.52,
     metallic: 0.02,
   },
   {
@@ -445,32 +440,16 @@ const MATERIALS = [
     name: 'BodyKun_Joint_Hardware',
     baseColor: [0.13, 0.14, 0.16], // Darker satin joint hardware
     srgbHex: '#63676e',
-    roughness: 0.48,
+    roughness: 0.46,
     metallic: 0.06,
   },
   {
     id: 2,
     name: 'BodyKun_Socket_Interior',
-    baseColor: [0.035, 0.038, 0.044], // Deep recessed joint cavities
-    srgbHex: '#313439',
+    baseColor: [0.032, 0.035, 0.042], // Deep recessed joint cavities
+    srgbHex: '#2e3137',
     roughness: 0.82,
     metallic: 0.0,
-  },
-  {
-    id: 3,
-    name: 'Katana_Blade',
-    baseColor: [0.21, 0.22, 0.245], // Satin steel-gray blade
-    srgbHex: '#7e8289',
-    roughness: 0.30,
-    metallic: 0.34,
-  },
-  {
-    id: 4,
-    name: 'Katana_Fittings_Wrap',
-    baseColor: [0.11, 0.12, 0.135], // Tsuka-ito wrap & tsuba
-    srgbHex: '#5c6067',
-    roughness: 0.62,
-    metallic: 0.08,
   },
 ];
 class MeshBuilder {
@@ -2010,10 +1989,8 @@ function buildWrist() {
   return mb;
 }
 
-// Sculpted palm + 5 multi-phalanx fingers (open relaxed, weapon-gripping, OR clenched fist)
 function buildHand(sgn, style = 'open') {
   const mb = new MeshBuilder(`hand_${sgn > 0 ? 'L' : 'R'}_${style}`);
-  const isGrip = style === 'grip';
   const isFist = style === 'fist';
   const HS = 1.14; // +14% larger hands matching all 3 Bandai photos
 
@@ -2021,7 +1998,7 @@ function buildHand(sgn, style = 'open') {
   loftShell(mb, {
     rings: 18,
     segs: 28,
-    center: (v) => [0, -v * 0.068 * HS, (isGrip || isFist ? -0.003 * v : 0.002 * Math.sin(v * PI)) * HS],
+    center: (v) => [0, -v * 0.068 * HS, (isFist ? -0.003 * v : 0.002 * Math.sin(v * PI)) * HS],
     frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
     radius: (th, v) => {
       const rx = evalCurve([
@@ -2105,27 +2082,8 @@ function buildHand(sgn, style = 'open') {
       -sgn,
       -0.55
     );
-  } else if (isGrip) {
-    const fSpecs = [
-      { z: 0.024, lens: [0.032, 0.024, 0.018], rads: [0.0088, 0.0082, 0.0074, 0.0062], curls: [1.32, 1.38, 1.10] },
-      { z: 0.007, lens: [0.035, 0.026, 0.019], rads: [0.0092, 0.0086, 0.0077, 0.0064], curls: [1.36, 1.42, 1.12] },
-      { z: -0.010, lens: [0.033, 0.024, 0.018], rads: [0.0088, 0.0082, 0.0073, 0.0061], curls: [1.38, 1.40, 1.12] },
-      { z: -0.026, lens: [0.027, 0.020, 0.015], rads: [0.0078, 0.0072, 0.0064, 0.0054], curls: [1.42, 1.42, 1.10] },
-    ];
-    for (const f of fSpecs) {
-      addFingerChain([sgn * 0.002, -0.064, f.z], [0, -1, 0], f.lens, f.rads, f.curls, -sgn, 0);
-    }
-    addFingerChain(
-      [-sgn * 0.013, -0.028, 0.029],
-      [-sgn * 0.35, -0.78, 0.52],
-      [0.028, 0.022],
-      [0.0105, 0.0088, 0.0072],
-      [0.65, 0.95],
-      -sgn,
-      -0.45
-    );
   } else {
-    // Relaxed open Body-kun hand (matching right hand in reference photos)
+    // Relaxed open Body-kun hand (matching reference photos)
     const fSpecs = [
       { z: 0.025, splay: 0.14, lens: [0.034, 0.025, 0.019], rads: [0.0083, 0.0076, 0.0068, 0.0052], curls: [0.22, 0.24, 0.20] },
       { z: 0.008, splay: 0.03, lens: [0.038, 0.027, 0.020], rads: [0.0086, 0.0078, 0.0069, 0.0054], curls: [0.26, 0.28, 0.22] },
@@ -2521,144 +2479,38 @@ function buildToe(sgn) {
 }
 
 // ---------------------------------------------------------------------------
-// 8. KATANA (local origin = center of hand grip; blade extends along +Y)
 // ---------------------------------------------------------------------------
-function buildKatana() {
-  const mb = new MeshBuilder('katana');
-  // Sori curve bends subtly toward -Z (spine direction)
-  const bladeCurveZ = (t) => -0.052 * t * t;
-
-  // Tsuka (hilt) from y=-0.20 to y=+0.085 (hand grips around y=0)
-  loftShell(mb, {
-    rings: 38,
-    segs: 24,
-    center: (v) => [0, -0.20 + v * 0.285, 0.005 * (1 - v) * (1 - v)],
-    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
-    radius: (th, v) => [0.0115 * lerp(0.95, 1.05, v), 0.0175 * lerp(0.95, 1.05, v)],
-    sculpt: (p, th, v) => {
-      let [x, y, z] = p;
-      // High-contrast 3D diamond tsuka-ito cord wrap ridges (13 diamonds along hilt)
-      const wrap = Math.abs(Math.sin(v * PI * 13 + Math.abs(Math.cos(th)) * 2.2))
-                 * Math.abs(Math.sin(v * PI * 13 - Math.abs(Math.cos(th)) * 2.2));
-      const bump = smoothstep(0.05, 0.95, v) * (wrap * 0.0046 - 0.0014);
-      x += Math.cos(th) * bump;
-      z += Math.sin(th) * bump;
-      return [x, y, z];
-    },
-    aoFunc: (p, n, th, v) => {
-      const wrap = Math.abs(Math.sin(v * PI * 13 + Math.abs(Math.cos(th)) * 2.2))
-                 * Math.abs(Math.sin(v * PI * 13 - Math.abs(Math.cos(th)) * 2.2));
-      return 0.35 + wrap * 0.65;
-    },
-    bottomRim: { bevel: 0.002, inset: 0.002, depth: 0.004, capMat: 4, capAO: 0.45, flatCap: true },
-    topRim: { bevel: 0.002, inset: 0.002, depth: 0.004, capMat: 4, capAO: 0.45, flatCap: true },
-    matId: 4,
-  });
-
-  // Kashira (pommel cap) & fuchi collar
-  addCylinder(mb, [0, -0.205, 0.005], [0, -0.188, 0.005], 0.013, 0.013, 20, 4, 0.72, true, 1.0, 1.48);
-  addCylinder(mb, [0, 0.072, 0], [0, 0.088, 0], 0.0135, 0.0135, 20, 4, 0.75, true, 1.0, 1.48);
-
-  // Tsuba (handguard disk) with raised rim
-  addCylinder(mb, [0, 0.088, 0], [0, 0.098, 0], 0.044, 0.044, 32, 4, 0.78, true, 0.88, 1.06);
-  addTorus(mb, [0, 0.093, 0], [0, 1, 0], 0.042, 0.004, 32, 10, 4, 0.72, [0.88, 1.06]);
-
-  // Habaki (rectangular blade collar)
-  addCylinder(mb, [0, 0.098, 0], [0, 0.130, 0], 0.010, 0.0095, 16, 3, 0.88, true, 0.82, 1.85);
-
-  // Nagasa (curved single-edged katana blade from y=0.128 to y=1.088 — sleek uniform width + short crisp kissaki!)
-  const bSegs = 20;
-  const bRings = 48;
-  loftShell(mb, {
-    rings: bRings,
-    segs: bSegs,
-    center: (v) => [0, 0.128 + v * 0.96, bladeCurveZ(v)],
-    frame: (v) => {
-      const dzdt = -0.104 * v;
-      const up = v3.norm([0, 0.96, dzdt]);
-      const right = [1, 0, 0];
-      const fwd = v3.norm(v3.cross(right, up));
-      return { right, fwd, up };
-    },
-    radius: (th, v) => {
-      const tipTaper = 1 - smoothstep(0.93, 1.0, v) * 0.85;
-      const width = lerp(0.0155, 0.0135, v) * tipTaper;
-      const thick = lerp(0.0046, 0.0032, v) * (1 - smoothstep(0.94, 1.0, v) * 0.72);
-      return [thick, width];
-    },
-    sculpt: (p, th, v, f, c) => {
-      const halfW = lerp(0.0155, 0.0135, v);
-      const halfT = lerp(0.0046, 0.0032, v) * (1 - smoothstep(0.94, 1.0, v) * 0.75);
-      const s = Math.sin(th); // +1 edge, -1 continuous mune spine
-      const cA = Math.cos(th);
-      let thickScale = s > 0 ? lerp(1.0, 0.06, Math.pow(s, 0.85)) : lerp(1.0, 0.72, Math.pow(-s, 1.6));
-      // Traditional curved kissaki: spine stays continuous along -halfW while cutting edge sweeps up to meet spine!
-      const tipCurve = smoothstep(0.93, 1.0, v);
-      const zShift = lerp(s * halfW, -halfW, tipCurve * tipCurve * (s * 0.5 + 0.5));
-      const outX = Math.sign(cA) * Math.pow(Math.abs(cA), 0.7) * halfT * thickScale;
-      return [
-        c[0] + f.right[0] * outX + f.fwd[0] * zShift,
-        c[1] + f.right[1] * outX + f.fwd[1] * zShift,
-        c[2] + f.right[2] * outX + f.fwd[2] * zShift,
-      ];
-    },
-    aoFunc: (p, n, th, v) => 0.94 + Math.max(0, Math.sin(th)) * 0.06,
-    topPole: true,
-    bottomRim: { bevel: 0.001, inset: 0.001, depth: 0.002, capMat: 3, capAO: 0.5, flatCap: true },
-    matId: 3,
-  });
-
-  return mb;
-}
-
-// ---------------------------------------------------------------------------
-// 9. POSES (Euler XYZ in degrees for readable authoring)
+// 8. UNARMED POSES (Euler XYZ in degrees for readable authoring — ZERO sword)
 // ---------------------------------------------------------------------------
 const d = (x, y, z) => [x * DEG2RAD, y * DEG2RAD, z * DEG2RAD];
 const POSES = {
   reference: {
     name: 'Reference',
-    showKatana: true,
-    leftHandStyle: 'grip',
+    leftHandStyle: 'open',
     rightHandStyle: 'open',
     pelvisPos: [0, 0.785, 0],
     rot: {
-      // Slight torso lean so figure stands upright with athletic poise
       pelvis: d(1, 10, -2),
       abdomen: d(-1, 5, 2),
       chest: d(1, 5, 2),
       neck_lower: d(4, -4, -2),
       neck_upper: d(3, -3, -2),
-      head: d(8, -5, -4),
+      head: d(6, -5, -3),
 
-      // Right arm (-X, viewer's left): hanging cleanly beside body with gentle elbow bend & relaxed open hand
       shoulder_R: d(6, 12, -19),
       upper_arm_R: d(0, -12, 0),
-      elbow_R: d(-15, 0, 0),
+      elbow_R: d(-16, 0, 0),
       forearm_R: d(0, 12, 0),
       wrist_R: d(-8, 6, 10),
       hand_R: d(2, -14, 8),
 
-      // Left arm (+X, viewer's right): solved analytically via 2-bone IK so fist sits UP-OUTWARD
-      // beside left shoulder with elbow tucked beside lower left ribs (exact V-silhouette!)
-      shoulder_L: d(0, 0, 0),
-      upper_arm_L: d(0, 0, 0),
-      elbow_L: d(0, 0, 0),
-      forearm_L: d(0, 0, 0),
-      wrist_L: d(0, 0, 0),
-      hand_L: d(0, 0, 0),
+      shoulder_L: d(2, -10, 22),
+      upper_arm_L: d(0, 10, 0),
+      elbow_L: d(-26, 0, 0),
+      forearm_L: d(0, -12, 0),
+      wrist_L: d(-6, -4, -8),
+      hand_L: d(2, 10, -6),
 
-      // Open left armpit V-shape clearing ribcage cleanly + graceful convex-up katana curve
-      leftArmIK: {
-        wristFromChest: [0.35, 0.145, -0.045],
-        poleDir: [0.66, -0.74, -0.14],
-      },
-      katana: null,
-      katanaTargetDir: [-0.89, 0.44, -0.14],
-      katanaEdgeUpHint: [-0.36, -0.88, 0.25],
-      katanaOffset: [-0.030, -0.056, 0.002],
-
-      // Right leg (-X, viewer's left): slightly forward stride matching reference contrapposto
       hip_R: d(-1, -6, -9),
       thigh_R: d(0, 3, 0),
       knee_R: d(4, 0, 0),
@@ -2667,12 +2519,11 @@ const POSES = {
       foot_R: d(0, 0, 0),
       toe_R: d(0, 0, 0),
 
-      // Left leg (+X, viewer's right): stepped slightly wider & back, foot turned out ~54° flat
-      hip_L: d(1, 38, 19),
+      hip_L: d(1, 36, 18),
       thigh_L: d(0, 12, 0),
       knee_L: d(6, 0, 0),
       shin_L: d(0, 0, 0),
-      ankle_L: d(-5, 0, -19),
+      ankle_L: d(-5, 0, -18),
       foot_L: d(0, 0, 0),
       toe_L: d(0, 0, 0),
     },
@@ -2680,7 +2531,6 @@ const POSES = {
 
   standing: {
     name: 'Standing',
-    showKatana: false,
     leftHandStyle: 'fist',
     rightHandStyle: 'fist',
     pelvisPos: [0, 0.785, 0],
@@ -2706,9 +2556,6 @@ const POSES = {
       wrist_L: d(-4, 0, -6),
       hand_L: d(0, 6, 0),
 
-      katana: d(0, 0, 0),
-      katanaOffset: [-0.030, -0.056, 0.002],
-
       hip_R: d(-2, -6, -8),
       thigh_R: d(0, 2, 0),
       knee_R: d(4, 0, 0),
@@ -2729,7 +2576,6 @@ const POSES = {
 
   apose: {
     name: 'A-Pose',
-    showKatana: false,
     leftHandStyle: 'open',
     rightHandStyle: 'open',
     pelvisPos: [0, 0.785, 0],
@@ -2755,9 +2601,6 @@ const POSES = {
       wrist_L: d(0, 0, 0),
       hand_L: d(0, 0, 0),
 
-      katana: d(0, 0, 0),
-      katanaOffset: [0.032, -0.056, 0.002],
-
       hip_R: d(0, -6, -6),
       thigh_R: d(0, 0, 0),
       knee_R: d(2, 0, 0),
@@ -2775,59 +2618,10 @@ const POSES = {
       toe_L: d(0, 0, 0),
     },
   },
-
-  action: {
-    name: 'Katana Guard',
-    showKatana: true,
-    leftHandStyle: 'grip',
-    rightHandStyle: 'open',
-    pelvisPos: [0, 0.76, 0],
-    rot: {
-      pelvis: d(6, -18, 2),
-      abdomen: d(6, 12, -2),
-      chest: d(6, 16, -2),
-      neck_lower: d(-6, -10, 2),
-      neck_upper: d(-4, -6, 0),
-      head: d(-4, -8, 2),
-
-      shoulder_R: d(-38, -22, -26),
-      upper_arm_R: d(0, 14, 0),
-      elbow_R: d(-58, 0, 0),
-      forearm_R: d(0, 18, 0),
-      wrist_R: d(-14, 0, 10),
-      hand_R: d(0, -24, 16),
-
-      shoulder_L: d(-58, 26, 20),
-      upper_arm_L: d(0, -10, 0),
-      elbow_L: d(-56, 0, 0),
-      forearm_L: d(0, -28, 0),
-      wrist_L: d(12, 0, 0),
-      hand_L: d(12, 0, -10),
-
-      katana: d(18, 12, 34),
-      katanaOffset: [-0.032, -0.056, 0.002],
-
-      hip_R: d(-22, -16, -14),
-      thigh_R: d(0, 0, 0),
-      knee_R: d(26, 0, 0),
-      shin_R: d(0, 0, 0),
-      ankle_R: d(-10, 0, 12),
-      foot_R: d(0, 0, 0),
-      toe_R: d(0, 0, 0),
-
-      hip_L: d(16, 26, 20),
-      thigh_L: d(0, 0, 0),
-      knee_L: d(18, 0, 0),
-      shin_L: d(0, 0, 0),
-      ankle_L: d(-28, 0, -16),
-      foot_L: d(0, 0, 0),
-      toe_L: d(0, 0, 0),
-    },
-  },
 };
 
 // ---------------------------------------------------------------------------
-// 10. ASSEMBLE HIERARCHICAL FIGURE & GROUND TO Y=0
+// 9. ASSEMBLE HIERARCHICAL FIGURE & GROUND TO Y=0 (32 articulated unarmed parts)
 // ---------------------------------------------------------------------------
 let _meshCache = null;
 
@@ -2852,10 +2646,8 @@ function getSharedMeshes() {
     wrist_R: buildWrist(),
     wrist_L: buildWrist(),
     hand_R_open: buildHand(-1, 'open'),
-    hand_R_grip: buildHand(-1, 'grip'),
     hand_R_fist: buildHand(-1, 'fist'),
     hand_L_open: buildHand(1, 'open'),
-    hand_L_grip: buildHand(1, 'grip'),
     hand_L_fist: buildHand(1, 'fist'),
 
     hip_R: buildHipCap(-1),
@@ -2872,13 +2664,11 @@ function getSharedMeshes() {
     foot_L: buildFoot(1),
     toe_R: buildToe(-1),
     toe_L: buildToe(1),
-    katana: buildKatana(),
   };
   return _meshCache;
 }
-function createBodyKun(poseName = 'reference', options = {}) {
+function createBodyKun(poseName = 'reference') {
   const pose = POSES[poseName] || POSES.reference;
-  const showKatana = options.showKatana ?? pose.showKatana;
   const meshes = getSharedMeshes();
   const r = pose.rot;
 
@@ -2923,10 +2713,6 @@ function createBodyKun(poseName = 'reference', options = {}) {
   addNode('wrist_L', 'forearm_L', JOINT_LAYOUT.wrist_L, r.wrist_L, meshes.wrist_L);
   addNode('hand_L', 'wrist_L', JOINT_LAYOUT.hand_L, r.hand_L, meshes[`hand_L_${pose.leftHandStyle}`]);
 
-  if (showKatana) {
-    addNode('katana', 'hand_L', r.katanaOffset || [-0.028, -0.052, 0.002], r.katana || [0, 0, 0], meshes.katana);
-  }
-
   // Legs
   addNode('hip_R', 'pelvis', JOINT_LAYOUT.hip_R, r.hip_R, meshes.hip_R);
   addNode('thigh_R', 'hip_R', JOINT_LAYOUT.thigh_R, r.thigh_R, meshes.thigh_R);
@@ -2962,16 +2748,10 @@ function createBodyKun(poseName = 'reference', options = {}) {
     const fNode = nodeMap[`foot_${side}`];
     const aNode = nodeMap[`ankle_${side}`];
     const wm = fNode.worldMatrix;
-    const fUp = v3.norm([wm[4], wm[5], wm[6]]);
-    // Compute world-space rotation that tilts fUp cleanly to [0, 1, 0], converted into ankle's parent frame
     const pWM = nodeMap[`shin_${side}`].worldMatrix;
-    const pUp = v3.norm([pWM[4], pWM[5], pWM[6]]);
     const fFwd = v3.norm([wm[8], 0, wm[10]]);
     const targetBasisRight = v3.norm(v3.cross([0, 1, 0], fFwd));
     const targetBasisFwd = v3.norm(v3.cross(targetBasisRight, [0, 1, 0]));
-    // Build desired world rotation matrix for foot
-    const pInv3 = m4.normalMatrix3(pWM); // orthogonal inverse = transpose for rigid transforms
-    // Actually transpose upper-left 3x3 of parent worldMatrix:
     const Rw = [
       targetBasisRight[0], targetBasisRight[1], targetBasisRight[2],
       0, 1, 0,
@@ -2982,112 +2762,6 @@ function createBodyKun(poseName = 'reference', options = {}) {
       pWM[1], pWM[5], pWM[9],
       pWM[2], pWM[6], pWM[10],
     ];
-    // Rlocal = Rp^T * Rw (column-major multiply of 3x3)
-    const mul3 = (A, B) => {
-      const o = new Float32Array(9);
-      for (let c = 0; c < 3; c++) {
-        for (let rw = 0; rw < 3; rw++) {
-          o[c * 3 + rw] = A[0 * 3 + rw] * B[c * 3 + 0] + A[1 * 3 + rw] * B[c * 3 + 1] + A[2 * 3 + rw] * B[c * 3 + 2];
-        }
-      }
-      return o;
-    };
-    const Rloc = mul3(RpT, Rw);
-    const sy = clamp(-Rloc[2], -1, 1);
-    const ry = Math.asin(sy);
-    const rx = Math.abs(sy) < 0.9999 ? Math.atan2(Rloc[5], Rloc[8]) : Math.atan2(-Rloc[7], Rloc[4]);
-    const rz = Math.abs(sy) < 0.9999 ? Math.atan2(Rloc[1], Rloc[0]) : 0;
-    aNode.rot = [rx, ry, rz];
-    fNode.rot = [0, 0, 0];
-  }
-  updateWorld();
-
-  // Analytical 2-bone IK solver for left arm (exact V-silhouette + katana grip raised beside left shoulder)
-  if (r.leftArmIK) {
-    const chestWM = nodeMap.chest.worldMatrix;
-    const S = v3.transformPoint(nodeMap.shoulder_L.worldMatrix, [0, 0, 0]);
-    const chestOrigin = v3.transformPoint(chestWM, [0, 0, 0]);
-    const T = v3.add(chestOrigin, r.leftArmIK.wristFromChest);
-
-    // Measure exact bone segment lengths in local space
-    const uVec = v3.add(JOINT_LAYOUT.upper_arm_L, JOINT_LAYOUT.elbow_L);
-    const fVec = v3.add(JOINT_LAYOUT.forearm_L, JOINT_LAYOUT.wrist_L);
-    const L1 = v3.len(uVec);
-    const L2 = v3.len(fVec);
-    const sToT = v3.sub(T, S);
-    const d = clamp(v3.len(sToT), Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.01);
-    const dir = v3.norm(sToT);
-
-    // Project pole vector perpendicular to S->T line
-    const pole = v3.norm(r.leftArmIK.poleDir);
-    let perp = v3.sub(pole, v3.scale(dir, v3.dot(pole, dir)));
-    if (v3.lenSq(perp) < 1e-6) perp = [0, -1, 0];
-    perp = v3.norm(perp);
-
-    // Law of cosines for elbow position
-    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
-    const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-    const E = v3.add(v3.addScaled(S, dir, a), v3.scale(perp, h));
-
-    const upperDir = v3.norm(v3.sub(E, S));
-    const foreDir = v3.norm(v3.sub(T, E));
-
-    // Helper: convert desired world orthonormal 3x3 basis [right, up, fwd] into EulerXYZ inside parentWM
-    const basisToLocalEuler = (parentWM, right, up, fwd) => {
-      const Rw = [right[0], right[1], right[2], up[0], up[1], up[2], fwd[0], fwd[1], fwd[2]];
-      const RpT = [parentWM[0], parentWM[4], parentWM[8], parentWM[1], parentWM[5], parentWM[9], parentWM[2], parentWM[6], parentWM[10]];
-      const o = new Float32Array(9);
-      for (let c = 0; c < 3; c++) {
-        for (let rw = 0; rw < 3; rw++) {
-          o[c * 3 + rw] = RpT[0 * 3 + rw] * Rw[c * 3 + 0] + RpT[1 * 3 + rw] * Rw[c * 3 + 1] + RpT[2 * 3 + rw] * Rw[c * 3 + 2];
-        }
-      }
-      const sy = clamp(-o[2], -1, 1);
-      const ry = Math.asin(sy);
-      const rx = Math.abs(sy) < 0.9999 ? Math.atan2(o[5], o[8]) : Math.atan2(-o[7], o[4]);
-      const rz = Math.abs(sy) < 0.9999 ? Math.atan2(o[1], o[0]) : 0;
-      return [rx, ry, rz];
-    };
-
-    // Orient shoulder_L so local -Y points S->E, and local +Z faces toward forearm plane
-    const upS = v3.scale(upperDir, -1);
-    let rightS = v3.cross(foreDir, upS);
-    if (v3.lenSq(rightS) < 1e-6) rightS = [1, 0, 0];
-    rightS = v3.norm(rightS);
-    const fwdS = v3.norm(v3.cross(rightS, upS));
-    nodeMap.shoulder_L.rot = basisToLocalEuler(chestWM, rightS, upS, fwdS);
-    nodeMap.upper_arm_L.rot = [0, 0, 0];
-    updateWorld();
-
-    // Orient elbow_L so local -Y points E->T (cleanly inside upper_arm_L frame)
-    const upE = v3.scale(foreDir, -1);
-    const rightE = rightS;
-    const fwdE = v3.norm(v3.cross(rightE, upE));
-    nodeMap.elbow_L.rot = basisToLocalEuler(nodeMap.upper_arm_L.worldMatrix, rightE, upE, fwdE);
-    nodeMap.forearm_L.rot = [0, 0, 0];
-    updateWorld();
-
-    // Orient hand_L cleanly so fingers curl upward/around katana hilt axis
-    if (r.katanaTargetDir) {
-      const kDir = v3.norm(r.katanaTargetDir);
-      // Local +Y of hand points wrist->knuckles; align hand wrist->knuckles perpendicular to katana blade (up-inward)
-      const hUp = v3.norm(v3.cross(kDir, [0, 0, -1]));
-      const hRight = v3.norm(v3.cross(hUp, kDir));
-      const hFwd = kDir;
-      nodeMap.hand_L.rot = basisToLocalEuler(nodeMap.wrist_L.worldMatrix, hRight, hUp, hFwd);
-      updateWorld();
-    }
-  }
-
-  // If katana specifies a world-space direction target, solve its local EulerXYZ inside hand_L cleanly
-  if (showKatana && r.katanaTargetDir) {
-    const hWM = nodeMap.hand_L.worldMatrix;
-    const up = v3.norm(r.katanaTargetDir);
-    const fwdHint = v3.norm(r.katanaEdgeUpHint || [0, -1, 0]);
-    const right = v3.norm(v3.cross(up, fwdHint));
-    const fwd = v3.norm(v3.cross(right, up));
-    const Rw = [right[0], right[1], right[2], up[0], up[1], up[2], fwd[0], fwd[1], fwd[2]];
-    const RpT = [hWM[0], hWM[4], hWM[8], hWM[1], hWM[5], hWM[9], hWM[2], hWM[6], hWM[10]];
     const o = new Float32Array(9);
     for (let c = 0; c < 3; c++) {
       for (let rw = 0; rw < 3; rw++) {
@@ -3098,9 +2772,10 @@ function createBodyKun(poseName = 'reference', options = {}) {
     const ry = Math.asin(sy);
     const rx = Math.abs(sy) < 0.9999 ? Math.atan2(o[5], o[8]) : Math.atan2(-o[7], o[4]);
     const rz = Math.abs(sy) < 0.9999 ? Math.atan2(o[1], o[0]) : 0;
-    nodeMap.katana.rot = [rx, ry, rz];
-    updateWorld();
+    aNode.rot = [rx, ry, rz];
+    fNode.rot = [0, 0, 0];
   }
+  updateWorld();
 
   // Compute lowest Y across both feet & toes, then shift pelvis cleanly so soles rest at Y=0.000
   let minFootY = Infinity;
@@ -3116,9 +2791,7 @@ function createBodyKun(poseName = 'reference', options = {}) {
   nodeMap.pelvis.pos[1] -= minFootY;
   updateWorld();
 
-  // Compute overall bounding box (body-only and full including katana)
   const bounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-  const bodyBounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
   let totalVerts = 0;
   let totalTris = 0;
   for (const n of nodes) {
@@ -3126,7 +2799,6 @@ function createBodyKun(poseName = 'reference', options = {}) {
     const wm = n.worldMatrix;
     totalVerts += n.mesh.vertexCount;
     totalTris += n.mesh.triCount;
-    const isBody = n.name !== 'katana';
     for (let i = 0; i < p.length; i += 3) {
       const wx = wm[0] * p[i] + wm[4] * p[i + 1] + wm[8] * p[i + 2] + wm[12];
       const wy = wm[1] * p[i] + wm[5] * p[i + 1] + wm[9] * p[i + 2] + wm[13];
@@ -3137,14 +2809,6 @@ function createBodyKun(poseName = 'reference', options = {}) {
       if (wx > bounds.max[0]) bounds.max[0] = wx;
       if (wy > bounds.max[1]) bounds.max[1] = wy;
       if (wz > bounds.max[2]) bounds.max[2] = wz;
-      if (isBody) {
-        if (wx < bodyBounds.min[0]) bodyBounds.min[0] = wx;
-        if (wy < bodyBounds.min[1]) bodyBounds.min[1] = wy;
-        if (wz < bodyBounds.min[2]) bodyBounds.min[2] = wz;
-        if (wx > bodyBounds.max[0]) bodyBounds.max[0] = wx;
-        if (wy > bodyBounds.max[1]) bodyBounds.max[1] = wy;
-        if (wz > bodyBounds.max[2]) bodyBounds.max[2] = wz;
-      }
     }
   }
 
@@ -3153,15 +2817,15 @@ function createBodyKun(poseName = 'reference', options = {}) {
     nodes,
     nodeMap,
     bounds,
-    bodyBounds,
+    bodyBounds: bounds,
     meshes,
     updateWorld,
     stats: {
       parts: nodes.length,
       vertices: totalVerts,
       triangles: totalTris,
-      bodyHeight: bodyBounds.max[1] - bodyBounds.min[1],
-      minY: bodyBounds.min[1],
+      bodyHeight: bounds.max[1] - bounds.min[1],
+      minY: bounds.min[1],
     },
   };
 }
@@ -3715,8 +3379,9 @@ function createDarkForest() {
       barkAmp: depth === 0 ? 0.026 : 0.008, barkFreq: 10.0, twist: 2.0, aoBot: 0.36, aoTop: 0.88, seed,
     });
     if (depth >= 1) {
-      const distGap = Math.hypot(cur[0] - 1.1, cur[2] + 12.0);
-      if (distGap > 2.4 || cur[1] < 8.5) {
+      // Clear wide moon-framing skylight opening along light vector (x~2.4, z~-14.0 above y>7.5)
+      const distGap = Math.hypot(cur[0] - 2.4, cur[2] + 14.0);
+      if (distGap > 3.4 || cur[1] < 7.5) {
         addCanopyCluster(canopyFoliage, cur, depth === 1 ? 1.15 : 0.88, depth === 1 ? 6 : 4, rng);
       }
     }
@@ -3769,8 +3434,8 @@ function createDarkForest() {
   for (const [side, zp, lean] of trailTreeSpecs) addGnarledTree(side, zp, lean);
 
   // 4. Feathery overhanging foreground dark-olive/amber spruce bough (upper-left corner of Deep Woods & Trunks!)
-  // Lower foreground bough stem slightly so feathery pine-needle tips grace upper-left corner cleanly
-  const boughOrigin = [-3.15, 2.55, 4.10];
+  // Higher/left overhanging spruce bough framing the midnight moon silhouette cleanly
+  const boughOrigin = [-3.35, 2.85, 3.85];
   const boughPts = [];
   const boughRads = [];
   for (let i = 0; i <= 8; i++) {
@@ -3811,18 +3476,18 @@ function createDarkForest() {
     colliders.platforms.push({ x, z, r: s * 0.92, topY: gy + s * 0.92, baseY: gy - 0.1 });
   }
 
-  // 6. ~75 lush alpha-cutout feathery emerald fern clumps carpeting both mossy banks
+  // Naturally scaled feathery emerald ferns keeping a clean 1.45m corridor along trailX(z)
   const fgFerns = [
-    [-1.42, 5.5, 1.15], [-2.12, 5.0, 1.32], [-1.72, 4.3, 1.08], [-2.55, 3.6, 1.25],
-    [-1.36, 3.2, 0.96], [-2.18, 2.3, 1.20], [-1.52, 1.4, 1.05], [-1.95, 0.4, 1.12],
-    [1.42, 4.7, 1.08], [1.80, 3.9, 0.95], [2.42, 3.5, 1.16], [1.58, 2.5, 1.02], [2.15, 1.2, 1.10],
+    [-1.78, 5.4, 0.72], [-2.35, 4.9, 0.80], [-1.95, 4.2, 0.66], [-2.68, 3.5, 0.78],
+    [-1.72, 3.0, 0.62], [-2.35, 2.2, 0.74], [-1.82, 1.3, 0.68], [-2.18, 0.4, 0.72],
+    [1.76, 4.7, 0.68], [2.15, 3.9, 0.62], [2.72, 3.4, 0.74], [1.92, 2.4, 0.64], [2.42, 1.2, 0.70],
   ];
-  for (const [fx, fz, sc] of fgFerns) addFernClump(ferns, [fx, groundHeight(fx, fz) - 0.04, fz], sc, rng);
+  for (const [fx, fz, sc] of fgFerns) addFernClump(ferns, [fx, groundHeight(fx, fz) - 0.03, fz], sc, rng);
   for (let i = 0; i < 62; i++) {
-    const z = lerp(-16.5, 5.9, rng());
+    const z = lerp(-18.5, 5.9, rng());
     const side = rng() < 0.56 ? -1 : 1;
-    const x = trailX(z) + side * (1.28 + Math.pow(rng(), 0.7) * 4.4);
-    addFernClump(ferns, [x, groundHeight(x, z) - 0.03, z], lerp(0.68, 1.25, rng()), rng);
+    const x = trailX(z) + side * (1.48 + Math.pow(rng(), 0.7) * 4.8);
+    addFernClump(ferns, [x, groundHeight(x, z) - 0.03, z], lerp(0.52, 0.78, rng()), rng);
   }
 
   // 7. Fallen mossy logs & trailside roots
@@ -3869,9 +3534,8 @@ function createDarkForest() {
 
 
 // === animator.js ===
-// Real-time 33-joint procedural animator for S.H.Figuarts Male Body-kun.
-// Smoothly drives Idle, Walk, Run, Sprint, Jump, Double-Jump, Fall, Land, and Katana Slash
-// directly on the figure's mutable node tree with zero geometry rebuilds and zero allocations.
+// Real-time 32-joint unarmed procedural animator for S.H.Figuarts Male Body-kun.
+// ZERO sword — pure martial-arts poised idle, energetic sprint, and soaring "Jump Good" parkour.
 
 function setR(node, rxDeg, ryDeg, rzDeg) {
   node.rot[0] = rxDeg * DEG2RAD;
@@ -3884,19 +3548,12 @@ class BodyKunAnimator {
     this.phase = 0;
     this.prevSin = 0;
     this.breathT = 0;
-    this.slashT = -1; // >=0 while active
     this.landSquash = 0;
     this.doubleJumpSpin = 0;
-    this.smoothMove = 0; // 0..1 walk..sprint
-    this.smoothAir = 0;  // 0 grounded, 1 airborne
+    this.smoothMove = 0;
+    this.smoothAir = 0;
     this.smoothVy = 0;
     this.footPlantEvent = null;
-  }
-
-  triggerSlash() {
-    if (this.slashT < 0 || this.slashT > 0.26) {
-      this.slashT = 0;
-    }
   }
 
   triggerDoubleJump() {
@@ -3907,11 +3564,6 @@ class BodyKunAnimator {
     this.landSquash = Math.max(this.landSquash, clamp(strength, 0.25, 1.0));
   }
 
-  /**
-   * Update all 33 joint rotations + root pelvis height offset.
-   * @param {number} dt seconds
-   * @param {object} p { speed, maxRun, maxSprint, grounded, vy, lookYawDiff, hasKatana, worldX, worldY, worldZ, facingYaw }
-   */
   update(dt, p) {
     const nm = this.fig.nodeMap;
     this.footPlantEvent = null;
@@ -3922,16 +3574,10 @@ class BodyKunAnimator {
     this.smoothMove = lerp(this.smoothMove, p.grounded ? moveNorm : moveNorm * 0.35, k);
     this.smoothAir = lerp(this.smoothAir, p.grounded ? 0 : 1, 1 - Math.exp(-16 * dt));
     this.smoothVy = lerp(this.smoothVy, p.vy, 1 - Math.exp(-12 * dt));
-    this.landSquash = Math.max(0, this.landSquash - dt * 4.5);
-    this.doubleJumpSpin = Math.max(0, this.doubleJumpSpin - dt * 2.6);
+    this.landSquash = Math.max(0, this.landSquash - dt * 4.8);
+    this.doubleJumpSpin = Math.max(0, this.doubleJumpSpin - dt * 2.4);
 
-    if (this.slashT >= 0) {
-      this.slashT += dt;
-      if (this.slashT >= 0.36) this.slashT = -1;
-    }
-
-    // Advance stride phase proportional to horizontal speed
-    const strideFreq = lerp(1.6, 11.4, Math.pow(moveNorm, 0.85));
+    const strideFreq = lerp(1.8, 12.2, Math.pow(moveNorm, 0.85));
     if (p.grounded && moveNorm > 0.04) {
       this.phase += dt * strideFreq;
       const curSin = Math.sin(this.phase);
@@ -3948,64 +3594,49 @@ class BodyKunAnimator {
     const ph = this.phase;
     const s = Math.sin(ph);
     const c = Math.cos(ph);
-    const breath = Math.sin(this.breathT * 2.1);
+    const breath = Math.sin(this.breathT * 2.0);
 
-    // Swap left hand mesh dynamically (grip when katana equipped, open when unarmed)
-    if (this.fig.meshes) {
-      const targetL = p.hasKatana ? this.fig.meshes.hand_L_grip : this.fig.meshes.hand_L_open;
-      if (nm.hand_L && nm.hand_L.mesh !== targetL) nm.hand_L.mesh = targetL;
-    }
-    if (nm.katana) nm.katana.hidden = !p.hasKatana;
-
-    // Grounded idle/run hip height (neutral pelvisY = 0.785 puts feet cleanly on Y=0)
-    const bounce = mv * (lerp(0.022, 0.058, run)) * Math.abs(c);
-    const squash = this.landSquash * 0.14;
+    const bounce = mv * lerp(0.024, 0.062, run) * Math.abs(c);
+    const squash = this.landSquash * 0.145;
     const idlePelvisY = 0.782 + breath * 0.006;
-    const airTuckY = air * clamp(this.smoothVy * 0.015, -0.02, 0.04);
+    const airTuckY = air * clamp(this.smoothVy * 0.015, -0.02, 0.045);
     const pelvisY = idlePelvisY - bounce * 0.65 - squash + airTuckY;
 
-    // Root pelvis position & yaw facing (+Z is Body-kun's front!)
-    const spinExtra = this.doubleJumpSpin > 0 ? Math.sin(this.doubleJumpSpin * Math.PI) * 360 * DEG2RAD * 0.0 : 0;
     nm.pelvis.pos[0] = p.worldX;
     nm.pelvis.pos[1] = p.worldY + pelvisY;
     nm.pelvis.pos[2] = p.worldZ;
 
-    // Forward pitch during run/sprint, landing, or double-jump somersault tilt
-    const leanX = mv * lerp(8, 22, run) + squash * 95 + (air * (this.doubleJumpSpin > 0 ? Math.sin(this.doubleJumpSpin * Math.PI) * 340 : clamp(-this.smoothVy * 2.2, -16, 14)));
-    const twistY = mv * s * lerp(8, 15, run) * (1 - air);
-    const rollZ = mv * s * lerp(1.5, 3.5, run) * (1 - air);
+    // Dramatic sprint forward lean + agile aerial somersault tuck on double-jump!
+    const flipX = this.doubleJumpSpin > 0 ? Math.sin(this.doubleJumpSpin * Math.PI) * 320 : 0;
+    const leanX = mv * lerp(8, 24, run) + squash * 92 + air * (flipX > 0.1 ? flipX : clamp(-this.smoothVy * 2.4, -18, 15));
+    const twistY = mv * s * lerp(8, 16, run) * (1 - air);
+    const rollZ = mv * s * lerp(1.6, 3.8, run) * (1 - air);
 
     nm.pelvis.rot[0] = leanX * DEG2RAD;
-    nm.pelvis.rot[1] = p.facingYaw + spinExtra + twistY * DEG2RAD;
+    nm.pelvis.rot[1] = p.facingYaw + twistY * DEG2RAD;
     nm.pelvis.rot[2] = rollZ * DEG2RAD;
 
-    // Torso counter-twist & breathing
-    const slashP = this.slashT >= 0 ? this.slashT / 0.36 : -1;
-    const slashCurve = slashP >= 0 ? Math.sin(Math.min(1, slashP * 1.15) * Math.PI) : 0;
-    const slashTwist = slashP >= 0 ? lerp(-42, 48, Math.min(1, slashP * 1.25)) : 0;
+    setR(nm.abdomen, 2 + breath * 1.2 + mv * 5 + squash * 36, -twistY * 0.58, -rollZ * 0.5);
+    setR(nm.chest, 2 + breath * 1.8 + mv * 6 + squash * 24, -twistY * 0.75, -rollZ * 0.4);
 
-    setR(nm.abdomen, 2 + breath * 1.2 + mv * 5 + squash * 38, -twistY * 0.55 + slashTwist * 0.35, -rollZ * 0.5);
-    setR(nm.chest, 2 + breath * 1.8 + mv * 6 + squash * 24, -twistY * 0.72 + slashTwist * 0.65, -rollZ * 0.4);
-
-    // Head subtly tracks camera/look yaw + counter-pitches forward lean
     const gazeY = clamp(p.lookYawDiff * 57.2958, -32, 32);
-    setR(nm.neck_lower, -leanX * 0.25 + 3, gazeY * 0.45 - slashTwist * 0.2, 0);
-    setR(nm.neck_upper, -leanX * 0.20 + 2, gazeY * 0.30, 0);
-    setR(nm.head, -leanX * 0.15 + 3 + breath * 0.8, gazeY * 0.35, -mv * s * 1.5);
+    setR(nm.neck_lower, -leanX * 0.22 + 3, gazeY * 0.45, 0);
+    setR(nm.neck_upper, -leanX * 0.18 + 2, gazeY * 0.30, 0);
+    setR(nm.head, -leanX * 0.14 + 3 + breath * 0.7, gazeY * 0.35, -mv * s * 1.5);
 
-    // ---- Legs: smooth stride + articulated ankles/toes + jump/fall tuck ----
-    const hipSwing = mv * lerp(26, 52, run);
-    const hipRA = lerp(s * hipSwing, -28 + clamp(this.smoothVy * 4.5, -18, 22), air);
-    const hipLA = lerp(-s * hipSwing, 18 + clamp(-this.smoothVy * 3.5, -16, 20), air);
+    // Legs: athletic knee drive + soaring "Jump Good" tuck + toe-cap push-off
+    const hipSwing = mv * lerp(28, 56, run);
+    const hipRA = lerp(s * hipSwing, -36 + clamp(this.smoothVy * 4.5, -20, 26), air);
+    const hipLA = lerp(-s * hipSwing, 22 + clamp(-this.smoothVy * 3.5, -18, 22), air);
 
     const kneeR = lerp(
-      mv > 0.03 ? lerp(6, 78, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : 3,
-      54 + this.doubleJumpSpin * 38,
+      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : 3,
+      62 + this.doubleJumpSpin * 46,
       air
     ) + squash * 160;
     const kneeL = lerp(
-      mv > 0.03 ? lerp(6, 78, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : 3,
-      26 + this.doubleJumpSpin * 50,
+      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : 3,
+      30 + this.doubleJumpSpin * 56,
       air
     ) + squash * 160;
 
@@ -4013,74 +3644,34 @@ class BodyKunAnimator {
     setR(nm.thigh_R, 0, 2, 0);
     setR(nm.knee_R, kneeR, 0, 0);
     setR(nm.shin_R, 0, 0, 0);
-    setR(nm.ankle_R, -kneeR * 0.42 + hipRA * 0.38 + (air ? 24 : 0), 0, 6);
+    setR(nm.ankle_R, -kneeR * 0.42 + hipRA * 0.38 + (air ? 26 : 0), 0, 6);
     setR(nm.foot_R, 0, 0, 0);
-    setR(nm.toe_R, mv * Math.max(0, -s) * -28 * (1 - air), 0, 0);
+    setR(nm.toe_R, mv * Math.max(0, -s) * -32 * (1 - air), 0, 0);
 
     setR(nm.hip_L, -hipLA - squash * 85, 4, 7 + mv * 2);
     setR(nm.thigh_L, 0, -2, 0);
     setR(nm.knee_L, kneeL, 0, 0);
     setR(nm.shin_L, 0, 0, 0);
-    setR(nm.ankle_L, -kneeL * 0.42 + hipLA * 0.38 + (air ? 28 : 0), 0, -7);
+    setR(nm.ankle_L, -kneeL * 0.42 + hipLA * 0.38 + (air ? 30 : 0), 0, -7);
     setR(nm.foot_L, 0, 0, 0);
-    setR(nm.toe_L, mv * Math.max(0, s) * -28 * (1 - air), 0, 0);
+    setR(nm.toe_L, mv * Math.max(0, s) * -32 * (1 - air), 0, 0);
 
-    // ---- Right Arm (free balancing swing opposite right leg) ----
-    const armSwing = mv * lerp(22, 48, run);
-    setR(
-      nm.shoulder_R,
-      lerp(6 - s * armSwing + breath * 1.2, -32, air) - slashCurve * 16,
-      8,
-      -18 - mv * 6 - air * 22
-    );
+    // Symmetric athletic unarmed pumping arms
+    const armSwing = mv * lerp(28, 56, run);
+    const armBent = lerp(16, 82, run * mv);
+    setR(nm.shoulder_R, lerp(5 - s * armSwing + breath * 1.1, -38, air), 8, -18 - mv * 5 - air * 26);
     setR(nm.upper_arm_R, 0, -8, 0);
-    setR(nm.elbow_R, lerp(-16 - mv * lerp(18, 42, run) - Math.max(0, -s) * 20 * mv, -52, air), 0, 0);
+    setR(nm.elbow_R, lerp(-armBent - Math.max(0, -s) * 20 * mv, -58, air), 0, 0);
     setR(nm.forearm_R, 0, 10, 0);
     setR(nm.wrist_R, -4, 0, 6);
     setR(nm.hand_R, 0, -8, 4);
 
-    // ---- Left Arm + Katana (heroic shoulder carry / running trail / diagonal slash!) ----
-    if (slashP >= 0 && p.hasKatana) {
-      // Dramatic high-right to low-left diagonal katana slash flourish!
-      const sw = clamp(slashP * 1.28, 0, 1);
-      const ease = sw * sw * (3 - 2 * sw);
-      setR(nm.shoulder_L, lerp(-88, 28, ease), lerp(42, -48, ease), lerp(46, 18, ease));
-      setR(nm.upper_arm_L, 0, -14, 0);
-      setR(nm.elbow_L, lerp(-68, -22, ease), 0, 0);
-      setR(nm.forearm_L, 0, -24, 0);
-      setR(nm.wrist_L, lerp(16, -24, ease), 0, 0);
-      setR(nm.hand_L, 0, 0, 0);
-      setR(nm.katana, -12, 0, 74);
-    } else if (p.hasKatana) {
-      // Balanced ninja/samurai carry: swept back-outward while running, ready over shoulder when idle
-      const kIdle = 1 - mv;
-      setR(
-        nm.shoulder_L,
-        lerp(18 + s * armSwing * 0.45, -18, kIdle * 0.7) - air * 18,
-        lerp(-18, -12, kIdle),
-        lerp(28, 42, kIdle * 0.5) + air * 18
-      );
-      setR(nm.upper_arm_L, 0, -10, 0);
-      setR(nm.elbow_L, lerp(-38 - mv * 18, -92, kIdle * 0.55) - air * 22, 0, 0);
-      setR(nm.forearm_L, 0, -16, 0);
-      setR(nm.wrist_L, lerp(-14, 8, kIdle), 0, -10);
-      setR(nm.hand_L, 0, 0, 0);
-      // Katana sweeps gracefully backward-left clear of torso & head
-      setR(nm.katana, lerp(-28, 12, kIdle), lerp(-18, 8, kIdle), lerp(112, 86, kIdle));
-    } else {
-      // Unarmed balanced swinging arm
-      setR(
-        nm.shoulder_L,
-        lerp(6 + s * armSwing + breath * 1.2, -32, air),
-        -8,
-        18 + mv * 6 + air * 22
-      );
-      setR(nm.upper_arm_L, 0, 8, 0);
-      setR(nm.elbow_L, lerp(-16 - mv * lerp(18, 42, run) - Math.max(0, s) * 20 * mv, -52, air), 0, 0);
-      setR(nm.forearm_L, 0, -10, 0);
-      setR(nm.wrist_L, -4, 0, -6);
-      setR(nm.hand_L, 0, 8, -4);
-    }
+    setR(nm.shoulder_L, lerp(5 + s * armSwing + breath * 1.1, -38, air), -8, 18 + mv * 5 + air * 26);
+    setR(nm.upper_arm_L, 0, 8, 0);
+    setR(nm.elbow_L, lerp(-armBent - Math.max(0, s) * 20 * mv, -58, air), 0, 0);
+    setR(nm.forearm_L, 0, -10, 0);
+    setR(nm.wrist_L, -4, 0, -6);
+    setR(nm.hand_L, 0, 8, -4);
 
     this.fig.updateWorld();
   }
@@ -4088,50 +3679,33 @@ class BodyKunAnimator {
 
 
 // === renderer.js ===
-// High-graphics WebGL2 HDR PBR + Dual-Shadow + Volumetric God-Ray + Separable Bloom renderer.
-// Fixes rock zebra stripes cleanly by using tangent-plane-projected 3D world-space finite-difference normals.
-const MOODS = {
-  mist: {
-    name: 'Deep Mist',
-    fogCol: [0.22, 0.25, 0.245],
-    skyTop: [0.60, 0.66, 0.64],
-    glowCol: [0.92, 0.98, 0.94],
-    keyCol: [2.25, 2.34, 2.26],
-    ambCol: [0.20, 0.24, 0.23],
-    fogDensity: 0.088,
-    fogStart: 3.4,
-    exposure: 1.02,
-    bloomStrength: 0.36,
-  },
-  twilight: {
-    name: 'Twilight',
-    fogCol: [0.055, 0.085, 0.13],
-    skyTop: [0.15, 0.22, 0.34],
-    glowCol: [0.42, 0.58, 0.78],
-    keyCol: [1.35, 1.58, 2.05],
-    ambCol: [0.12, 0.16, 0.25],
-    fogDensity: 0.095,
-    fogStart: 3.0,
-    exposure: 1.10,
-    bloomStrength: 0.44,
-  },
-  dawn: {
-    name: 'Silver Dawn',
-    fogCol: [0.30, 0.31, 0.29],
-    skyTop: [0.72, 0.74, 0.68],
-    glowCol: [1.18, 1.08, 0.90],
-    keyCol: [2.75, 2.52, 2.15],
-    ambCol: [0.24, 0.26, 0.23],
-    fogDensity: 0.078,
-    fogStart: 3.8,
-    exposure: 0.96,
-    bloomStrength: 0.34,
-  },
-};
+// Samurai Jack Pitch-Black Midnight HDR WebGL2 Renderer:
+// - ALWAYS pitch-black night: zero daytime/dawn modes
+// - Giant luminous silver full moon with craters & corona peering through black crooked branches
+// - Stark chiaroscuro dual shadows (2048x2048 alpha-cutout static + 1024x1024 dynamic player)
+// - Razor-sharp silver Fresnel moonlight rim lighting on Body-kun, wet bark, twigs, rocks & ferns
+// - Animated concentric raindrop puddle ripples & slanted falling silver night rain streaks
+// - 16-step Interleaved Gradient Noise volumetric silver moonbeams
+// - Readable depth texture + 8-tap rotated-spiral contact SSAO (with safe fallback)
+// - 2-level wide separable HDR bloom + ACES filmic grading + subtle chromatic aberration & film grain
 const QUALITY_PRESETS = {
-  ultra: { name: 'Ultra', raySteps: 12, dprCap: 2.0, bloom: true },
-  high:  { name: 'High',  raySteps: 8,  dprCap: 1.5, bloom: true },
-  perf:  { name: 'Perf',  raySteps: 4,  dprCap: 1.0, bloom: false },
+  ultra: { name: 'Ultra', raySteps: 16, dprCap: 2.0, bloom: true, ssao: true, rainCount: 380 },
+  high:  { name: 'High',  raySteps: 10, dprCap: 1.5, bloom: true, ssao: true, rainCount: 260 },
+  perf:  { name: 'Perf',  raySteps: 5,  dprCap: 1.0, bloom: false, ssao: false, rainCount: 140 },
+};
+
+// Fixed pitch-black midnight palette (Samurai Jack high-contrast silver-on-ink)
+const NIGHT = {
+  fogCol:   [0.0018, 0.0028, 0.0048],
+  skyBot:   [0.0020, 0.0032, 0.0060],
+  skyTop:   [0.0045, 0.0080, 0.0170],
+  glowCol:  [0.86, 0.94, 1.06],
+  keyCol:   [4.8, 5.4, 6.4],
+  ambCol:   [0.011, 0.017, 0.030],
+  fogDens:  0.088,
+  fogStart: 3.4,
+  exposure: 1.06,
+  bloomAmt: 0.44,
 };
 
 function invertMat4(m) {
@@ -4204,35 +3778,34 @@ class ForestGameRenderer {
     this.hdrSupported = !!gl.getExtension('EXT_color_buffer_float');
     this.forest = forestScene;
     this.fig = bodyKunFig;
-    this.moodKey = 'mist';
     this.qualityKey = 'ultra';
     this.finish = 'gray';
     this.time = 0;
+    this.hasDepthTex = false;
 
-    // Light direction coming from high canopy skylight opening
-    this.lightEye = [5.8, 23.0, -14.5];
-    this.lightTarget = [0.0, 2.0, -4.0];
-    this.lightDir = v3.norm(v3.sub(this.lightEye, this.lightTarget));
+    // Giant Samurai Jack full moon slightly lower so it sits squarely inside the canopy archway on opening frame!
+    this.lightDir = v3.norm([0.16, 0.24, -0.95]);
     this.staticLightVP = m4.multiply(
-      m4.ortho(-18, 18, -18, 18, 2, 52),
-      m4.lookAt(this.lightEye, this.lightTarget, [0, 1, 0])
+      m4.ortho(-19, 19, -15, 21, 2, 58),
+      m4.lookAt(v3.scale(this.lightDir, 30), [0, 2.0, -4.0], [0, 1, 0])
     );
     this.playerLightVP = m4.identity();
 
-    this.width = 0;
-    this.height = 0;
-    this.hdrFBO = null; this.hdrTex = null; this.hdrRB = null;
-    this.bloomA = null; this.bloomB = null;
+    this.width = 0; this.height = 0;
+    this.hdrRT = null;
+    this.bloom1A = null; this.bloom1B = null;
+    this.bloom2A = null; this.bloom2B = null;
 
     this._initPrograms();
     this._initShadows();
     this._uploadForest();
     this._uploadBodyKun();
     this._initParticles();
+    this._initRain();
     this._renderStaticShadowMap();
 
     this.quadVAO = gl.createVertexArray();
-    this.resize(canvas.width || 720, canvas.height || 540);
+    this.resize(canvas.width || 720, canvas.height || 500);
   }
 
   _compile(type, src) {
@@ -4283,31 +3856,47 @@ class ForestGameRenderer {
     this.playerShadow = this._makeShadowFBO(1024);
   }
 
-  _makeRenderTarget(w, h, useHDR) {
+  _makeRT(w, h, useHDR, withDepthTex = false) {
     const gl = this.gl;
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    const intFmt = useHDR ? gl.RGBA16F : gl.RGBA8;
-    const type = useHDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
-    gl.texImage2D(gl.TEXTURE_2D, 0, intFmt, w, h, 0, gl.RGBA, type, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, useHDR ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, useHDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const rb = gl.createRenderbuffer();
-    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+
     const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+
+    let depthTex = null, rb = null;
+    if (withDepthTex) {
+      depthTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, depthTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.NONE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+    } else {
+      rb = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    }
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (!ok) {
-      gl.deleteTexture(tex); gl.deleteRenderbuffer(rb); gl.deleteFramebuffer(fbo);
+      gl.deleteTexture(tex);
+      if (depthTex) gl.deleteTexture(depthTex);
+      if (rb) gl.deleteRenderbuffer(rb);
+      gl.deleteFramebuffer(fbo);
       return null;
     }
-    return { fbo, tex, rb, w, h };
+    return { fbo, tex, depthTex, rb, w, h };
   }
 
   resize(w, h) {
@@ -4317,28 +3906,40 @@ class ForestGameRenderer {
     this.width = iw; this.height = ih;
     this.canvas.width = iw; this.canvas.height = ih;
     const gl = this.gl;
-    const kill = (rt) => { if (rt) { gl.deleteTexture(rt.tex); gl.deleteRenderbuffer(rt.rb); gl.deleteFramebuffer(rt.fbo); } };
-    kill(this.hdrRT); kill(this.bloomA); kill(this.bloomB);
+    const kill = (rt) => {
+      if (!rt) return;
+      gl.deleteTexture(rt.tex);
+      if (rt.depthTex) gl.deleteTexture(rt.depthTex);
+      if (rt.rb) gl.deleteRenderbuffer(rt.rb);
+      gl.deleteFramebuffer(rt.fbo);
+    };
+    kill(this.hdrRT); kill(this.bloom1A); kill(this.bloom1B); kill(this.bloom2A); kill(this.bloom2B);
 
-    this.hdrRT = (this.hdrSupported ? this._makeRenderTarget(iw, ih, true) : null) || this._makeRenderTarget(iw, ih, false);
-    const bw = Math.max(120, iw >> 1), bh = Math.max(90, ih >> 1);
-    this.bloomA = (this.hdrSupported ? this._makeRenderTarget(bw, bh, true) : null) || this._makeRenderTarget(bw, bh, false);
-    this.bloomB = (this.hdrSupported ? this._makeRenderTarget(bw, bh, true) : null) || this._makeRenderTarget(bw, bh, false);
+    this.hdrRT = (this.hdrSupported ? this._makeRT(iw, ih, true, true) : null)
+              || this._makeRT(iw, ih, false, true)
+              || (this.hdrSupported ? this._makeRT(iw, ih, true, false) : null)
+              || this._makeRT(iw, ih, false, false);
+    this.hasDepthTex = !!(this.hdrRT && this.hdrRT.depthTex);
+
+    const w1 = Math.max(120, iw >> 1), h1 = Math.max(90, ih >> 1);
+    const w2 = Math.max(60, iw >> 2), h2 = Math.max(45, ih >> 2);
+    this.bloom1A = (this.hdrSupported ? this._makeRT(w1, h1, true) : null) || this._makeRT(w1, h1, false);
+    this.bloom1B = (this.hdrSupported ? this._makeRT(w1, h1, true) : null) || this._makeRT(w1, h1, false);
+    this.bloom2A = (this.hdrSupported ? this._makeRT(w2, h2, true) : null) || this._makeRT(w2, h2, false);
+    this.bloom2B = (this.hdrSupported ? this._makeRT(w2, h2, true) : null) || this._makeRT(w2, h2, false);
   }
 
   _initPrograms() {
-    const gl = this.gl;
-
-    // Shadow map depth packer — keep precision highp across both shaders
+    // 1. Alpha-cutout shadow depth packer (highp matched across stages)
     this.shadowProg = this._prog(`#version 300 es
+      precision highp float; precision highp int;
       layout(location=0) in vec3 aPos;
       layout(location=2) in vec2 aUV;
       uniform mat4 uMVP;
       out vec2 vUV; out vec3 vWP;
       void main() { vUV = aUV; vWP = aPos; gl_Position = uMVP * vec4(aPos, 1.0); }
     `, `#version 300 es
-      precision highp float;
-      precision highp int;
+      precision highp float; precision highp int;
       in vec2 vUV; in vec3 vWP;
       uniform int uMatId;
       out vec4 fragColor;
@@ -4352,7 +3953,7 @@ class ForestGameRenderer {
       }
     `);
 
-    // 2. Luminous overcast HDR forest sky dome
+    // 2. Pitch-black midnight sky dome + stars + GIANT Samurai Jack silver full moon with lunar craters!
     this.skyProg = this._prog(`#version 300 es
       out vec2 vNDC;
       void main() {
@@ -4363,27 +3964,62 @@ class ForestGameRenderer {
       precision highp float;
       in vec2 vNDC;
       uniform mat4 uInvVP;
-      uniform vec3 uCamPos, uLightDir, uFogCol, uSkyTop, uGlowCol;
+      uniform vec3 uCamPos, uLightDir;
+      uniform float uTime, uFogDens, uFogStart;
       out vec4 fragColor;
+
+      float h31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+      float n3(vec3 x) {
+        vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y),
+          mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z
+        );
+      }
+
       void main() {
         vec4 far = uInvVP * vec4(vNDC, 1.0, 1.0);
         vec3 rd = normalize(far.xyz / far.w - uCamPos);
-        float h = clamp(rd.y * 0.5 + 0.5, 0.0, 1.0);
-        vec3 col = mix(uFogCol * 0.90, uSkyTop, smoothstep(0.42, 0.92, h));
-        float mu = max(dot(rd, normalize(uLightDir)), 0.0);
-        col += uGlowCol * (pow(mu, 4.0) * 0.85 + pow(mu, 22.0) * 1.65);
+        vec3 L = normalize(uLightDir);
+        float h = clamp(rd.y, 0.0, 1.0);
+        // Pitch-black midnight void!
+        vec3 col = mix(vec3(0.0018, 0.0028, 0.0055), vec3(0.0040, 0.0072, 0.0155), smoothstep(0.0, 0.72, h));
+
+        // Faint crisp twinkling stars high in midnight sky
+        if (rd.y > 0.08) {
+          vec3 sp = floor(rd * 260.0);
+          float sr = h31(sp);
+          if (sr > 0.9965) {
+            float tw = 0.65 + 0.35 * sin(uTime * 2.2 + sr * 120.0);
+            col += vec3(0.55, 0.66, 0.85) * pow((sr - 0.9965) / 0.0035, 2.0) * tw * 1.4;
+          }
+        }
+
+        // Subtle giant luminous full moon disc (Samurai Jack stark silhouette backdrop!)
+        float mu = max(dot(rd, L), 0.0);
+        col += vec3(0.22, 0.28, 0.36) * pow(mu, 12.0) * 1.15;
+        col += vec3(0.85, 0.94, 1.08) * pow(mu, 90.0) * 1.6;
+
+        float discEdge = smoothstep(0.9912, 0.9926, mu);
+        if (discEdge > 0.001) {
+          // Subtle lunar maria craters inside the crisp full moon disc
+          float maria = n3(rd * 26.0) * 0.6 + n3(rd * 58.0) * 0.4;
+          vec3 moonCol = mix(vec3(2.4, 2.8, 3.4), vec3(5.6, 6.2, 7.2), smoothstep(0.28, 0.72, maria));
+          col = mix(col, moonCol, discEdge);
+        }
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 3. Forest shader (HDR output, wind sway, tangent-plane 3D micro-normals — ZERO rock zebra stripes!)
+    // 3. Rain-slick high-contrast Samurai Jack forest shader (HDR + puddle ripples + 16-step volumetric moonbeams)
     this.forestProg = this._prog(`#version 300 es
+      precision highp float; precision highp int;
       layout(location=0) in vec3 aPos;
       layout(location=1) in vec3 aNorm;
       layout(location=2) in vec2 aUV;
       layout(location=3) in float aAO;
       uniform mat4 uVP, uStaticLightVP, uPlayerLightVP;
-      uniform highp int uMatId;
+      uniform int uMatId;
       uniform float uTime;
       out vec3 vWP, vN;
       out vec2 vUV;
@@ -4391,12 +4027,11 @@ class ForestGameRenderer {
       out vec4 vSC, vPC;
       void main() {
         vec3 wp = aPos;
-        // Subtle organic wind sway on spruce needles, canopy leaves & arching ferns
         if (uMatId == 3 || uMatId == 4 || uMatId == 5) {
-          float amp = (uMatId == 5) ? 0.045 * aUV.y : 0.065 * aUV.y;
-          float ph = uTime * 1.35 + wp.x * 0.55 + wp.z * 0.45;
+          float amp = (uMatId == 5) ? 0.048 * aUV.y : 0.072 * aUV.y;
+          float ph = uTime * 1.65 + wp.x * 0.6 + wp.z * 0.5;
           wp.x += sin(ph) * amp;
-          wp.z += cos(ph * 0.82) * amp * 0.65;
+          wp.z += cos(ph * 0.85) * amp * 0.7;
         }
         vWP = wp; vN = aNorm; vUV = aUV; vAO = aAO;
         vSC = uStaticLightVP * vec4(wp, 1.0);
@@ -4404,33 +4039,25 @@ class ForestGameRenderer {
         gl_Position = uVP * vec4(wp, 1.0);
       }
     `, `#version 300 es
-      precision highp float;
-      precision highp int;
+      precision highp float; precision highp int;
       in vec3 vWP, vN;
       in vec2 vUV;
       in float vAO;
       in vec4 vSC, vPC;
       uniform int uMatId, uRaySteps;
-      uniform float uFogDensity, uFogStart;
-      uniform vec3 uCamPos, uLightDir, uKeyCol, uFogCol, uGlowCol, uAmbCol;
+      uniform float uTime, uFogDens, uFogStart;
+      uniform vec3 uCamPos, uLightDir, uFogCol, uGlowCol, uKeyCol, uAmbCol;
       uniform mat4 uStaticLightVP;
       uniform sampler2D uStaticShadow, uPlayerShadow;
       out vec4 fragColor;
       ${ALPHA_GLSL}
 
-      float hash31(vec3 p) {
-        p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33);
-        return fract((p.x + p.y) * p.z);
-      }
+      float hash31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
       float n3(vec3 x) {
-        vec3 i = floor(x), f = fract(x);
-        f = f * f * (3.0 - 2.0 * f);
+        vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(
-          mix(mix(hash31(i+vec3(0,0,0)), hash31(i+vec3(1,0,0)), f.x),
-              mix(hash31(i+vec3(0,1,0)), hash31(i+vec3(1,1,0)), f.x), f.y),
-          mix(mix(hash31(i+vec3(0,0,1)), hash31(i+vec3(1,0,1)), f.x),
-              mix(hash31(i+vec3(0,1,1)), hash31(i+vec3(1,1,1)), f.x), f.y),
-          f.z
+          mix(mix(hash31(i), hash31(i+vec3(1,0,0)), f.x), mix(hash31(i+vec3(0,1,0)), hash31(i+vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash31(i+vec3(0,0,1)), hash31(i+vec3(1,0,1)), f.x), mix(hash31(i+vec3(0,1,1)), hash31(i+vec3(1,1,1)), f.x), f.y), f.z
         );
       }
       float fbm(vec3 p) {
@@ -4438,7 +4065,6 @@ class ForestGameRenderer {
         for (int i = 0; i < 3; i++) { v += a * n3(p); p = p * 2.08 + 13.7; a *= 0.5; }
         return v;
       }
-      // Clean world-space finite-difference normal perturbation projected onto tangent plane!
       vec3 perturbNormal(vec3 N, vec3 p, vec3 freq, float eps, float strength) {
         float c0 = fbm(p * freq);
         vec3 g = vec3(
@@ -4451,16 +4077,28 @@ class ForestGameRenderer {
         if (len > 0.45) tang *= 0.45 / len;
         return normalize(N - tang * strength);
       }
+      // Animated concentric raindrop ripples across wet muddy trail puddles!
+      vec3 rainRipples(vec2 p, float t) {
+        vec2 n = vec2(0.0);
+        for (int i = 0; i < 2; i++) {
+          vec2 q = p * (i == 0 ? 1.8 : 2.9) + vec2(float(i) * 4.3, float(i) * 2.1);
+          vec2 cell = floor(q);
+          vec2 fp = fract(q) - 0.5;
+          float rnd = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+          float life = fract(t * (0.9 + rnd * 0.45) + rnd * 7.0);
+          float d = length(fp);
+          float ring = sin((d - life * 0.48) * 58.0) * exp(-abs(d - life * 0.48) * 18.0) * (1.0 - life);
+          if (d > 0.005) n += (fp / d) * ring * 0.35;
+        }
+        return normalize(vec3(-n.x, 1.0, -n.y));
+      }
       float unpackD(vec4 c) { return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0)); }
       float pcf(sampler2D map, vec4 sc, float bias, float invSz) {
         vec3 p = (sc.xyz / sc.w) * 0.5 + 0.5;
         if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
         float s = 0.0;
-        for (int x = -1; x <= 1; x++) {
-          for (int y = -1; y <= 1; y++) {
-            s += (p.z - bias <= unpackD(texture(map, p.xy + vec2(x, y) * invSz * 1.35))) ? 1.0 : 0.0;
-          }
-        }
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
+          s += (p.z - bias <= unpackD(texture(map, p.xy + vec2(x, y) * invSz * 1.35))) ? 1.0 : 0.0;
         return s / 9.0;
       }
       float shadowTap(vec3 wp) {
@@ -4479,68 +4117,60 @@ class ForestGameRenderer {
         vec3 L = normalize(uLightDir);
         float dist = length(uCamPos - vWP);
 
-        vec3 albedo = vec3(0.03);
-        float rough = 0.85, sss = 0.0;
+        vec3 albedo = vec3(0.015);
+        float rough = 0.65, sss = 0.0;
         vec3 np = vWP;
 
         if (uMatId == 0) {
+          // High-relief wet scaly conifer bark + crisp silver-sage crustose lichen flecks
           float fissure = smoothstep(0.22, 0.78, fbm(vec3(np.x * 14.0, np.y * 2.2, np.z * 14.0)));
           float fine = n3(vec3(np.x * 38.0, np.y * 12.0, np.z * 38.0));
           float lichen = smoothstep(0.54, 0.70, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
           float moss = smoothstep(1.9, 0.08, np.y) * smoothstep(0.42, 0.72, fbm(np * 3.6));
-          albedo = mix(vec3(0.014, 0.012, 0.011), vec3(0.052, 0.046, 0.041), fissure);
-          albedo = mix(albedo, vec3(0.28, 0.30, 0.255), lichen * 0.90);
-          albedo = mix(albedo, vec3(0.026, 0.062, 0.022), moss * 0.72);
-          N = perturbNormal(N, np, vec3(14.0, 2.6, 14.0), 0.014, 0.85);
-          rough = mix(0.88, 0.66, moss * 0.4 + lichen * 0.28);
+          albedo = mix(vec3(0.008, 0.008, 0.009), vec3(0.036, 0.034, 0.036), fissure);
+          albedo = mix(albedo, vec3(0.24, 0.27, 0.26), lichen * 0.90);
+          albedo = mix(albedo, vec3(0.016, 0.044, 0.022), moss * 0.70);
+          N = perturbNormal(N, np, vec3(14.0, 2.6, 14.0), 0.014, 1.05);
+          rough = mix(0.56, 0.34, fissure * 0.4 + lichen * 0.35);
         } else if (uMatId == 1) {
+          // Wet muddy trail + glossy puddles with animated concentric raindrop ripples!
           float trailMask = vUV.x;
           float leaf = fbm(np * 4.8);
-          float speck = n3(np * 22.0);
           float mossN = fbm(np * 2.5 + 4.1);
-          // Damp muddy path with wet specular puddles reflecting the misty sky!
-          float puddle = smoothstep(0.58, 0.72, fbm(np * 0.85 + 9.2)) * (1.0 - smoothstep(0.08, 0.38, trailMask));
-          vec3 mud = mix(vec3(0.014, 0.009, 0.006), vec3(0.054, 0.032, 0.019), smoothstep(0.42, 0.78, leaf));
-          mud += vec3(0.034, 0.020, 0.010) * smoothstep(0.72, 0.90, speck);
-          vec3 moss = mix(vec3(0.011, 0.038, 0.015), vec3(0.032, 0.098, 0.034), smoothstep(0.28, 0.78, mossN));
-          albedo = mix(mud, moss, smoothstep(0.18, 0.74, trailMask + (leaf - 0.5) * 0.30));
-          albedo = mix(albedo, vec3(0.012, 0.014, 0.013), puddle * 0.55);
-          rough = mix(mix(0.54, 0.90, trailMask), 0.14, puddle);
-          if (puddle > 0.1) N = normalize(mix(N, vec3(0,1,0), puddle * 0.85));
+          float puddle = smoothstep(0.50, 0.66, fbm(np * 0.85 + 9.2)) * (1.0 - smoothstep(0.06, 0.44, trailMask));
+          vec3 mud = mix(vec3(0.009, 0.007, 0.007), vec3(0.034, 0.022, 0.016), smoothstep(0.42, 0.78, leaf));
+          vec3 moss = mix(vec3(0.008, 0.026, 0.014), vec3(0.022, 0.068, 0.028), smoothstep(0.28, 0.78, mossN));
+          albedo = mix(mud, moss, smoothstep(0.18, 0.72, trailMask + (leaf - 0.5) * 0.30));
+          albedo = mix(albedo, vec3(0.010, 0.014, 0.020), puddle * 0.55);
+          rough = mix(mix(0.40, 0.78, trailMask), 0.08, puddle);
+          if (puddle > 0.08) {
+            vec3 ripN = rainRipples(np.xz, uTime);
+            N = normalize(mix(N, ripN, puddle * 0.90));
+          }
         } else if (uMatId == 2) {
-          // Smooth craggy basalt boulder + thick velvet moss blanket (tangent-plane perturbation — ZERO zebra!)
           float rockN = fbm(np * 3.6);
           float speck = n3(np * 24.0);
           float mossCap = smoothstep(0.32, 0.72, N.y + (rockN - 0.5) * 0.42);
-          vec3 basalt = mix(vec3(0.020, 0.022, 0.024), vec3(0.062, 0.065, 0.064), smoothstep(0.25, 0.78, rockN));
-          basalt += vec3(0.065, 0.070, 0.060) * smoothstep(0.76, 0.92, speck) * 0.45;
-          vec3 moss = mix(vec3(0.020, 0.056, 0.020), vec3(0.054, 0.106, 0.034), speck);
-          albedo = mix(basalt, moss, mossCap * 0.86);
+          vec3 basalt = mix(vec3(0.014, 0.016, 0.020), vec3(0.048, 0.052, 0.058), smoothstep(0.25, 0.78, rockN));
+          vec3 moss = mix(vec3(0.014, 0.042, 0.020), vec3(0.040, 0.086, 0.034), speck);
+          albedo = mix(basalt, moss, mossCap * 0.85);
           N = perturbNormal(N, np, vec3(4.5), 0.025, 0.55);
-          rough = mix(0.58, 0.90, mossCap);
+          rough = mix(0.38, 0.76, mossCap);
         } else if (uMatId == 3) {
-          float nf = fbm(np * 7.5);
           float du = abs(vUV.x - 0.5) * 2.0;
-          vec3 core = vec3(0.018, 0.014, 0.009);
-          vec3 pine = vec3(0.018, 0.038, 0.014);
-          vec3 amber = vec3(0.105, 0.078, 0.024);
-          albedo = mix(core, mix(pine, amber, smoothstep(0.22, 0.88, du) * (0.45 + 0.50 * nf)), smoothstep(0.04, 0.14, du));
-          rough = 0.72; sss = 0.70;
+          albedo = mix(vec3(0.010, 0.010, 0.010), mix(vec3(0.012, 0.028, 0.016), vec3(0.054, 0.056, 0.032), smoothstep(0.25, 0.9, du)), smoothstep(0.04, 0.14, du));
+          rough = 0.48; sss = 0.78;
         } else if (uMatId == 4) {
-          float lf = fbm(np * 4.2);
-          albedo = mix(vec3(0.013, 0.038, 0.017), vec3(0.040, 0.088, 0.034), lf);
-          rough = 0.66; sss = 0.76;
+          albedo = mix(vec3(0.009, 0.024, 0.014), vec3(0.028, 0.062, 0.030), fbm(np * 4.2));
+          rough = 0.46; sss = 0.82;
         } else if (uMatId == 5) {
-          float ff = fbm(np * 5.8);
           float tip = smoothstep(0.18, 0.95, vUV.y);
-          albedo = mix(vec3(0.012, 0.052, 0.020), vec3(0.038, 0.138, 0.046), tip * (0.55 + 0.45 * ff));
-          rough = 0.60; sss = 0.84;
+          albedo = mix(vec3(0.009, 0.036, 0.018), vec3(0.028, 0.105, 0.042), tip);
+          rough = 0.42; sss = 0.90;
         } else {
           float bf = fbm(vec3(np.x * 10.0, np.y * 4.0, np.z * 10.0));
-          float wetMoss = smoothstep(0.46, 0.86, N.y + (bf - 0.5) * 0.35);
-          albedo = mix(vec3(0.010, 0.011, 0.010), vec3(0.030, 0.028, 0.025), bf);
-          albedo = mix(albedo, vec3(0.022, 0.052, 0.022), wetMoss * 0.54);
-          rough = mix(0.70, 0.44, smoothstep(0.5, 0.8, bf));
+          albedo = mix(vec3(0.005, 0.006, 0.008), vec3(0.018, 0.020, 0.024), bf);
+          rough = mix(0.48, 0.28, smoothstep(0.45, 0.78, bf));
         }
 
         float shStatic = pcf(uStaticShadow, vSC, max(0.0028 * (1.0 - max(dot(N, L), 0.0)), 0.0012), 1.0 / 2048.0);
@@ -4550,50 +4180,56 @@ class ForestGameRenderer {
         float NoL = max(dot(N, L), 0.0);
         float NoV = max(dot(N, V), 0.0);
         vec3 H = normalize(V + L);
-        float spec = pow(max(dot(N, H), 0.0), mix(96.0, 10.0, rough)) * (1.0 - rough) * mix(0.45, 1.45, step(rough, 0.25));
+        float spec = pow(max(dot(N, H), 0.0), mix(110.0, 12.0, rough)) * (1.0 - rough) * mix(0.65, 2.8, step(rough, 0.20));
         float backLit = pow(max(dot(V, -L), 0.0), 3.0) * sss;
 
+        // Soft cool rain-slick specular & razor-sharp Samurai Jack rim outline (readable in total midnight!)
         float hemi = N.y * 0.5 + 0.5;
-        vec3 envAmb = uAmbCol * mix(0.30, 1.28, hemi);
-        float ao = mix(0.20, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 envAmb = uAmbCol * mix(0.42, 1.85, hemi);
+        float ao = mix(0.18, 1.0, clamp(vAO, 0.0, 1.0));
 
         vec3 col = albedo * envAmb * ao;
-        col += (albedo * NoL + vec3(spec) * NoL) * uKeyCol * mix(0.14, 1.0, sh);
-        col += albedo * vec3(1.18, 1.44, 0.94) * backLit * (0.45 + 0.55 * sh) * 1.05;
-        // Wet puddle sky reflection
-        if (uMatId == 1 && rough < 0.25) {
-          float fres = pow(1.0 - NoV, 4.0);
-          col += uGlowCol * fres * 0.55 * (1.0 - rough * 2.5);
+        col += (albedo * NoL + vec3(spec) * NoL) * uKeyCol * sh;
+        col += albedo * vec3(0.78, 1.10, 0.96) * backLit * (0.28 + 0.72 * sh) * 1.5;
+
+        // Gleaming wet puddle reflection of the luminous full moon!
+        if (uMatId == 1 && rough < 0.20) {
+          float fres = pow(1.0 - NoV, 3.6);
+          float moonGlint = pow(max(dot(reflect(-V, N), L), 0.0), 56.0) * 5.8;
+          col += uGlowCol * (fres * 0.72 + moonGlint * (0.35 + 0.65 * sh));
         }
-        float rim = pow(1.0 - NoV, 3.4) * (0.18 + 0.58 * max(dot(V, L), 0.0));
-        col += uGlowCol * rim * (1.0 - rough * 0.50) * 0.42 * ao;
 
-        // Brighten readable mid-bark & emerald contrast slightly while keeping rich deep shadows
+        // Razor-sharp Samurai Jack silver Fresnel rim outline carving every dark trunk & twig out of the black night!
+        float rim = pow(1.0 - NoV, 2.8) * (0.28 + 0.72 * max(dot(V, -L) * 0.5 + 0.5, 0.0));
+        col += uGlowCol * rim * (1.0 - rough * 0.42) * 0.30 * ao;
+
+        // Pitch-black midnight distance swallow (distant trees vanish into total ink black!)
         float fogDist = max(0.0, dist - uFogStart);
-        float hFade = exp(-max(0.0, vWP.y + 0.2) * 0.22);
-        float fogAmt = clamp(1.0 - exp(-fogDist * (uFogDensity * (1.0 + 0.56 * hFade))), 0.0, 0.94);
-        float mu = max(dot(-V, L), 0.0);
-        vec3 fogColor = mix(uFogCol, uGlowCol, clamp((pow(mu, 4.0) * 0.68 + pow(mu, 16.0) * 0.80) * 0.85, 0.0, 0.92));
-        col = mix(col, fogColor, fogAmt);
+        float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.985);
+        col = mix(col, uFogCol, fogAmt);
 
+        // 16-step smooth IGN volumetric silver moonbeams slicing through the pitch-black trees!
         if (uRaySteps > 0) {
           float marchDist = min(dist, 24.0);
           float jitter = ign(gl_FragCoord.xy);
           vec3 stepV = (-V) * (marchDist / float(uRaySteps));
           vec3 p = uCamPos + stepV * jitter;
           float acc = 0.0;
-          for (int i = 0; i < 12; i++) {
+          for (int i = 0; i < 16; i++) {
             if (i >= uRaySteps) break;
-            acc += shadowTap(p) * exp(-max(0.0, p.y - 1.5) * 0.12);
+            float mistN = 0.65 + 0.35 * n3(p * 0.38 + vec3(uTime * 0.10, 0.0, uTime * 0.06));
+            acc += shadowTap(p) * exp(-max(0.0, p.y - 1.2) * 0.10) * mistN;
             p += stepV;
           }
-          col += uGlowCol * (acc / float(uRaySteps)) * (marchDist / 24.0) * (0.28 + 0.72 * pow(mu, 3.0)) * 0.34;
+          float mu = max(dot(-V, L), 0.0);
+          float phase = 0.18 + 0.82 * pow(mu, 3.6);
+          col += uGlowCol * (acc / float(uRaySteps)) * (marchDist / 24.0) * phase * 0.52;
         }
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 4. Unified Forest-Lit Articulated Male Body-kun GGX PBR Shader
+    // 4. Samurai Jack moonlit Body-kun GGX PBR shader (3 unarmed materials, razor-sharp silver rim!)
     this.charProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in vec3 aNorm;
@@ -4614,14 +4250,13 @@ class ForestGameRenderer {
       }
     `, `#version 300 es
       precision highp float;
-      precision highp int;
       in vec3 vWP, vN;
       in float vAO, vMatId;
       in vec4 vSC;
       uniform vec3 uCamPos, uLightDir, uKeyCol, uFogCol, uGlowCol, uAmbCol;
-      uniform float uFogDensity, uFogStart;
-      uniform vec3 uMatColor[5];
-      uniform float uMatRough[5], uMatMetal[5];
+      uniform float uFogDens, uFogStart;
+      uniform vec3 uMatColor[3];
+      uniform float uMatRough[3], uMatMetal[3];
       uniform sampler2D uStaticShadow;
       out vec4 fragColor;
 
@@ -4639,7 +4274,7 @@ class ForestGameRenderer {
       vec3 F_S(float c, vec3 F0) { return F0 + (1.0 - F0) * pow(1.0 - c, 5.0); }
 
       void main() {
-        int mid = clamp(int(floor(vMatId + 0.5)), 0, 4);
+        int mid = clamp(int(floor(vMatId + 0.5)), 0, 2);
         vec3 albedo = uMatColor[mid];
         float rough = uMatRough[mid], metal = uMatMetal[mid];
         vec3 N = normalize(vN);
@@ -4654,32 +4289,55 @@ class ForestGameRenderer {
         vec3 spec = (D_GGX(NoH, max(rough*rough, 0.04)) * G_Smith(NoV, NoL, rough) * F) / max(4.0 * NoV * NoL, 0.001);
         vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
 
-        // Strong readable rim + front soft fill so Body-kun pops heroically inside the dark woods!
-        vec3 frontFill = normalize(vec3(-0.35, 0.45, 0.85));
-        float fNoL = max((dot(N, frontFill) + 0.25) / 1.25, 0.0);
+        // Dramatic moonlit sculptural key + cool subtle bounce + iconic Samurai Jack razor-sharp silver rim!
         float hemi = N.y * 0.5 + 0.5;
-        vec3 env = mix(uAmbCol * 0.65, uAmbCol * 1.95, hemi);
-        float ao = mix(0.24, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 env = mix(uAmbCol * 1.4, uAmbCol * 4.2, hemi);
+        float ao = mix(0.22, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 col = (kD * albedo * env + (kD * albedo / 3.14159 + spec) * NoL * uKeyCol * mix(0.18, 1.0, sh)) * ao;
 
-        vec3 col = (kD * albedo * env + (kD * albedo / 3.14159 + spec) * NoL * uKeyCol * mix(0.28, 1.0, sh)) * ao;
-        col += kD * albedo * uGlowCol * fNoL * 0.48 * ao;
-        float rim = pow(1.0 - NoV, 3.2);
-        col += uGlowCol * rim * mix(0.26, 0.65, max(dot(V, -L), 0.0)) * (1.0 - rough * 0.45) * 0.58 * ao;
-        // Katana blade glint for HDR bloom!
-        if (mid == 3) col += uGlowCol * pow(NoH, 48.0) * 1.8;
+        // Subtle cool side silhouette bounce so muscular planes stay crisp inside pitch-black night
+        vec3 fillDir = normalize(vec3(-0.65, 0.35, 0.65));
+        float fNoL = max((dot(N, fillDir) + 0.15) / 1.15, 0.0);
+        col += kD * albedo * vec3(0.12, 0.17, 0.26) * fNoL * ao;
+
+        // Bold crisp silver moonlight rim edge (iconic Samurai Jack hero silhouette!)
+        float rim = pow(1.0 - NoV, 2.75);
+        col += uGlowCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.35) * 0.92 * ao;
 
         float dist = length(uCamPos - vWP);
-        float fogDist = max(0.0, dist - uFogStart);
-        float fogAmt = clamp(1.0 - exp(-fogDist * (uFogDensity * 0.72)), 0.0, 0.82);
-        col = mix(col, mix(uFogCol, uGlowCol, 0.35), fogAmt);
+        float fogAmt = clamp(1.0 - exp(-max(0.0, dist - uFogStart) * (uFogDens * 0.70)), 0.0, 0.92);
+        col = mix(col, uFogCol, fogAmt);
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 5. Atmospheric motes & dust/mud/slash particles (additive soft glowing quads via GL_POINTS)
+    // Pitch-black rain streaks & bold silver rim light
+    this.rainProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in float aTip;
+      uniform mat4 uVP;
+      out float vTip; out float vDist;
+      uniform vec3 uCamPos;
+      void main() {
+        vTip = aTip;
+        vDist = length(aPos - uCamPos);
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in float vTip; in float vDist;
+      out vec4 fragColor;
+      void main() {
+        float fade = 1.0 - smoothstep(2.0, 15.0, vDist);
+        float a = mix(0.08, 0.68, vTip) * fade;
+        fragColor = vec4(vec3(0.78, 0.88, 1.0) * a * 1.8, a);
+      }
+    `);
+
+    // 6. Ground-mist wisps & dynamic jump/landing splash particles
     this.partProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
-      layout(location=1) in vec4 aColSize; // rgb + size
+      layout(location=1) in vec4 aColSize;
       layout(location=2) in float aAlpha;
       uniform mat4 uVP;
       uniform float uScaleH;
@@ -4687,7 +4345,7 @@ class ForestGameRenderer {
       void main() {
         vec4 cp = uVP * vec4(aPos, 1.0);
         gl_Position = cp;
-        gl_PointSize = clamp((aColSize.w * uScaleH) / max(0.35, cp.w), 1.5, 22.0);
+        gl_PointSize = clamp((aColSize.w * uScaleH) / max(0.35, cp.w), 1.5, 28.0);
         vCol = aColSize.rgb; vAlpha = aAlpha;
       }
     `, `#version 300 es
@@ -4696,13 +4354,13 @@ class ForestGameRenderer {
       out vec4 fragColor;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float soft = pow(max(0.0, 1.0 - d), 2.2);
+        float soft = pow(max(0.0, 1.0 - d), 2.4);
         if (soft < 0.02) discard;
         fragColor = vec4(vCol * soft * vAlpha, soft * vAlpha);
       }
     `);
 
-    // 6. Bright-pass, Separable 9-tap Gaussian Bloom, and Final ACES Filmic Composite
+    // 7. 2-Level Wide Separable HDR Bloom + 8-Tap Contact SSAO + ACES Night Composite
     const postVS = `#version 300 es
       out vec2 vUV;
       void main() {
@@ -4712,22 +4370,16 @@ class ForestGameRenderer {
     `;
     this.brightProg = this._prog(postVS, `#version 300 es
       precision highp float;
-      in vec2 vUV;
-      uniform sampler2D uTex;
-      out vec4 fragColor;
+      in vec2 vUV; uniform sampler2D uTex; out vec4 fragColor;
       void main() {
         vec3 c = texture(uTex, vUV).rgb;
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        float w = smoothstep(0.68, 1.45, lum);
-        fragColor = vec4(c * w, 1.0);
+        fragColor = vec4(c * smoothstep(0.62, 1.55, lum), 1.0);
       }
     `);
     this.blurProg = this._prog(postVS, `#version 300 es
       precision highp float;
-      in vec2 vUV;
-      uniform sampler2D uTex;
-      uniform vec2 uDir;
-      out vec4 fragColor;
+      in vec2 vUV; uniform sampler2D uTex; uniform vec2 uDir; out vec4 fragColor;
       void main() {
         float w[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
         vec3 c = texture(uTex, vUV).rgb * w[0];
@@ -4741,18 +4393,50 @@ class ForestGameRenderer {
     this.compProg = this._prog(postVS, `#version 300 es
       precision highp float;
       in vec2 vUV;
-      uniform sampler2D uScene, uBloom;
-      uniform float uBloomAmt, uExposure, uTime;
+      uniform sampler2D uScene, uBloom1, uBloom2, uDepth;
+      uniform float uBloomAmt, uExposure, uTime, uNear, uFar;
+      uniform int uUseSSAO;
+      uniform vec2 uInvRes;
       out vec4 fragColor;
+
+      float linDepth(float d) {
+        float z = d * 2.0 - 1.0;
+        return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear));
+      }
+      float computeSSAO(vec2 uv) {
+        float d0 = linDepth(texture(uDepth, uv).r);
+        if (d0 > 26.0) return 1.0;
+        float occ = 0.0;
+        float ang = fract(sin(dot(uv * 512.0, vec2(12.9898, 78.233))) * 43758.5453) * 6.28318;
+        float rad = clamp(0.45 / max(0.8, d0), 0.004, 0.022);
+        for (int i = 0; i < 8; i++) {
+          float a = ang + float(i) * 0.785398;
+          vec2 off = vec2(cos(a), sin(a)) * rad * (0.45 + 0.55 * float(i) / 7.0);
+          float ds = linDepth(texture(uDepth, uv + off).r);
+          float diff = d0 - ds;
+          if (diff > 0.03 && diff < 0.72) occ += 1.0;
+        }
+        return 1.0 - (occ / 8.0) * 0.42;
+      }
       vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+
       void main() {
-        vec3 col = texture(uScene, vUV).rgb + texture(uBloom, vUV).rgb * uBloomAmt;
-        col = aces(col * uExposure);
-        // Subtle moody woodland grading + soft photographic vignette + fine film grain
+        // Subtle radial lens chromatic aberration
         vec2 q = vUV - 0.5;
-        float vig = 1.0 - smoothstep(0.32, 0.85, dot(q, q) * 1.65) * 0.34;
+        vec2 ca = q * 0.0018;
+        vec3 scene = vec3(
+          texture(uScene, vUV + ca).r,
+          texture(uScene, vUV).g,
+          texture(uScene, vUV - ca).b
+        );
+        if (uUseSSAO == 1) scene *= computeSSAO(vUV);
+
+        vec3 bloom = texture(uBloom1, vUV).rgb * 0.60 + texture(uBloom2, vUV).rgb * 0.75;
+        vec3 col = aces((scene + bloom * uBloomAmt) * uExposure);
+        // Deep Samurai Jack cinema vignette + fine ISO midnight film grain
+        float vig = 1.0 - smoothstep(0.28, 0.84, dot(q, q) * 1.72) * 0.44;
         col *= vig;
-        float grain = (fract(sin(dot(vUV * 612.3 + uTime * 0.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
+        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016;
         fragColor = vec4(clamp(pow(max(col, 0.0), vec3(1.0 / 2.2)) + grain, 0.0, 1.0), 1.0);
       }
     `);
@@ -4776,7 +4460,7 @@ class ForestGameRenderer {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, u32 ? new Uint32Array(m.indices) : new Uint16Array(m.indices), gl.STATIC_DRAW);
       gl.bindVertexArray(null);
-      return { name: m.name, matId: m.matId, doubleSided: m.doubleSided, vao, count: m.indices.length, idxType: u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+      return { matId: m.matId, doubleSided: m.doubleSided, vao, count: m.indices.length, idxType: u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
     });
   }
 
@@ -4804,18 +4488,18 @@ class ForestGameRenderer {
     };
     for (const n of this.fig.nodes) upload(n.mesh);
     if (this.fig.meshes) Object.values(this.fig.meshes).forEach(upload);
-    this._matCols = new Float32Array(15);
-    this._matRough = new Float32Array(5);
-    this._matMetal = new Float32Array(5);
+    this._matCols = new Float32Array(9);
+    this._matRough = new Float32Array(3);
+    this._matMetal = new Float32Array(3);
     this.setFinish('gray');
   }
 
   setFinish(finish) {
     this.finish = finish;
     if (finish === 'black') {
-      this._matCols.set([0.024,0.026,0.030, 0.016,0.018,0.022, 0.007,0.008,0.010, 0.16,0.17,0.19, 0.03,0.03,0.035]);
-      this._matRough.set([0.34, 0.30, 0.72, 0.28, 0.56]);
-      this._matMetal.set([0.08, 0.08, 0.00, 0.36, 0.10]);
+      this._matCols.set([0.022,0.024,0.030, 0.014,0.016,0.022, 0.006,0.007,0.010]);
+      this._matRough.set([0.32, 0.28, 0.72]);
+      this._matMetal.set([0.08, 0.08, 0.00]);
     } else {
       MATERIALS.forEach((m, i) => {
         this._matCols[i*3] = m.baseColor[0]; this._matCols[i*3+1] = m.baseColor[1]; this._matCols[i*3+2] = m.baseColor[2];
@@ -4826,8 +4510,8 @@ class ForestGameRenderer {
 
   _initParticles() {
     const gl = this.gl;
-    this.maxParts = 360;
-    this.moteCount = 240;
+    this.maxParts = 300;
+    this.moteCount = 160;
     this.partPos = new Float32Array(this.maxParts * 3);
     this.partCol = new Float32Array(this.maxParts * 4);
     this.partAlpha = new Float32Array(this.maxParts);
@@ -4835,63 +4519,80 @@ class ForestGameRenderer {
     this.partLife = new Float32Array(this.maxParts);
     this.partCursor = this.moteCount;
 
-    // Seed floating woodland mist motes/spores drifting gently through sun shafts
     for (let i = 0; i < this.moteCount; i++) {
-      const s = Math.sin(i * 12.9898) * 43758.5453;
-      const r1 = s - Math.floor(s);
+      const r1 = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
       const r2 = ((Math.sin(i * 78.233) * 43758.5453) % 1 + 1) % 1;
       const r3 = ((Math.sin(i * 39.425) * 43758.5453) % 1 + 1) % 1;
-      this.partPos[i*3] = (r1 - 0.5) * 26;
-      this.partPos[i*3+1] = 0.4 + r2 * 7.5;
-      this.partPos[i*3+2] = -20 + r3 * 30;
-      this.partCol[i*4] = 0.72; this.partCol[i*4+1] = 0.85; this.partCol[i*4+2] = 0.76;
-      this.partCol[i*4+3] = 0.045 + r2 * 0.055;
-      this.partAlpha[i] = 0.35 + r3 * 0.45;
-      this.partLife[i] = 1.0;
+      this.partPos[i*3] = (r1 - 0.5) * 24;
+      this.partPos[i*3+1] = 0.15 + r2 * 2.2;
+      this.partPos[i*3+2] = -18 + r3 * 28;
+      this.partCol[i*4] = 0.72; this.partCol[i*4+1] = 0.84; this.partCol[i*4+2] = 0.98;
+      this.partCol[i*4+3] = 0.05 + r2 * 0.08;
+      this.partAlpha[i] = 0.22 + r3 * 0.30;
     }
 
     this.partVAO = gl.createVertexArray();
     gl.bindVertexArray(this.partVAO);
     this.pPosBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.partPos, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pPosBuf); gl.bufferData(gl.ARRAY_BUFFER, this.partPos, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     this.pColBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pColBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.partCol, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pColBuf); gl.bufferData(gl.ARRAY_BUFFER, this.partCol, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
     this.pAlpBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.pAlpBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.partAlpha, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.pAlpBuf); gl.bufferData(gl.ARRAY_BUFFER, this.partAlpha, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
   }
 
-  spawnBurst(x, y, z, count, color = [0.45, 0.50, 0.44], speed = 1.8, size = 0.09) {
+  _initRain() {
+    const gl = this.gl;
+    this.maxRain = 380;
+    this.rainSeeds = new Float32Array(this.maxRain * 3);
+    this.rainVerts = new Float32Array(this.maxRain * 6);
+    const tips = new Float32Array(this.maxRain * 2);
+    for (let i = 0; i < this.maxRain; i++) {
+      this.rainSeeds[i*3]   = (((Math.sin(i * 19.31) * 43758.5453) % 1) + 1) % 1;
+      this.rainSeeds[i*3+1] = (((Math.sin(i * 47.77) * 43758.5453) % 1) + 1) % 1;
+      this.rainSeeds[i*3+2] = (((Math.sin(i * 91.13) * 43758.5453) % 1) + 1) % 1;
+      tips[i*2] = 0; tips[i*2+1] = 1;
+    }
+    this.rainVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.rainVAO);
+    this.rainBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.rainBuf); gl.bufferData(gl.ARRAY_BUFFER, this.rainVerts, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const tBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, tBuf); gl.bufferData(gl.ARRAY_BUFFER, tips, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+  }
+
+  spawnBurst(x, y, z, count, color = [0.76, 0.86, 1.0], speed = 1.9, size = 0.085) {
     for (let i = 0; i < count; i++) {
       const idx = this.partCursor;
       this.partCursor = this.moteCount + ((this.partCursor - this.moteCount + 1) % (this.maxParts - this.moteCount));
       const ang = Math.random() * Math.PI * 2;
       const spd = speed * (0.35 + Math.random() * 0.85);
-      this.partPos[idx*3] = x + (Math.random() - 0.5) * 0.25;
-      this.partPos[idx*3+1] = y + Math.random() * 0.14;
-      this.partPos[idx*3+2] = z + (Math.random() - 0.5) * 0.25;
+      this.partPos[idx*3] = x + (Math.random() - 0.5) * 0.28;
+      this.partPos[idx*3+1] = y + Math.random() * 0.12;
+      this.partPos[idx*3+2] = z + (Math.random() - 0.5) * 0.28;
       this.partVel[idx*3] = Math.cos(ang) * spd;
-      this.partVel[idx*3+1] = 0.6 + Math.random() * speed * 0.9;
+      this.partVel[idx*3+1] = 0.65 + Math.random() * speed * 0.85;
       this.partVel[idx*3+2] = Math.sin(ang) * spd;
       this.partCol[idx*4] = color[0]; this.partCol[idx*4+1] = color[1]; this.partCol[idx*4+2] = color[2];
       this.partCol[idx*4+3] = size * (0.7 + Math.random() * 0.6);
-      this.partLife[idx] = 0.45 + Math.random() * 0.45;
-      this.partAlpha[idx] = 0.75;
+      this.partLife[idx] = 0.42 + Math.random() * 0.36;
+      this.partAlpha[idx] = 0.85;
     }
   }
 
-  updateParticles(dt) {
+  updateParticles(dt, playerPos) {
     this.time += dt;
     for (let i = 0; i < this.moteCount; i++) {
-      this.partPos[i*3] += Math.sin(this.time * 0.35 + i) * 0.08 * dt;
-      this.partPos[i*3+1] += (0.04 + Math.cos(this.time * 0.5 + i * 1.7) * 0.05) * dt;
-      if (this.partPos[i*3+1] > 8.5) this.partPos[i*3+1] = 0.4;
+      this.partPos[i*3] += Math.sin(this.time * 0.4 + i) * 0.10 * dt;
+      this.partPos[i*3+1] += (0.03 + Math.cos(this.time * 0.55 + i * 1.7) * 0.04) * dt;
+      if (this.partPos[i*3+1] > 2.5) this.partPos[i*3+1] = 0.15;
     }
     for (let i = this.moteCount; i < this.maxParts; i++) {
       if (this.partLife[i] <= 0) { this.partAlpha[i] = 0; continue; }
@@ -4900,7 +4601,18 @@ class ForestGameRenderer {
       this.partPos[i*3] += this.partVel[i*3] * dt;
       this.partPos[i*3+1] += this.partVel[i*3+1] * dt;
       this.partPos[i*3+2] += this.partVel[i*3+2] * dt;
-      this.partAlpha[i] = Math.max(0, this.partLife[i] * 1.1);
+      this.partAlpha[i] = Math.max(0, this.partLife[i] * 1.15);
+    }
+    // Update slanted falling night rain wrapping inside an 18x12x18m volume around player
+    const px = playerPos[0], py = playerPos[1], pz = playerPos[2];
+    for (let i = 0; i < this.maxRain; i++) {
+      const s0 = this.rainSeeds[i*3], s1 = this.rainSeeds[i*3+1], s2 = this.rainSeeds[i*3+2];
+      const rx = px + (s0 - 0.5) * 18.0 + ((this.time * -1.4 + s2 * 10.0) % 18.0 - 9.0) * 0.25;
+      const ry = py + 11.0 - (((this.time * (14.5 + s0 * 4.5) + s1 * 12.0)) % 12.0);
+      const rz = pz + (s2 - 0.5) * 18.0;
+      const len = 0.52 + s1 * 0.34;
+      this.rainVerts[i*6]   = rx + 0.08; this.rainVerts[i*6+1] = ry + len; this.rainVerts[i*6+2] = rz - 0.03;
+      this.rainVerts[i*6+3] = rx;        this.rainVerts[i*6+4] = ry;       this.rainVerts[i*6+5] = rz;
     }
   }
 
@@ -4926,8 +4638,8 @@ class ForestGameRenderer {
 
   _renderPlayerShadow(px, py, pz) {
     const gl = this.gl;
-    const eye = [px + this.lightDir[0] * 10, py + this.lightDir[1] * 10, pz + this.lightDir[2] * 10];
-    this.playerLightVP = m4.multiply(m4.ortho(-3.2, 3.2, -3.2, 3.2, 2, 22), m4.lookAt(eye, [px, py + 0.8, pz], [0, 1, 0]));
+    const eye = [px + this.lightDir[0] * 12, py + this.lightDir[1] * 12, pz + this.lightDir[2] * 12];
+    this.playerLightVP = m4.multiply(m4.ortho(-3.6, 3.6, -3.6, 3.6, 2, 26), m4.lookAt(eye, [px, py + 0.8, pz], [0, 1, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.playerShadow.fbo);
     gl.viewport(0, 0, this.playerShadow.size, this.playerShadow.size);
     gl.clearColor(1, 1, 1, 1);
@@ -4935,10 +4647,8 @@ class ForestGameRenderer {
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.useProgram(this.shadowProg);
     const uMVP = gl.getUniformLocation(this.shadowProg, 'uMVP');
-    const uMat = gl.getUniformLocation(this.shadowProg, 'uMatId');
-    gl.uniform1i(uMat, 0);
+    gl.uniform1i(gl.getUniformLocation(this.shadowProg, 'uMatId'), 0);
     for (const n of this.fig.nodes) {
-      if (n.hidden) continue;
       const g = this.meshCache.get(n.mesh);
       if (!g) continue;
       gl.uniformMatrix4fv(uMVP, false, m4.multiply(this.playerLightVP, n.worldMatrix));
@@ -4949,50 +4659,57 @@ class ForestGameRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  _blurPass(srcRT, dstRT, dx, dy) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dstRT.fbo);
+    gl.viewport(0, 0, dstRT.w, dstRT.h);
+    gl.useProgram(this.blurProg);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcRT.tex);
+    gl.uniform1i(gl.getUniformLocation(this.blurProg, 'uTex'), 0);
+    gl.uniform2f(gl.getUniformLocation(this.blurProg, 'uDir'), dx, dy);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
   render(camPos, camTarget, fovDeg, playerPos) {
     const gl = this.gl;
-    const mood = MOODS[this.moodKey] || MOODS.mist;
     const qual = QUALITY_PRESETS[this.qualityKey] || QUALITY_PRESETS.ultra;
-
-    // 1. Dynamic player shadow pass
     this._renderPlayerShadow(playerPos[0], playerPos[1], playerPos[2]);
 
-    // 2. HDR Scene pass
-    const vp = m4.multiply(m4.perspective(fovDeg * DEG2RAD, this.width / this.height, 0.14, 90), m4.lookAt(camPos, camTarget, [0, 1, 0]));
+    const near = 0.14, far = 95;
+    const vp = m4.multiply(m4.perspective(fovDeg * DEG2RAD, this.width / this.height, near, far), m4.lookAt(camPos, camTarget, [0, 1, 0]));
     const invVP = invertMat4(vp);
+
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdrRT.fbo);
     gl.viewport(0, 0, this.width, this.height);
-    gl.clearColor(mood.fogCol[0], mood.fogCol[1], mood.fogCol[2], 1);
+    gl.clearColor(NIGHT.fogCol[0], NIGHT.fogCol[1], NIGHT.fogCol[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    // Sky dome
+    // Pitch-black midnight sky dome + giant silver full moon
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.useProgram(this.skyProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.skyProg, 'uInvVP'), false, invVP);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, 'uCamPos'), camPos);
     gl.uniform3fv(gl.getUniformLocation(this.skyProg, 'uLightDir'), this.lightDir);
-    gl.uniform3fv(gl.getUniformLocation(this.skyProg, 'uFogCol'), mood.fogCol);
-    gl.uniform3fv(gl.getUniformLocation(this.skyProg, 'uSkyTop'), mood.skyTop);
-    gl.uniform3fv(gl.getUniformLocation(this.skyProg, 'uGlowCol'), mood.glowCol);
+    gl.uniform1f(gl.getUniformLocation(this.skyProg, 'uTime'), this.time);
     gl.bindVertexArray(this.quadVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Forest
+    // Forest geometry
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.forestProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.forestProg, 'uVP'), false, vp);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.forestProg, 'uStaticLightVP'), false, this.staticLightVP);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.forestProg, 'uPlayerLightVP'), false, this.playerLightVP);
     gl.uniform1f(gl.getUniformLocation(this.forestProg, 'uTime'), this.time);
+    gl.uniform1f(gl.getUniformLocation(this.forestProg, 'uFogDens'), NIGHT.fogDens);
+    gl.uniform1f(gl.getUniformLocation(this.forestProg, 'uFogStart'), NIGHT.fogStart);
     gl.uniform1i(gl.getUniformLocation(this.forestProg, 'uRaySteps'), qual.raySteps);
-    gl.uniform1f(gl.getUniformLocation(this.forestProg, 'uFogDensity'), mood.fogDensity);
-    gl.uniform1f(gl.getUniformLocation(this.forestProg, 'uFogStart'), mood.fogStart);
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uCamPos'), camPos);
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uLightDir'), this.lightDir);
-    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uKeyCol'), mood.keyCol);
-    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFogCol'), mood.fogCol);
-    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uGlowCol'), mood.glowCol);
-    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uAmbCol'), mood.ambCol);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uKeyCol'), NIGHT.keyCol);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFogCol'), NIGHT.fogCol);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uGlowCol'), NIGHT.glowCol);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uAmbCol'), NIGHT.ambCol);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.staticShadow.tex);
     gl.uniform1i(gl.getUniformLocation(this.forestProg, 'uStaticShadow'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.playerShadow.tex);
@@ -5007,19 +4724,19 @@ class ForestGameRenderer {
       gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
     }
 
-    // Body-kun articulated character
+    // Articulated unarmed Body-kun
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.useProgram(this.charProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.charProg, 'uVP'), false, vp);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.charProg, 'uStaticLightVP'), false, this.staticLightVP);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uCamPos'), camPos);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uLightDir'), this.lightDir);
-    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uKeyCol'), mood.keyCol);
-    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFogCol'), mood.fogCol);
-    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uGlowCol'), mood.glowCol);
-    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uAmbCol'), mood.ambCol);
-    gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogDensity'), mood.fogDensity);
-    gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogStart'), mood.fogStart);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uKeyCol'), NIGHT.keyCol);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFogCol'), NIGHT.fogCol);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uGlowCol'), NIGHT.glowCol);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uAmbCol'), NIGHT.ambCol);
+    gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogDens'), NIGHT.fogDens);
+    gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogStart'), NIGHT.fogStart);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uMatColor'), this._matCols);
     gl.uniform1fv(gl.getUniformLocation(this.charProg, 'uMatRough'), this._matRough);
     gl.uniform1fv(gl.getUniformLocation(this.charProg, 'uMatMetal'), this._matMetal);
@@ -5029,7 +4746,6 @@ class ForestGameRenderer {
     const uModel = gl.getUniformLocation(this.charProg, 'uModel');
     const uNrm = gl.getUniformLocation(this.charProg, 'uNormalMat');
     for (const n of this.fig.nodes) {
-      if (n.hidden) continue;
       const g = this.meshCache.get(n.mesh);
       if (!g) continue;
       gl.uniformMatrix4fv(uModel, false, n.worldMatrix);
@@ -5038,11 +4754,19 @@ class ForestGameRenderer {
       gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
     }
 
-    // Floating atmospheric mist motes + dynamic footsteps/jump/slash particles
+    // Slanted falling silver night rain streaks
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.rainBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rainVerts);
+    gl.useProgram(this.rainProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.rainProg, 'uVP'), false, vp);
+    gl.uniform3fv(gl.getUniformLocation(this.rainProg, 'uCamPos'), camPos);
+    gl.bindVertexArray(this.rainVAO);
+    gl.drawArrays(gl.LINES, 0, Math.min(this.maxRain, qual.rainCount) * 2);
+
+    // Low mist wisps & dynamic jump/footstep particles
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partPos);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partCol);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partAlpha);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.useProgram(this.partProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.partProg, 'uVP'), false, vp);
     gl.uniform1f(gl.getUniformLocation(this.partProg, 'uScaleH'), this.height * 0.9);
@@ -5050,41 +4774,44 @@ class ForestGameRenderer {
     gl.drawArrays(gl.POINTS, 0, this.maxParts);
     gl.depthMask(true); gl.disable(gl.BLEND);
 
-    // 3. Separable Bloom + ACES Tone-Mapped Composite
-    gl.disable(gl.DEPTH_TEST);
-    gl.bindVertexArray(this.quadVAO);
+    // 2-Level Wide Separable HDR Bloom
+    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.quadVAO);
     if (qual.bloom) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA.fbo);
-      gl.viewport(0, 0, this.bloomA.w, this.bloomA.h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloom1A.fbo);
+      gl.viewport(0, 0, this.bloom1A.w, this.bloom1A.h);
       gl.useProgram(this.brightProg);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdrRT.tex);
       gl.uniform1i(gl.getUniformLocation(this.brightProg, 'uTex'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      gl.useProgram(this.blurProg);
-      gl.uniform1i(gl.getUniformLocation(this.blurProg, 'uTex'), 0);
-      const uDir = gl.getUniformLocation(this.blurProg, 'uDir');
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomB.fbo);
-      gl.bindTexture(gl.TEXTURE_2D, this.bloomA.tex);
-      gl.uniform2f(uDir, 1.5 / this.bloomA.w, 0.0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA.fbo);
-      gl.bindTexture(gl.TEXTURE_2D, this.bloomB.tex);
-      gl.uniform2f(uDir, 0.0, 1.5 / this.bloomA.h);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this._blurPass(this.bloom1A, this.bloom1B, 1.4 / this.bloom1A.w, 0.0);
+      this._blurPass(this.bloom1B, this.bloom1A, 0.0, 1.4 / this.bloom1A.h);
+      this._blurPass(this.bloom1A, this.bloom2B, 2.2 / this.bloom2A.w, 0.0);
+      this._blurPass(this.bloom2B, this.bloom2A, 0.0, 2.2 / this.bloom2A.h);
     }
 
+    // Final composite with SSAO, wide bloom, ACES tone mapping, chromatic aberration & night film grain
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     gl.useProgram(this.compProg);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdrRT.tex);
     gl.uniform1i(gl.getUniformLocation(this.compProg, 'uScene'), 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, qual.bloom ? this.bloomA.tex : this.hdrRT.tex);
-    gl.uniform1i(gl.getUniformLocation(this.compProg, 'uBloom'), 1);
-    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uBloomAmt'), qual.bloom ? mood.bloomStrength : 0.0);
-    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uExposure'), mood.exposure);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, qual.bloom ? this.bloom1A.tex : this.hdrRT.tex);
+    gl.uniform1i(gl.getUniformLocation(this.compProg, 'uBloom1'), 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, qual.bloom ? this.bloom2A.tex : this.hdrRT.tex);
+    gl.uniform1i(gl.getUniformLocation(this.compProg, 'uBloom2'), 2);
+    const useSSAO = this.hasDepthTex && qual.ssao;
+    if (useSSAO) {
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.hdrRT.depthTex);
+      gl.uniform1i(gl.getUniformLocation(this.compProg, 'uDepth'), 3);
+    }
+    gl.uniform1i(gl.getUniformLocation(this.compProg, 'uUseSSAO'), useSSAO ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uBloomAmt'), qual.bloom ? NIGHT.bloomAmt : 0.0);
+    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uExposure'), NIGHT.exposure);
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uTime'), this.time);
+    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uNear'), near);
+    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uFar'), far);
+    gl.uniform2f(gl.getUniformLocation(this.compProg, 'uInvRes'), 1 / this.width, 1 / this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
   }
@@ -5092,8 +4819,8 @@ class ForestGameRenderer {
 
 
 // === audio.js ===
-// Procedural Web Audio API soundscape for the dark misty forest game.
-// Zero external audio assets; initialized lazily on first user gesture.
+// Procedural Web Audio API midnight rain + low wind + wet footsteps + soaring jump foley.
+// Zero external audio assets; unarmed (no sword).
 class ForestAudio {
   constructor() {
     this.ctx = null;
@@ -5111,10 +4838,9 @@ class ForestAudio {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.55 : 0.0;
+    this.master.gain.value = this.enabled ? 0.58 : 0.0;
     this.master.connect(this.ctx.destination);
 
-    // 2s pink-ish noise buffer reused for wind, footsteps, jumps, slash
     const len = this.ctx.sampleRate * 2;
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = this.noiseBuf.getChannelData(0);
@@ -5127,24 +4853,27 @@ class ForestAudio {
       data[i] = (b0 + b1 + b2 + w * 0.08) * 0.55;
     }
 
-    // Continuous forest breeze bed
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 340;
-    bp.Q.value = 0.7;
-    const g = this.ctx.createGain();
-    g.gain.value = 0.22;
-    src.connect(bp); bp.connect(g); g.connect(this.master);
-    src.start();
+    // Deep midnight wind
+    const wind = this.ctx.createBufferSource();
+    wind.buffer = this.noiseBuf; wind.loop = true;
+    const wbp = this.ctx.createBiquadFilter();
+    wbp.type = 'bandpass'; wbp.frequency.value = 260; wbp.Q.value = 0.85;
+    const wg = this.ctx.createGain(); wg.gain.value = 0.24;
+    wind.connect(wbp); wbp.connect(wg); wg.connect(this.master); wind.start();
+
+    // Gentle steady midnight rain patter
+    const rain = this.ctx.createBufferSource();
+    rain.buffer = this.noiseBuf; rain.loop = true;
+    const rhp = this.ctx.createBiquadFilter();
+    rhp.type = 'highpass'; rhp.frequency.value = 1600;
+    const rg = this.ctx.createGain(); rg.gain.value = 0.14;
+    rain.connect(rhp); rhp.connect(rg); rg.connect(this.master); rain.start();
   }
 
   toggle() {
     this.enabled = !this.enabled;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0.0, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(this.enabled ? 0.58 : 0.0, this.ctx.currentTime, 0.05);
     }
     return this.enabled;
   }
@@ -5156,11 +4885,11 @@ class ForestAudio {
     src.buffer = this.noiseBuf;
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(sprint ? 520 : 380, now);
-    lp.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+    lp.frequency.setValueAtTime(sprint ? 680 : 460, now);
+    lp.frequency.exponentialRampToValueAtTime(120, now + 0.09);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(sprint ? 0.34 : 0.20, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    g.gain.setValueAtTime(sprint ? 0.36 : 0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     src.connect(lp); lp.connect(g); g.connect(this.master);
     src.start(now, Math.random() * 1.2, 0.13);
   }
@@ -5172,52 +4901,36 @@ class ForestAudio {
     src.buffer = this.noiseBuf;
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(isDouble ? 420 : 240, now);
-    bp.frequency.exponentialRampToValueAtTime(isDouble ? 1300 : 720, now + 0.18);
+    bp.frequency.setValueAtTime(isDouble ? 460 : 250, now);
+    bp.frequency.exponentialRampToValueAtTime(isDouble ? 1450 : 760, now + 0.20);
     bp.Q.value = 1.4;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(isDouble ? 0.38 : 0.28, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    g.gain.setValueAtTime(isDouble ? 0.40 : 0.30, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     src.connect(bp); bp.connect(g); g.connect(this.master);
-    src.start(now, Math.random(), 0.24);
+    src.start(now, Math.random(), 0.25);
   }
 
   playLand(strength = 0.7) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
-    osc.frequency.setValueAtTime(110, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.15);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.32 * strength, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    g.gain.setValueAtTime(0.34 * strength, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(g); g.connect(this.master);
-    osc.start(now); osc.stop(now + 0.17);
+    osc.start(now); osc.stop(now + 0.18);
     this.playStep(true);
-  }
-
-  playSlash() {
-    if (!this.ctx || !this.enabled) return;
-    const now = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(2400, now);
-    bp.frequency.exponentialRampToValueAtTime(480, now + 0.20);
-    bp.Q.value = 2.6;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.42, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    src.connect(bp); bp.connect(g); g.connect(this.master);
-    src.start(now, Math.random(), 0.24);
   }
 }
 
 
 // === game.js ===
-// Third-person game controller tying together Body-kun physics, walkable boulders/logs,
-// tree-trunk collision, spring camera, procedural animator, audio, HDR WebGL2 renderer & HUD.
+// Unarmed Samurai-Jack-style pitch-black midnight forest game controller.
+// Features soaring "Jump Good" physics, double-jump, sprint, walkable mossy boulders/logs,
+// giant full moon backdrop framing, rain ripples, and crisp silver chiaroscuro lighting.
 function bootGame(opts = {}) {
   const canvas = document.getElementById('gameCanvas');
   const errEl = document.getElementById('errBox');
@@ -5227,7 +4940,7 @@ function bootGame(opts = {}) {
   let renderer, forest, fig, animator, audio;
   try {
     forest = createDarkForest();
-    fig = createBodyKun('reference', { showKatana: true });
+    fig = createBodyKun('reference'); // 32 unarmed parts — zero sword
     animator = new BodyKunAnimator(fig);
     renderer = new ForestGameRenderer(canvas, forest, fig);
     audio = new ForestAudio();
@@ -5237,33 +4950,29 @@ function bootGame(opts = {}) {
     return;
   }
 
-  // Player physics state spawned right on the winding misty forest trail looking into -Z
   const spawnZ = 4.6;
   const spawnX = trailX(spawnZ);
   const player = {
     x: spawnX,
     y: groundHeight(spawnX, spawnZ),
     z: spawnZ,
-    vx: 0,
-    vy: 0,
-    vz: 0,
-    facingYaw: Math.PI, // Body-kun's +Z front faces down the trail toward -Z!
+    vx: 0, vy: 0, vz: 0,
+    facingYaw: Math.PI,
     grounded: true,
-    coyote: 0.12,
+    coyote: 0.13,
     jumpBuf: 0,
     jumpsLeft: 2,
-    hasKatana: true,
     finish: 'gray',
   };
 
-  // Smooth third-person spring camera state
+  // Slight upward heroic camera framing the giant silver full moon between crooked black canopy arches!
   const cam = {
-    yaw: 0,      // 0 = behind player looking toward -Z
-    pitch: 0.14, // subtle cinematic upward view framing canopy arch
-    dist: 4.15,
-    fov: 46,
-    pos: [spawnX + 0.45, player.y + 2.05, spawnZ + 4.15],
-    target: [spawnX, player.y + 1.15, spawnZ],
+    yaw: 0.08,
+    pitch: -0.05,
+    dist: 4.05,
+    fov: 48,
+    pos: [spawnX + 0.55, player.y + 1.48, spawnZ + 3.95],
+    target: [spawnX + 0.25, player.y + 1.55, spawnZ - 3.2],
   };
 
   const keys = new Set();
@@ -5274,27 +4983,16 @@ function bootGame(opts = {}) {
     renderer.setFinish(fin);
     document.querySelectorAll('[data-finish]').forEach((b) => b.classList.toggle('active', b.dataset.finish === fin));
   }
-  function setMood(m) {
-    if (!MOODS[m]) return;
-    renderer.moodKey = m;
-    document.querySelectorAll('[data-mood]').forEach((b) => b.classList.toggle('active', b.dataset.mood === m));
-  }
   function setQuality(q) {
     if (!QUALITY_PRESETS[q]) return;
     renderer.qualityKey = q;
     resize();
     document.querySelectorAll('[data-qual]').forEach((b) => b.classList.toggle('active', b.dataset.qual === q));
   }
-  function triggerSlash() {
-    if (!player.hasKatana) return;
-    animator.triggerSlash();
-    audio.playSlash();
-    renderer.spawnBurst(player.x + Math.sin(player.facingYaw) * 0.9, player.y + 1.1, player.z + Math.cos(player.facingYaw) * 0.9, 14, [0.78, 0.88, 0.82], 2.2, 0.065);
-  }
   function resetPlayer() {
     player.x = spawnX; player.z = spawnZ; player.y = groundHeight(spawnX, spawnZ);
     player.vx = 0; player.vy = 0; player.vz = 0; player.facingYaw = Math.PI;
-    player.grounded = true; player.jumpsLeft = 2; cam.yaw = 0; cam.pitch = 0.14;
+    player.grounded = true; player.jumpsLeft = 2; cam.yaw = 0.08; cam.pitch = -0.05;
   }
 
   window.addEventListener('keydown', (e) => {
@@ -5302,16 +5000,8 @@ function bootGame(opts = {}) {
     const k = e.key.toLowerCase();
     if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
     if (!keys.has(k)) {
-      if (k === ' ') player.jumpBuf = 0.13;
-      if (k === 'e') triggerSlash();
+      if (k === ' ') player.jumpBuf = 0.14;
       if (k === 'b') setFinish(player.finish === 'gray' ? 'black' : 'gray');
-      if (k === 'f') {
-        player.hasKatana = !player.hasKatana;
-        const bk = document.getElementById('btnKatana'); if (bk) bk.classList.toggle('active', player.hasKatana);
-      }
-      if (k === '1') setMood('mist');
-      if (k === '2') setMood('twilight');
-      if (k === '3') setMood('dawn');
       if (k === 'g') {
         const order = ['ultra', 'high', 'perf'];
         setQuality(order[(order.indexOf(renderer.qualityKey) + 1) % order.length]);
@@ -5326,15 +5016,10 @@ function bootGame(opts = {}) {
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
-  // Pointer lock on click (with smooth drag fallback when unlocked / in embedded frames)
   const overlay = document.getElementById('startOverlay');
   canvas.addEventListener('pointerdown', (e) => {
     audio.unlock();
     if (overlay) overlay.classList.add('hidden');
-    if (e.button === 0 && document.pointerLockElement === canvas) {
-      triggerSlash();
-      return;
-    }
     dragging = true; lastX = e.clientX; lastY = e.clientY;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
@@ -5351,11 +5036,11 @@ function bootGame(opts = {}) {
   window.addEventListener('pointermove', (e) => {
     if (document.pointerLockElement === canvas) {
       cam.yaw -= e.movementX * 0.0032;
-      cam.pitch = clamp(cam.pitch + e.movementY * 0.0026, -0.32, 0.78);
+      cam.pitch = clamp(cam.pitch + e.movementY * 0.0026, -0.38, 0.72);
     } else if (dragging) {
       const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
       cam.yaw -= dx * 0.0065;
-      cam.pitch = clamp(cam.pitch + dy * 0.0052, -0.32, 0.78);
+      cam.pitch = clamp(cam.pitch + dy * 0.0052, -0.38, 0.72);
     }
   });
   canvas.addEventListener('wheel', (e) => {
@@ -5363,18 +5048,12 @@ function bootGame(opts = {}) {
     cam.dist = clamp(cam.dist + e.deltaY * 0.0035, 2.35, 8.2);
   }, { passive: false });
 
-  // Wire UI buttons
   document.querySelectorAll('[data-finish]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); setFinish(b.dataset.finish); }));
-  document.querySelectorAll('[data-mood]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); setMood(b.dataset.mood); }));
   document.querySelectorAll('[data-qual]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); setQuality(b.dataset.qual); }));
-  const btnK = document.getElementById('btnKatana');
-  if (btnK) btnK.addEventListener('click', () => { player.hasKatana = !player.hasKatana; btnK.classList.toggle('active', player.hasKatana); });
   const btnA = document.getElementById('btnAudio');
   if (btnA) btnA.addEventListener('click', () => { audio.unlock(); btnA.classList.toggle('active', audio.toggle()); });
   const btnR = document.getElementById('btnReset');
   if (btnR) btnR.addEventListener('click', resetPlayer);
-  const btnS = document.getElementById('btnSlash');
-  if (btnS) btnS.addEventListener('click', () => { audio.unlock(); triggerSlash(); });
 
   function resize() {
     const qual = QUALITY_PRESETS[renderer.qualityKey] || QUALITY_PRESETS.ultra;
@@ -5385,7 +5064,6 @@ function bootGame(opts = {}) {
   window.addEventListener('resize', resize);
   resize();
 
-  // Compute walkable floor height at (x, z), including mossy boulders & fallen logs!
   function sampleSupportHeight(x, z, curY) {
     let h = groundHeight(x, z);
     for (const pl of forest.colliders.platforms) {
@@ -5401,61 +5079,56 @@ function bootGame(opts = {}) {
     const fwdIn = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
     const strIn = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
     const sprinting = keys.has('shift');
-    const maxRun = 4.6, maxSprint = 7.9;
+    const maxRun = 4.9, maxSprint = 8.4;
     const targetSpd = sprinting ? maxSprint : maxRun;
 
-    // Camera-relative movement direction
     const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
     let mx = -sinY * fwdIn + cosY * strIn;
     let mz = -cosY * fwdIn - sinY * strIn;
     const mLen = Math.hypot(mx, mz);
     if (mLen > 0.001) { mx /= mLen; mz /= mLen; }
 
-    const accel = player.grounded ? 18.0 : 7.5;
+    const accel = player.grounded ? 19.0 : 8.2;
     player.vx = lerp(player.vx, mx * targetSpd, 1 - Math.exp(-accel * dt));
     player.vz = lerp(player.vz, mz * targetSpd, 1 - Math.exp(-accel * dt));
 
     const hSpd = Math.hypot(player.vx, player.vz);
     if (mLen > 0.01) {
       const wantYaw = Math.atan2(mx, mz);
-      player.facingYaw += wrapAngle(wantYaw - player.facingYaw) * (1 - Math.exp(-14 * dt));
+      player.facingYaw += wrapAngle(wantYaw - player.facingYaw) * (1 - Math.exp(-15 * dt));
     }
 
-    // Coyote time & jump buffer + double jump
-    if (player.grounded) { player.coyote = 0.12; player.jumpsLeft = 2; }
+    if (player.grounded) { player.coyote = 0.13; player.jumpsLeft = 2; }
     else player.coyote = Math.max(0, player.coyote - dt);
     if (player.jumpBuf > 0) player.jumpBuf -= dt;
 
+    // Soaring Samurai-Jack-inspired "Jump Good" physics!
     if (player.jumpBuf > 0 && (player.coyote > 0 || player.jumpsLeft > 0)) {
       const isDouble = player.coyote <= 0;
-      player.vy = isDouble ? 6.6 : 7.2;
+      player.vy = isDouble ? 7.8 : 8.4;
       player.grounded = false;
-      player.coyote = 0;
-      player.jumpBuf = 0;
+      player.coyote = 0; player.jumpBuf = 0;
       player.jumpsLeft = isDouble ? 0 : 1;
       if (isDouble) {
         animator.triggerDoubleJump();
-        renderer.spawnBurst(player.x, player.y + 0.18, player.z, 18, [0.76, 0.88, 0.80], 2.4, 0.09);
+        renderer.spawnBurst(player.x, player.y + 0.18, player.z, 20, [0.80, 0.90, 1.0], 2.7, 0.095);
       } else {
-        renderer.spawnBurst(player.x, player.y + 0.05, player.z, 10, [0.38, 0.34, 0.28], 1.5, 0.08);
+        renderer.spawnBurst(player.x, player.y + 0.05, player.z, 12, [0.55, 0.65, 0.78], 1.7, 0.08);
       }
       audio.playJump(isDouble);
     }
 
-    // Variable jump height cut when Space released early
-    if (!keys.has(' ') && player.vy > 3.2) player.vy *= 0.90;
-    player.vy -= 18.8 * dt;
+    if (!keys.has(' ') && player.vy > 3.6) player.vy *= 0.90;
+    player.vy -= 19.2 * dt;
 
     player.x += player.vx * dt;
     player.z += player.vz * dt;
     player.y += player.vy * dt;
 
-    // Soft playable forest bounds
     const b = forest.colliders.bounds;
     player.x = clamp(player.x, b.minX, b.maxX);
     player.z = clamp(player.z, b.minZ, b.maxZ);
 
-    // Trunk cylinder collision push-out
     const pRad = 0.30;
     for (const tr of forest.colliders.trunks) {
       const dx = player.x - tr.x, dz = player.z - tr.z;
@@ -5467,90 +5140,68 @@ function bootGame(opts = {}) {
       }
     }
 
-    // Ground & walkable rock/log landing detection
     const floorY = sampleSupportHeight(player.x, player.z, player.y);
     if (player.y <= floorY) {
       if (!player.grounded && player.vy < -3.0) {
         const str = clamp(-player.vy / 12.0, 0.25, 1.0);
         animator.triggerLand(str);
         audio.playLand(str);
-        renderer.spawnBurst(player.x, floorY + 0.05, player.z, 12, [0.40, 0.38, 0.32], 1.8 * str, 0.085);
+        renderer.spawnBurst(player.x, floorY + 0.05, player.z, 14, [0.62, 0.72, 0.86], 2.0 * str, 0.08);
       }
-      player.y = floorY;
-      player.vy = 0;
-      player.grounded = true;
+      player.y = floorY; player.vy = 0; player.grounded = true;
     } else if (player.y > floorY + 0.08) {
       player.grounded = false;
     }
 
-    // Procedural 33-joint animation + footstep events
     const lookYawDiff = wrapAngle(cam.yaw + Math.PI - player.facingYaw);
     animator.update(dt, {
-      speed: hSpd,
-      maxRun,
-      maxSprint,
-      grounded: player.grounded,
-      vy: player.vy,
-      lookYawDiff,
-      hasKatana: player.hasKatana,
-      worldX: player.x,
-      worldY: player.y,
-      worldZ: player.z,
-      facingYaw: player.facingYaw,
+      speed: hSpd, maxRun, maxSprint, grounded: player.grounded, vy: player.vy,
+      lookYawDiff, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
     });
     if (animator.footPlantEvent && hSpd > 0.8) {
       audio.playStep(sprinting);
-      renderer.spawnBurst(player.x, player.y + 0.03, player.z, sprinting ? 6 : 3, [0.34, 0.30, 0.24], 0.9, 0.06);
+      renderer.spawnBurst(player.x, player.y + 0.03, player.z, sprinting ? 7 : 3, [0.58, 0.68, 0.82], 1.1, 0.055);
     }
 
-    // Smooth third-person spring camera with terrain clearance & subtle FOV sprint boost
-    const wantFov = lerp(46, 53, clamp((hSpd - 3.5) / 4.4, 0, 1));
+    const wantFov = lerp(48, 56, clamp((hSpd - 3.5) / 4.8, 0, 1));
     cam.fov = lerp(cam.fov, wantFov, 1 - Math.exp(-8 * dt));
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    // Slight right-shoulder framing showcasing Body-kun & open misty forest trail ahead!
-    const shOff = 0.42;
-    const tgt = [player.x + Math.cos(cam.yaw) * shOff * 0.35, player.y + 1.24, player.z - Math.sin(cam.yaw) * shOff * 0.35];
-    let cx = tgt[0] + Math.sin(cam.yaw) * cp * cam.dist + Math.cos(cam.yaw) * shOff * 0.4;
-    let cy = tgt[1] + sp * cam.dist + 0.22;
-    let cz = tgt[2] + Math.cos(cam.yaw) * cp * cam.dist - Math.sin(cam.yaw) * shOff * 0.4;
+    const shOff = 0.36;
+    const tgt = [player.x + Math.cos(cam.yaw) * shOff * 0.3, player.y + 1.38, player.z - Math.sin(cam.yaw) * shOff * 0.3];
+    let cx = tgt[0] + Math.sin(cam.yaw) * cp * cam.dist + Math.cos(cam.yaw) * shOff * 0.35;
+    let cy = tgt[1] + sp * cam.dist + 0.10;
+    let cz = tgt[2] + Math.cos(cam.yaw) * cp * cam.dist - Math.sin(cam.yaw) * shOff * 0.35;
     cy = Math.max(cy, groundHeight(cx, cz) + 0.45);
     const ck = 1 - Math.exp(-12 * dt);
     cam.pos[0] = lerp(cam.pos[0], cx, ck); cam.pos[1] = lerp(cam.pos[1], cy, ck); cam.pos[2] = lerp(cam.pos[2], cz, ck);
     cam.target[0] = lerp(cam.target[0], tgt[0], ck); cam.target[1] = lerp(cam.target[1], tgt[1], ck); cam.target[2] = lerp(cam.target[2], tgt[2], ck);
 
-    renderer.updateParticles(dt);
+    renderer.updateParticles(dt, [player.x, player.y, player.z]);
 
     if (hudState) {
-      const label = !player.grounded ? (player.jumpsLeft === 0 ? 'DOUBLE JUMP' : 'AIRBORNE')
-        : animator.slashT >= 0 ? 'SLASH'
-        : hSpd > 5.4 ? 'SPRINT'
+      hudState.textContent = !player.grounded ? (player.jumpsLeft === 0 ? 'DOUBLE JUMP' : 'LEAPING')
+        : hSpd > 5.6 ? 'SPRINT'
         : hSpd > 0.6 ? 'RUN' : 'IDLE';
-      hudState.textContent = label;
     }
   }
 
-  // Render first frame synchronously so static captures / html_preview always get a complete shot!
+  // Advance rain/particles slightly & render opening hero frame framing giant full moon!
   animator.update(0.016, {
-    speed: 0, maxRun: 4.6, maxSprint: 7.9, grounded: true, vy: 0,
-    lookYawDiff: 0, hasKatana: true, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
+    speed: 0, maxRun: 4.9, maxSprint: 8.4, grounded: true, vy: 0,
+    lookYawDiff: 0, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
   });
-  // Frame opening hero shot slightly behind-right of Body-kun looking down the misty gothic archway
-  cam.pos = [player.x + 0.72, player.y + 1.88, player.z + 3.95];
-  cam.target = [player.x - 0.12, player.y + 1.28, player.z - 2.6];
+  renderer.updateParticles(0.45, [player.x, player.y, player.z]);
+  cam.pos = [player.x + 0.56, player.y + 1.32, player.z + 3.75];
+  cam.target = [player.x + 0.38, player.y + 1.85, player.z - 5.2];
   renderer.render(cam.pos, cam.target, cam.fov, [player.x, player.y, player.z]);
 
-  let lastT = performance.now();
-  let fpsAcc = 0, fpsCnt = 0;
+  let lastT = performance.now(), fpsAcc = 0, fpsCnt = 0;
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastT) * 0.001);
-    lastT = now;
+    const dt = Math.min(0.05, (now - lastT) * 0.001); lastT = now;
     stepPhysics(dt);
     renderer.render(cam.pos, cam.target, cam.fov, [player.x, player.y, player.z]);
     fpsAcc += 1 / Math.max(0.001, dt); fpsCnt++;
-    if (fpsCnt >= 15 && hudFps) {
-      hudFps.textContent = Math.round(fpsAcc / fpsCnt) + ' FPS';
-      fpsAcc = 0; fpsCnt = 0;
-    }
+    if (fpsCnt >= 15 && hudFps) { hudFps.textContent = Math.round(fpsAcc / fpsCnt) + ' FPS'; fpsAcc = 0; fpsCnt = 0; }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

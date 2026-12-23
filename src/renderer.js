@@ -565,8 +565,12 @@ export class ForestGameRenderer {
         float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.995);
         float bank = exp(-abs(np.y-1.9)*.31)*smoothstep(1.,9.,dist);
         float vapour = n3(np*vec3(.22,.58,.22)+vec3(.041*uTime,0.,0.));
-        vec3 haze = uFogCol + vec3(.014,.023,.030)*bank*(.38+vapour);
+        vec3 haze = uFogCol + vec3(.021,.055,.092)*bank*(.25+smoothstep(.19,.84,vapour));
+        float lowFog=exp(-abs(np.y-.46-.27*vapour)*2.2)*smoothstep(2.,10.,dist);
+        haze += vec3(.012,.038,.048)*lowFog;
         col = mix(col,haze,fogAmt);
+        float shaft = smoothstep(.46,.81,n3(vec3(np.xz*.35-np.y*L.xz*.37,uTime*.022)));
+        col += vec3(.004,.014,.023)*shaft*fogAmt*bank;
         if (uRaySteps > 0) {
           float marchDist = min(dist, 20.0);
           float jitter = ign(gl_FragCoord.xy);
@@ -696,7 +700,16 @@ export class ForestGameRenderer {
         }
 
         // Sharp pale moonlight rim + combat telegraph/awakening Fresnel aura!
-        float rim = pow(1.0 - NoV, 2.55);
+        // Hard light breaks and a cool edge on cloth and lacquer.
+        float facing=dot(N,normalize(vec3(-.58,.75,-.34)));
+        float band=.32+.44*smoothstep(-.14,-.085,facing)+.38*smoothstep(.54,.59,facing);
+        if(mid!=3 && mid!=5){
+          vec3 ink=vec3(.004,.012,.024)+albedo*vec3(.14,.23,.34);
+          col=mix(col,ink*band*ao,.34)+col*.18*band;
+          col+=vec3(.015,.042,.066)*smoothstep(.72,.77,facing)*ao;
+          col*=.48+.52*smoothstep(.012,.065,NoV);
+        }
+        float rim = mix(pow(1.0-NoV,2.55),1.-smoothstep(.11,.22,NoV),.55);
         if(mid==3) col+=vec3(.09,.13,.17)*ao;
         col += uRimCol * rim * (0.09 + 0.42 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * .72 * ao;
         if (uAuraAmt > 0.005) {
@@ -734,14 +747,13 @@ export class ForestGameRenderer {
       out vec4 fragColor;
       void main() {
         float ageFade = clamp(1.0 - vUV.x, 0.0, 1.0);
-        float tipMask = smoothstep(0.0, 0.26, vUV.y) * smoothstep(1.0, 0.88, vUV.y);
-        float coreEdge = pow(vUV.y, 4.2);
-        float streak = 0.68 + 0.32 * sin(vUV.x * 24.0 - uTime * 28.0 + vUV.y * 11.0);
-        vec3 baseCol = mix(vColA, vColB, vUV.y);
-        vec3 col = mix(baseCol, vec3(1.18, 1.24, 1.42), coreEdge * 0.42) * streak;
-        float a = ageFade * ageFade * (0.14 + 0.56 * tipMask + coreEdge * 0.50) * clamp(vAlpha, 0.0, 1.35);
-        if (a < 0.01) discard;
-        fragColor = vec4(col * a * 0.78, a);
+        float edge = 1.-.22*vUV.x*vUV.x;
+        float tipMask = smoothstep(.12+.54*vUV.x,.92,vUV.y)*(1.-smoothstep(edge-.025,edge,vUV.y));
+        float core=1.-smoothstep(.008,.038,abs(vUV.y-edge+.047));
+        float thread=1.-smoothstep(.003,.014,abs(vUV.y-edge+.15+.04*vUV.x));
+        vec3 color=mix(vColA,vColB,smoothstep(.18,.94,vUV.y));
+        float a=(.38*tipMask+.9*core+.42*thread)*ageFade*clamp(vAlpha,0.,1.2);
+        fragColor=vec4(mix(color*1.38,vec3(2.1,2.4,2.65),core*.75),min(1.,a));
       }
     `);
 
@@ -904,7 +916,15 @@ export class ForestGameRenderer {
           texture(uScene, vUV).g,
           texture(uScene, vUV - ca).b
         );
-        if (uUseSSAO == 1) scene *= computeSSAO(vUV);
+        if(uUseSSAO==1){
+          scene*=computeSSAO(vUV);
+          float center=linDepth(texture(uDepth,vUV).r);
+          vec2 du=uInvRes*vec2(1.1,0.);
+          float closest=min(min(linDepth(texture(uDepth,vUV+du).r),linDepth(texture(uDepth,vUV-du).r)),
+                            min(linDepth(texture(uDepth,vUV+du.yx).r),linDepth(texture(uDepth,vUV-du.yx).r)));
+          float outline=smoothstep(.06,.19,(center-closest)/max(.1,center))*(1.-smoothstep(5.,12.,closest));
+          scene*=1.-.68*outline;
+        }
 
         vec3 bloom = texture(uBloom1, vUV).rgb * 0.65 + texture(uBloom2, vUV).rgb * 0.85;
         vec3 col = aces((scene + bloom * uBloomAmt) * uExposure);
@@ -914,7 +934,7 @@ export class ForestGameRenderer {
         col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.055);
         float vig = 1.0 - smoothstep(0.22, 0.78, dot(q, q) * 1.95) * 0.58;
         col *= vig;
-        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
+        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.009;
         fragColor = vec4(clamp(pow(max(col, 0.0), vec3(1.0 / 2.2)) + grain, 0.0, 1.0), 1.0);
       }
     `);

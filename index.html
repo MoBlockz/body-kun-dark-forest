@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#071526">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="./app/icon-180.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>Nightfall · Blackpine Grove</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -256,6 +260,12 @@
   #rGuard{background:#d6b681}
   @media(max-width:380px){.hud-top{gap:3px;left:5px;right:5px}.bars{width:101px}.logo-row{gap:3px}.state-chip{font-size:8px}.hud-top .mugen-logo{font-size:12px}#rivalHud{min-width:85px}.badge{padding:3px}}
   @media(pointer:coarse){.guide{font-size:0}.guide:before{content:"Drag to look · Move with the stick · Hold Slash to chain attacks · Tap Guard to parry";font:12px/1.5 Arial}}
+  #install,#expand{color:#f4d9aa;border:1px solid #ccaf7950;background:#081522d9;border-radius:3px;cursor:pointer;padding:9px 13px;font:600 12px system-ui}
+  #install{margin-top:12px}
+  #expand{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));z-index:31}
+  body:not(.menu) #expand{display:none}
+  #installHelp{font:13px/1.5 system-ui;color:#cfdae3;max-width:318px}
+  @media(max-height:500px){#install{margin-top:5px;padding:6px 10px}.guide{margin-top:5px}}
 </style>
 </head>
 <body class="menu">
@@ -343,10 +353,46 @@
       <button data-mode="local">Local versus <small>2P keyboard</small></button>
       <button data-mode="roam">Explore the woods <small>Free roam</small></button>
     </div>
+    <button hidden id="install">Install Nightfall ↓</button>
+    <p hidden id="installHelp" role="status"></p>
     <p class="guide">WASD move · Click or X slash · F guard · Q dash<br>Space jump · E sheath · T lock · Esc menu<br>Player 2 uses arrows, K slash, L guard, J dash, I jump.</p>
   </main>
 </div>
+<button id="expand" hidden>Full screen</button>
+<script>
+  const expand=document.getElementById('expand');
+  const desktop=location.protocol==='about:' && window.chrome?.webview;
+  expand.hidden=!(desktop||document.fullscreenEnabled);
+  expand.onclick=async()=>{
+    if(desktop){
+      desktop.postMessage('fullscreen');
+      expand.textContent=expand.textContent==='Full screen'?'Windowed':'Full screen';
+    }else if(document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  };
+  document.onfullscreenchange=()=>expand.textContent=document.fullscreenElement?'Windowed':'Full screen';
+</script>
 <script type="module">
+  const install=document.getElementById('install'), help=document.getElementById('installHelp');
+  let promptEvent;
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
+  window.addEventListener('appinstalled',()=>{install.hidden=help.hidden=true});
+  if('serviceWorker' in navigator && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone){
+    navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+      install.hidden=false;
+      install.onclick=async()=>{
+        if(promptEvent){
+          await promptEvent.prompt();
+          promptEvent=null;
+        }else{
+          help.hidden=!help.hidden;
+          help.textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1?
+            'In Safari, tap Share, then Add to Home Screen and Add.':'Open the browser menu and choose Install app or Add to Home screen.';
+        }
+      };
+    }).catch(console.warn);
+  }else if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+
   import { bootGame } from './src/game.js';
   bootGame();
 </script>

@@ -18,7 +18,7 @@ const files = [
 ];
 const bundle = files.map((f) => `// === ${f} ===\n` + strip(readFileSync(join(ROOT, 'src', f), 'utf8'))).join('\n\n');
 
-const html = readFileSync(join(ROOT,'index.html'),'utf8').replace(
+const html = readFileSync(join(ROOT,'index.html'),'utf8').replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g,'').replace(
   /<script type="module">[\s\S]*?<\/script>/,
   () => '<script>\n' + bundle + '\nbootGame({noPointerLock:true});\n</script>'
 );

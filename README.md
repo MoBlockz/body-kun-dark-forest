@@ -2,6 +2,14 @@
 
 [Play on GitHub Pages](https://ty-robb.github.io/body-kun-dark-forest/) or download **game-preview.html** and open it in a WebGL2 browser. All models, shaders and audio run locally.
 
+## Install and play offline
+
+Open [Nightfall](https://ty-robb.github.io/body-kun-dark-forest/) online once. Wait for **Install Nightfall** to appear after the offline files finish downloading. On iPhone or iPad, open the site in Safari and use **Share → Add to Home Screen**. On Android or desktop Chromium browsers use **Install Nightfall** or the browser app installation menu. Keep the site's stored data to play offline.
+
+On Windows x64 you can also extract the [Windows ZIP](https://github.com/Ty-Robb/body-kun-dark-forest/releases/download/v1.1.0/Nightfall-Windows-x64.zip) and launch Nightfall.exe with the DLLs beside it. This unsigned build requires the Microsoft Edge WebView2 Runtime. If Application Control blocks it, use the installable web version. The game is embedded in the executable.
+
+The graphics update adds stepped lighting, depth outlines on High and Ultra, low blue mist and tapered sword arcs. The gear button changes graphics quality. Use Perf for slower phones.
+
 ## Modes
 
 - **Witch duel** pits you against a computer-controlled swordswoman. A red glow signals her windup. Tap guard as the blade arrives to parry. Hold guard to absorb a hit at the cost of stamina.
@@ -26,7 +34,7 @@ The equipped fighters are **ronin.glb** and **witch.glb**. The unarmed articulat
 
 ## Build with Bun
 
-Run from the repository root. The game uses the modules in src directly. Regenerate the standalone HTML and assets after changing them.
+Run from the repository root. On Windows, app/build.ps1 also packages the desktop game using .NET Framework and the pinned WebView2 SDK. Bump the cache version in sw.js when changing cached files. The game uses the modules in src directly. Regenerate the standalone HTML and assets after changing them.
 
 ```sh
 bun src/export_glb.js

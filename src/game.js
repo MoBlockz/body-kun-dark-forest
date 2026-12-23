@@ -111,7 +111,7 @@ export function bootGame(opts = {}) {
   };
 
   const cam = {
-    yaw: 0.24, pitch: 0.04, dist: 3.85, fov: 49,
+    yaw: 0.24, pitch: 0.04, dist: 4.25, fov: 49,
     pos: [spawnX + 0.92, player.y + 1.48, spawnZ + 3.15],
     target: [spawnX + 0.15, player.y + 1.24, spawnZ - 2.6],
   };
@@ -210,7 +210,7 @@ export function bootGame(opts = {}) {
     player.cds = [0, 0, 0]; player.dashCD = 0; player.chaseCD = 0; player.prevBlade = null;
     fig.setSheathed(false, 0);
     renderer.breakTrail('player');
-    cam.yaw = 0.24; cam.pitch = 0.19;
+    cam.yaw = 0.24; cam.pitch = 0.245;
     touchSprint = false;
     if (btnSprint) btnSprint.classList.remove('active');
     if(mode!=='roam') resetRival(5.2);
@@ -606,7 +606,7 @@ export function bootGame(opts = {}) {
 
   function resize() {
     const qual = QUALITY_PRESETS[renderer.qualityKey] || QUALITY_PRESETS.ultra;
-    const dpr = Math.min(window.devicePixelRatio || 1, qual.dprCap);
+    const dpr = Math.min(window.devicePixelRatio || 1, qual.dprCap, Math.sqrt((isTouchDevice?2100000:5000000)/Math.max(1,innerWidth*innerHeight)));
     const rect = canvas.getBoundingClientRect();
     renderer.resize(rect.width * dpr, rect.height * dpr);
   }
@@ -1207,9 +1207,10 @@ export function bootGame(opts = {}) {
   window.addEventListener('resize',()=>{if(opening()) titleShot()});
   let lastT = performance.now(), fpsAcc = 0, fpsCnt = 0;
   function loop(now) {
-    const dt = clamp((now-lastT)*.001,0,.05); lastT = now;
+    const dt = clamp((now-lastT)*.001,0,.067); lastT = now;
     if(opening()){requestAnimationFrame(loop);return}
-    stepPhysics(dt);
+    const steps=Math.max(1,Math.ceil(dt*60));
+    for(let i=0;i<steps&&!opening();i++) stepPhysics(dt/steps);
     if(!opening()) renderFrame();
     fpsAcc += 1 / Math.max(0.001, dt); fpsCnt++;
     if (fpsCnt >= 15 && hudFps) { hudFps.textContent = Math.round(fpsAcc / fpsCnt) + ' FPS'; fpsAcc = 0; fpsCnt = 0; }

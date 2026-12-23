@@ -19,16 +19,16 @@ export const QUALITY_PRESETS = {
 
 // Oppressive pitch-black Mugen horror-anime night palette (true ink-black shadows + blazing HDR VFX)
 const NIGHT = {
-  fogCol:   [0.0002, 0.0004, 0.0009],
+  fogCol:   [0.0026, 0.0052, 0.0084],
   skyBot:   [0.0004, 0.0007, 0.0016],
   skyTop:   [0.0012, 0.0024, 0.0060],
   glowCol:  [0.72, 0.84, 1.04],
   keyCol:   [1.35, 1.55, 1.98],
-  ambCol:   [0.0011, 0.0019, 0.0044],
-  fogDens:  0.145,
+  ambCol:   [0.029, 0.047, 0.067],
+  fogDens:  0.102,
   fogStart: 2.2,
   exposure: 0.96,
-  bloomAmt: 0.44,
+  bloomAmt: 0.28,
 };
 
 function invertMat4(m) {
@@ -363,8 +363,8 @@ export class ForestGameRenderer {
       out vec4 vSC, vPC;
       void main() {
         vec3 wp = aPos;
-        if (uMatId == 3 || uMatId == 4 || uMatId == 5) {
-          float amp = (uMatId == 5) ? 0.048 * aUV.y : 0.072 * aUV.y;
+        if (uMatId == 3 || uMatId == 4 || uMatId == 5 || uMatId == 7) {
+          float amp = (uMatId == 5 || uMatId == 7) ? 0.048 * aUV.y : 0.072 * aUV.y;
           float ph = uTime * 1.65 + wp.x * 0.6 + wp.z * 0.5;
           wp.x += sin(ph) * amp;
           wp.z += cos(ph * 0.85) * amp * 0.7;
@@ -457,14 +457,21 @@ export class ForestGameRenderer {
         float rough = 0.65, sss = 0.0;
         vec3 np = vWP;
 
-        if (uMatId == 0) {
+        if (uMatId == 7) {
+          albedo=mix(vec3(.006,.015,.009),vec3(.054,.103,.048),vUV.y);
+          rough=.6; sss=.32;
+        } else if (uMatId == 0) {
           float fissure = smoothstep(0.22, 0.78, fbm(vec3(np.x * 14.0, np.y * 2.2, np.z * 14.0)));
           float fine = n3(vec3(np.x * 38.0, np.y * 12.0, np.z * 38.0));
           float lichen = smoothstep(0.56, 0.72, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
-          float moss = smoothstep(1.9, 0.08, np.y) * smoothstep(0.42, 0.72, fbm(np * 3.6));
+          float moss = (1.0-smoothstep(0.08,1.9,np.y)) * smoothstep(0.42, 0.72, fbm(np * 3.6));
           albedo = mix(vec3(0.006, 0.006, 0.008), vec3(0.026, 0.026, 0.030), fissure);
           albedo = mix(albedo, vec3(0.16, 0.19, 0.20), lichen * 0.85);
           albedo = mix(albedo, vec3(0.010, 0.028, 0.016), moss * 0.68);
+          float scale = n3(np*vec3(85.,27.,85.));
+          float plates = abs(fbm(np*vec3(25.,4.,25.) + fine*.4)-.49);
+          albedo *= .55+.68*smoothstep(.015,.10,plates)+.24*scale;
+          albedo += vec3(.12,.14,.115)*smoothstep(.61,.79,scale)*lichen;
           N = perturbNormal(N, np, vec3(14.0, 2.6, 14.0), 0.014, 1.05);
           rough = mix(0.56, 0.34, fissure * 0.4 + lichen * 0.35);
         } else if (uMatId == 1) {
@@ -476,6 +483,11 @@ export class ForestGameRenderer {
           vec3 moss = mix(vec3(0.006, 0.018, 0.010), vec3(0.015, 0.044, 0.020), smoothstep(0.28, 0.78, mossN));
           albedo = mix(mud, moss, smoothstep(0.18, 0.72, trailMask + (leaf - 0.5) * 0.30));
           albedo = mix(albedo, vec3(0.006, 0.009, 0.014), puddle * 0.55);
+          float grit = n3(np*102.);
+          float shale = abs(n3(np*vec3(19.,6.,23.)+leaf*2.)-.5);
+          albedo = mix(albedo,vec3(.068,.057,.043),smoothstep(.26,.42,shale)*grit*(1.-puddle));
+          albedo *= .66+.74*grit;
+          N = perturbNormal(N,np,vec3(23.,8.,23.),.006,.38*(1.-puddle));
           rough = mix(mix(0.40, 0.78, trailMask), 0.08, puddle);
           if (puddle > 0.08) {
             vec3 ripN = rainRipples(np.xz, uTime);
@@ -551,8 +563,10 @@ export class ForestGameRenderer {
 
         float fogDist = max(0.0, dist - uFogStart);
         float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.995);
-        col = mix(col, uFogCol, fogAmt);
-
+        float bank = exp(-abs(np.y-1.9)*.31)*smoothstep(1.,9.,dist);
+        float vapour = n3(np*vec3(.22,.58,.22)+vec3(.041*uTime,0.,0.));
+        vec3 haze = uFogCol + vec3(.014,.023,.030)*bank*(.38+vapour);
+        col = mix(col,haze,fogAmt);
         if (uRaySteps > 0) {
           float marchDist = min(dist, 20.0);
           float jitter = ign(gl_FragCoord.xy);
@@ -582,20 +596,20 @@ export class ForestGameRenderer {
       uniform mat4 uModel, uVP, uStaticLightVP;
       uniform mat3 uNormalMat;
       out vec3 vWP, vN;
-      out float vAO, vMatId;
+      out float vAO, vMatId; out vec3 localP;
       out vec4 vSC;
       void main() {
         vec4 wp = uModel * vec4(aPos, 1.0);
         vWP = wp.xyz;
         vN = normalize(uNormalMat * aNorm);
-        vAO = aAO; vMatId = aMatId;
+        localP=aPos; vAO = aAO; vMatId = aMatId;
         vSC = uStaticLightVP * wp;
         gl_Position = uVP * wp;
       }
     `, `#version 300 es
       precision highp float;
       in vec3 vWP, vN;
-      in float vAO, vMatId;
+      in float vAO, vMatId; in vec3 localP;
       in vec4 vSC;
       uniform vec3 uCamPos, uLightDir, uKeyCol, uFogCol, uGlowCol, uAmbCol;
       uniform vec3 uFxPos, uFxCol, uRimCol, uAuraCol;
@@ -622,6 +636,23 @@ export class ForestGameRenderer {
         int mid = clamp(int(floor(vMatId + 0.5)), 0, 7);
         vec3 albedo = uMatColor[mid];
         float rough = uMatRough[mid], metal = uMatMetal[mid];
+        // Object-space finishes stay registered to each rotating part.
+        vec3 q = localP * 570.;
+        float grain = sin(q.x+q.y)*sin(q.z-q.y)*.5+.5;
+        float detail = 1.-smoothstep(.9,3.2,length(fwidth(q)));
+        if(mid==7){
+          float weave=sin(q.x+q.z)*sin(q.y*1.4);
+          albedo *= .94+.24*weave*detail;
+          rough = .77+.09*weave*detail;
+        } else if(mid==3){
+          float hamon=smoothstep(.38,.61,sin(localP.z*59.+sin(localP.z*23.))+localP.y*80.);
+          albedo *= .72+.28*hamon;
+          rough += .11*hamon+.06*grain*detail;
+        } else if(mid==4){
+          float strand=sin(q.x+q.z+4.*sin(localP.y*30.));
+          rough+=.09*strand*detail;
+          albedo*=1.+.32*strand*detail;
+        } else rough+=.038*grain*detail;
         vec3 N = normalize(vN);
         vec3 V = normalize(uCamPos - vWP);
         vec3 L = normalize(uLightDir);
@@ -657,7 +688,7 @@ export class ForestGameRenderer {
         // Extra crisp razor sheen on Katana Steel blade!
         if (mid == 3) {
           float edgeGleam = pow(1.0 - NoV, 1.8) * 1.4 + pow(max(dot(reflect(-V, N), L), 0.0), 42.0) * 3.2;
-          col += vec3(0.84, 0.92, 1.05) * edgeGleam * 0.55;
+          col += vec3(0.84, 0.92, 1.05) * edgeGleam * 0.33;
         }
         // Stark eerie pale visibility lift for porcelain Rival face/bangs & sharp Mugen key rim
         if (mid == 6) {
@@ -666,7 +697,8 @@ export class ForestGameRenderer {
 
         // Sharp pale moonlight rim + combat telegraph/awakening Fresnel aura!
         float rim = pow(1.0 - NoV, 2.55);
-        col += uRimCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * 1.15 * ao;
+        if(mid==3) col+=vec3(.09,.13,.17)*ao;
+        col += uRimCol * rim * (0.09 + 0.42 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * .72 * ao;
         if (uAuraAmt > 0.005) {
           col += uAuraCol * pow(1.0 - NoV, 2.1) * uAuraAmt * 1.85;
         }
@@ -866,7 +898,7 @@ export class ForestGameRenderer {
 
       void main() {
         vec2 q = vUV - 0.5;
-        vec2 ca = q * (0.0018 + uImpactFlash * 0.0085);
+        vec2 ca = q * (0.00045 + uImpactFlash * 0.0035);
         vec3 scene = vec3(
           texture(uScene, vUV + ca).r,
           texture(uScene, vUV).g,
@@ -879,7 +911,7 @@ export class ForestGameRenderer {
         // Subtle cool-desaturated anime horror grading + heavy Mugen dark edge vignette
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(lum) * vec3(0.92, 0.96, 1.05), col, 0.88);
-        col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.28);
+        col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.055);
         float vig = 1.0 - smoothstep(0.22, 0.78, dot(q, q) * 1.95) * 0.58;
         col *= vig;
         float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>MugeN // Body-kun Midnight Sword PvP</title>
+<title>Nightfall · Blackpine Grove</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -205,33 +205,42 @@
   #btnSprint { right: 128px; bottom: 70px; }
 
   /* Start Overlay */
-  #startOverlay {
-    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at center, rgba(2,4,8,0.22), rgba(1,2,4,0.82));
-    cursor: pointer; transition: opacity 0.25s ease; z-index: 30;
-  }
-  #startOverlay.hidden { opacity: 0; pointer-events: none; }
-  .play-card {
-    max-width: calc(100vw - 28px);
-    background: rgba(3, 6, 12, 0.84); border: 1px solid rgba(245, 185, 33, 0.36);
-    backdrop-filter: blur(12px); padding: 20px 26px; border-radius: 14px; text-align: center;
-    box-shadow: 0 22px 60px rgba(0,0,0,0.82), 0 0 36px rgba(56,189,248,0.16);
-  }
-  .play-card .mugen-logo { font-size: 38px; display: block; margin-bottom: 4px; }
-  .play-card h1 { margin: 0 0 6px; font-size: 14px; letter-spacing: 0.14em; color: #dbeafe; }
-  .play-card p { margin: 0 0 12px; font-size: 11px; opacity: 0.78; }
-  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; font-size: 10px; }
-  kbd {
-    display: inline-block; padding: 2px 5px; border-radius: 4px;
-    background: rgba(255,255,255,0.11); border: 1px solid rgba(255,255,255,0.22);
-    font-family: ui-monospace, monospace; font-size: 9.5px;
-  }
-  #errBox {
-    display: none; position: fixed; top: 68px; left: 14px; right: 14px; z-index: 40;
-    padding: 10px 14px; border-radius: 8px; background: #450a0a; color: #fecaca;
-    font-family: ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;
-  }
 
+  .menu :is(.hud-top,.hotbar-wrap,#mobileControls,#callout){display:none!important}
+  #startOverlay{position:fixed;inset:0;display:flex;align-items:center;padding:7vw;z-index:30;
+    background:linear-gradient(90deg,rgba(1,4,8,.96),rgba(1,4,8,.62) 33%,transparent 68%),linear-gradient(0deg,#020508b8,transparent 23%);overflow:auto}
+  #startOverlay.hidden{display:none}
+  .title-panel{width:min(440px,87vw);margin:auto 0;color:#f5f2e7;text-align:left}
+  .seal{display:flex;align-items:center;gap:14px;color:#d6b681;font:bold 10px Arial;letter-spacing:.34em}
+  .seal svg{width:48px;height:48px}
+  h1{font:normal clamp(52px,7.4vw,120px)/1 Georgia;margin:18px 0 14px;letter-spacing:-.055em}
+  .intro{font:italic 17px/1.5 Georgia;color:#b4c6d4;margin-bottom:34px}
+  .modes{display:grid;gap:8px;max-width:320px}
+  .modes button{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;cursor:pointer;background:#071019ad;
+    color:#dde6ec;font:600 13px Arial;letter-spacing:.05em;border:1px solid #8598a347;border-radius:2px}
+  .modes small{font:10px Arial;letter-spacing:.14em;text-transform:uppercase}
+  .modes button:first-child,.modes button:hover,.modes button:focus-visible{background:#e2c69c;color:#151619;border-color:#fff0c5}
+  .guide{font:12px/1.7 Arial;color:#a8bac7;margin:19px 0 0;max-width:330px}
+  .hud-top .mugen-logo{color:#dcc39a;background:none;filter:none;letter-spacing:.11em;font:15px Georgia}
+  .hud-top .mugen-jp,#hudFps{display:none}
+  #rivalHud{position:absolute;left:50%;transform:translateX(-50%)}
+  .hud-right .settings-bar{display:none;position:fixed;right:12px;top:52px;max-width:235px;flex-wrap:wrap}
+  .hud-right .settings-bar.open{display:flex}
+  #btnGear{display:block}
+  .hud-top .meter,.hud-top .fill,.hotbar .slot{border-radius:1px}
+  #pHpFill{background:#d9c29c} #rHpFill{background:#b54e57}
+  #hudStreak{color:#dec799}
+  @media(max-width:660px),(max-height:490px){
+    #startOverlay{align-items:flex-end;padding:6vw;background:linear-gradient(0deg,#000408 4%,#01040abd 42%,transparent 86%)}
+    .seal svg{width:32px;height:32px}
+    .intro{font-size:14px;margin:0 0 16px}
+    h1{margin:8px 0}
+    .modes button{padding:12px 14px}
+    .guide{margin-top:10px;font-size:11px}
+    #rivalHud{position:static;transform:none}
+    .title-panel{margin:auto 0 0}
+  }
+  @media(max-height:490px){#startOverlay{padding:12px 5vw;background:linear-gradient(90deg,#02050ae6,transparent)}.seal,.intro{display:none}.guide{max-width:370px}}
   @media (max-width: 640px) {
     .mugen-logo { font-size: 18px; }
     .bars { width: 118px; padding: 4px 5px; }
@@ -242,17 +251,22 @@
     .settings-bar { display: none; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 64px); right: 10px; max-width: 240px; }
     .settings-bar.open { display: flex; }
   }
+  #rivalHud[hidden],.local :is(.hotbar-wrap,#btnChase,#btnSprint,#pParryFill),#rGuardMeter{display:none}
+  .local #rGuardMeter{display:block;height:3px;margin-top:4px}
+  #rGuard{background:#d6b681}
+  @media(max-width:380px){.hud-top{gap:3px;left:5px;right:5px}.bars{width:101px}.logo-row{gap:3px}.state-chip{font-size:8px}.hud-top .mugen-logo{font-size:12px}#rivalHud{min-width:85px}.badge{padding:3px}}
+  @media(pointer:coarse){.guide{font-size:0}.guide:before{content:"Drag to look · Move with the stick · Hold Slash to chain attacks · Tap Guard to parry";font:12px/1.5 Arial}}
 </style>
 </head>
-<body>
+<body class="menu">
 <canvas id="gameCanvas"></canvas>
 <div id="errBox"></div>
 
 <div class="hud-top">
   <div class="hud-left">
     <div class="logo-row">
-      <span class="mugen-logo">MugeN</span>
-      <span class="mugen-jp">無限</span>
+      <span class="mugen-logo">RŌNIN</span>
+      <span class="mugen-jp">01</span>
       <span class="state-chip" id="hudState">READY</span>
     </div>
     <div class="bars">
@@ -265,6 +279,7 @@
   <div id="rivalHud">
     <span class="r-name">WITCH DUELIST</span>
     <div class="meter"><div class="fill" id="rHpFill"></div></div>
+    <div class="meter" id="rGuardMeter"><div class="fill" id="rGuard"></div></div>
   </div>
 
   <div class="hud-right">
@@ -277,7 +292,7 @@
       <button class="pill active" data-finish="gray">Gray</button>
       <button class="pill" data-finish="black">Black</button>
       <div class="sep"></div>
-      <button class="pill active" id="btnPvp">PvP</button>
+      <button class="pill active" id="btnPvp">Menu</button>
       <button class="pill" id="btnTouch">Touch</button>
       <div class="sep"></div>
       <button class="pill active" data-qual="ultra">Ultra</button>
@@ -319,26 +334,18 @@
 </div>
 
 <div id="startOverlay">
-  <div class="play-card">
-    <span class="mugen-logo">MugeN</span>
-    <h1>TAP OR CLICK TO DUEL IN THE DARK</h1>
-    <p>Uncompromising Pitch-Black Sword PvP · Katana &amp; Iaido Sheath · Witch-Hat Rival</p>
-    <div class="keys">
-      <span><kbd>WASD</kbd> Move</span>
-      <span><kbd>LMB</kbd> Slash Combo</span>
-      <span><kbd>F/RMB</kbd> Block / Parry</span>
-      <span><kbd>E</kbd> Sheathe</span>
-      <span><kbd>Q</kbd> Dash</span>
-      <span><kbd>C</kbd> Chase</span>
-      <span><kbd>T</kbd> Lock</span>
-      <span><kbd>1-3</kbd> Skills</span>
-      <span><kbd>G</kbd> 無限 Awaken</span>
-      <span><kbd>Space</kbd> Jump ×2</span>
-      <span><kbd>Touch</kbd> Stick · Drag · Pinch</span>
+  <main class="title-panel">
+    <div class="seal"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M7 32 24 8l17 24-17-11zM11 37l13-10 13 10-13-4zM24 8v34"/></svg> BLACKPINE GROVE</div>
+    <h1>NIGHTFALL</h1>
+    <p class="intro">Win three rounds to claim the grove.</p>
+    <div class="modes">
+      <button data-mode="hunt">Witch duel <small>Solo &nbsp; →</small></button>
+      <button data-mode="local">Local versus <small>2P keyboard</small></button>
+      <button data-mode="roam">Explore the woods <small>Free roam</small></button>
     </div>
-  </div>
+    <p class="guide">WASD move · Click or X slash · F guard · Q dash<br>Space jump · E sheath · T lock · Esc menu<br>Player 2 uses arrows, K slash, L guard, J dash, I jump.</p>
+  </main>
 </div>
-
 <script type="module">
   import { bootGame } from './src/game.js';
   bootGame();

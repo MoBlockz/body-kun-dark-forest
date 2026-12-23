@@ -2,277 +2,349 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MugeN // Body-kun Midnight Sword PvP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Nightfall · Blackpine Grove</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; padding: 0;
-    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-    color: var(--foreground, #e6eef8);
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #010205;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #e6eef8;
+    touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  .wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-  .viewport {
-    position: relative; width: 100%; height: 500px;
-    border-radius: var(--radius, 10px); overflow: hidden;
-    border: 1px solid var(--border, #1e2633); background: #010205;
-    touch-action: none; user-select: none; -webkit-user-select: none;
-  }
-  #gameCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-  #gameCanvas:active { cursor: grabbing; }
+  #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 
+  /* Top MugeN HUD */
   .hud-top {
-    position: absolute; top: 8px; left: 8px; right: 8px;
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
     display: flex; justify-content: space-between; align-items: flex-start;
-    gap: 6px; pointer-events: none; z-index: 10;
+    gap: 8px; pointer-events: none; z-index: 12;
   }
-  .hud-left { display: flex; flex-direction: column; gap: 4px; }
-  .logo-row { display: flex; align-items: baseline; gap: 6px; }
+  .hud-left { display: flex; flex-direction: column; gap: 5px; }
+  .logo-row { display: flex; align-items: baseline; gap: 8px; }
   .mugen-logo {
     font-family: Georgia, "Times New Roman", serif;
-    font-weight: 900; font-style: italic; font-size: 19px; line-height: 1;
+    font-weight: 900; font-style: italic; font-size: 22px; line-height: 1;
+    letter-spacing: 0.04em;
     background: linear-gradient(180deg, #fff6c2 0%, #f5b921 48%, #9e5a08 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 0 7px rgba(48, 175, 255, 0.72)) drop-shadow(0 2px 3px rgba(0,0,0,0.95));
+    filter: drop-shadow(0 0 8px rgba(48, 175, 255, 0.72)) drop-shadow(0 2px 3px rgba(0,0,0,0.95));
   }
-  .mugen-jp { font-size: 9px; color: #b9d7ff; letter-spacing: 0.12em; opacity: 0.85; }
+  .mugen-jp { font-size: 10px; color: #b9d7ff; letter-spacing: 0.14em; opacity: 0.82; }
   .state-chip {
-    font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.06em;
-    padding: 1px 5px; border-radius: 4px;
-    background: rgba(6, 10, 18, 0.80); border: 1px solid rgba(110, 195, 255, 0.34); color: #cde9ff;
+    font-family: ui-monospace, monospace; font-size: 9.5px; letter-spacing: 0.08em;
+    padding: 2px 6px; border-radius: 4px;
+    background: rgba(6, 10, 18, 0.78); border: 1px solid rgba(110, 195, 255, 0.34); color: #cde9ff;
   }
   .bars {
-    display: flex; flex-direction: column; gap: 2.5px; width: 128px;
-    background: rgba(2, 4, 8, 0.68); border: 1px solid rgba(255,255,255,0.12);
-    padding: 4px 5px; border-radius: 6px; backdrop-filter: blur(5px);
+    display: flex; flex-direction: column; gap: 3px; width: 154px;
+    background: rgba(2, 4, 8, 0.64); border: 1px solid rgba(255,255,255,0.12);
+    padding: 5px 6px; border-radius: 7px; backdrop-filter: blur(6px);
   }
-  .meter { height: 6px; background: rgba(255,255,255,0.10); border-radius: 3px; overflow: hidden; }
-  .meter.sm { height: 3.5px; }
+  .meter { height: 7px; background: rgba(255,255,255,0.10); border-radius: 3px; overflow: hidden; }
+  .meter.sm { height: 4px; }
   .fill { height: 100%; transition: width 0.08s linear; }
   #pHpFill { background: linear-gradient(90deg, #16a34a, #4ade80); width: 100%; }
   #pGuardFill { background: linear-gradient(90deg, #d97706, #fbbf24); width: 100%; }
   #pParryFill { background: linear-gradient(90deg, #0284c7, #38bdf8); width: 100%; }
 
   #rivalHud {
-    display: flex; flex-direction: column; align-items: center; gap: 2.5px;
-    background: rgba(8, 2, 5, 0.70); border: 1px solid rgba(244, 63, 94, 0.34);
-    padding: 4px 7px; border-radius: 6px; backdrop-filter: blur(5px);
-    min-width: 112px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: rgba(8, 2, 5, 0.68); border: 1px solid rgba(244, 63, 94, 0.32);
+    padding: 5px 9px; border-radius: 7px; backdrop-filter: blur(6px);
+    min-width: 148px; transition: opacity 0.25s;
   }
-  .r-name { font-size: 8.5px; font-weight: 700; letter-spacing: 0.12em; color: #fecdd3; }
-  #rivalHud .meter { width: 100%; height: 5px; }
+  .r-name { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #fecdd3; }
+  #rivalHud .meter { width: 100%; height: 6px; }
   #rHpFill { background: linear-gradient(90deg, #9f1239, #fb7185); width: 100%; }
 
-  .stat-row { display: flex; gap: 4px; }
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: auto; }
+  .stat-row { display: flex; gap: 5px; pointer-events: none; }
   .badge {
-    background: rgba(2, 4, 8, 0.74); border: 1px solid rgba(185, 208, 238, 0.22);
-    backdrop-filter: blur(5px); padding: 3px 6px; border-radius: 6px;
-    font-family: ui-monospace, monospace; font-size: 9.5px; color: #e2eeff;
+    background: rgba(2, 4, 8, 0.72); border: 1px solid rgba(185, 208, 238, 0.20);
+    backdrop-filter: blur(6px); padding: 4px 8px; border-radius: 7px;
+    font-family: ui-monospace, monospace; font-size: 10.5px; color: #e2eeff;
   }
   .badge.streak { border-color: rgba(245, 185, 33, 0.45); color: #fde68a; }
+  #btnGear {
+    display: none; appearance: none; border: 1px solid rgba(185, 208, 238, 0.26);
+    background: rgba(2, 4, 8, 0.78); color: #e2eeff; font-size: 13px;
+    width: 30px; height: 28px; border-radius: 7px; cursor: pointer;
+  }
+  .settings-bar {
+    display: flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end;
+    background: rgba(2, 4, 8, 0.70); border: 1px solid rgba(185, 208, 238, 0.18);
+    backdrop-filter: blur(6px); padding: 3px 5px; border-radius: 8px;
+  }
+  button.pill {
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: #d2dfee; font-size: 10.5px; font-weight: 600;
+    padding: 3px 7px; border-radius: 5px; cursor: pointer;
+  }
+  button.pill:hover { background: rgba(255,255,255,0.10); }
+  button.pill.active { background: rgba(245, 195, 62, 0.92); color: #090602; }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,0.16); margin: 0 2px; }
 
+  /* Center Combat Callout */
   #callout {
-    position: absolute; top: 20%; left: 50%; transform: translateX(-50%) scale(0.92);
-    font-weight: 900; font-style: italic; font-size: 18px; letter-spacing: 0.12em;
+    position: fixed; top: 20%; left: 50%; transform: translateX(-50%) scale(0.92);
+    font-weight: 900; font-style: italic; font-size: 20px; letter-spacing: 0.12em;
     opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.16s, transform 0.16s;
+    text-shadow: 0 0 18px rgba(0,0,0,0.95);
     white-space: nowrap;
   }
   #callout.show { opacity: 1; transform: translateX(-50%) scale(1); }
-  #callout.tone-gold { color: #fde047; text-shadow: 0 0 14px rgba(245,158,11,0.85), 0 2px 3px #000; }
-  #callout.tone-cyan { color: #7dd3fc; text-shadow: 0 0 14px rgba(56,189,248,0.85), 0 2px 3px #000; }
-  #callout.tone-red  { color: #fda4af; text-shadow: 0 0 14px rgba(244,63,94,0.85), 0 2px 3px #000; }
+  #callout.tone-gold { color: #fde047; text-shadow: 0 0 18px rgba(245,158,11,0.85), 0 2px 4px #000; }
+  #callout.tone-cyan { color: #7dd3fc; text-shadow: 0 0 18px rgba(56,189,248,0.85), 0 2px 4px #000; }
+  #callout.tone-red  { color: #fda4af; text-shadow: 0 0 18px rgba(244,63,94,0.85), 0 2px 4px #000; }
   #callout.tone-silver { color: #e2e8f0; }
 
+  /* Bottom-Center Mugen Hotbar + Awakening Bar */
   .hotbar-wrap {
-    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
-    display: flex; flex-direction: column; gap: 3px; z-index: 12; pointer-events: auto;
+    position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px;
+    z-index: 13; pointer-events: auto;
   }
   .awk-bar {
-    height: 5px; width: 100%; background: rgba(255,255,255,0.12); border-radius: 3px;
-    overflow: hidden; border: 1px solid rgba(245, 195, 62, 0.36);
+    height: 6px; width: 100%; background: rgba(255,255,255,0.12); border-radius: 3px;
+    overflow: hidden; border: 1px solid rgba(245, 195, 62, 0.35);
   }
-  #pAwkFill { height: 100%; width: 42%; background: linear-gradient(90deg, #0ea5e9, #fbbf24, #fef08a); }
-  .hotbar { display: flex; gap: 4px; }
+  #pAwkFill {
+    height: 100%; width: 42%;
+    background: linear-gradient(90deg, #0ea5e9, #fbbf24, #fef08a);
+    box-shadow: 0 0 10px rgba(251,191,36,0.7);
+  }
+  .hotbar { display: flex; gap: 5px; }
   .slot {
-    position: relative; width: 54px; height: 34px;
-    background: rgba(3, 6, 12, 0.82); border: 1px solid rgba(185, 208, 238, 0.26);
-    border-radius: 6px; cursor: pointer; color: #e6eef8;
+    position: relative; width: 62px; height: 42px;
+    background: rgba(3, 6, 12, 0.80); border: 1px solid rgba(185, 208, 238, 0.25);
+    border-radius: 7px; backdrop-filter: blur(6px); cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 8px; font-weight: 700; letter-spacing: 0.05em; touch-action: none;
+    color: #e6eef8; font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+    touch-action: none;
   }
-  .slot .key { position: absolute; top: 1.5px; left: 3px; font-family: ui-monospace, monospace; font-size: 7.5px; opacity: 0.65; }
+  .slot .key {
+    position: absolute; top: 2px; left: 4px; font-family: ui-monospace, monospace;
+    font-size: 8.5px; opacity: 0.68;
+  }
   .slot .cd {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    font-family: ui-monospace, monospace; font-size: 11px; color: #fff;
-    background: rgba(0,0,0,0.68); border-radius: 5px; opacity: 0; pointer-events: none;
+    font-family: ui-monospace, monospace; font-size: 13px; color: #fff;
+    background: rgba(0,0,0,0.68); border-radius: 6px; opacity: 0; pointer-events: none;
   }
   .slot.cooling .cd { opacity: 1; }
-  .slot.awk { border-color: rgba(245, 185, 33, 0.56); color: #fde68a; }
-  .slot.awk.ready { background: linear-gradient(135deg, rgba(161,98,7,0.72), rgba(14,116,144,0.72)); }
-
-  .hud-hint {
-    position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%);
-    font-size: 9.5px; color: #c7d6ea; white-space: nowrap;
-    background: rgba(2,4,8,0.66); padding: 2px 7px; border-radius: 5px; pointer-events: none;
+  .slot.awk { border-color: rgba(245, 185, 33, 0.55); color: #fde68a; }
+  .slot.awk.ready {
+    background: linear-gradient(135deg, rgba(161,98,7,0.72), rgba(14,116,144,0.72));
+    box-shadow: 0 0 14px rgba(251,191,36,0.65);
   }
-  body.touch-active .hud-hint { display: none; }
+  .slot:active { transform: scale(0.94); }
 
-  /* Mobile controls embedded strictly above hotbar (zero overlap!) */
-  #mobileControls { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 14; }
+  /* Mobile Multi-Touch Controls (strictly above hotbar -> ZERO overlap!) */
+  #mobileControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 14; }
   #mobileControls.visible { display: block; }
   #joyZone {
-    position: absolute; bottom: 56px; left: 8px;
-    width: 108px; height: 108px; pointer-events: auto; touch-action: none;
+    position: fixed;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+    left: max(12px, env(safe-area-inset-left));
+    width: 122px; height: 122px; pointer-events: auto; touch-action: none;
     display: flex; align-items: center; justify-content: center;
   }
   #joyBase {
-    position: relative; width: 88px; height: 88px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(10,16,28,0.34), rgba(2,4,8,0.68));
+    position: relative; width: 100px; height: 100px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(10,16,28,0.34), rgba(2,4,8,0.64));
     border: 1.5px solid rgba(205, 224, 250, 0.30);
+    box-shadow: inset 0 0 16px rgba(56, 189, 248, 0.14);
     display: flex; align-items: center; justify-content: center;
   }
   #joyBase.active { border-color: rgba(251, 191, 36, 0.72); }
+  #joyBase.sprinting { box-shadow: 0 0 18px rgba(251,191,36,0.45), inset 0 0 14px rgba(251,191,36,0.22); }
   #joyKnob {
-    width: 36px; height: 36px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 32%, rgba(235,244,255,0.90), rgba(78,104,142,0.74));
-    border: 1px solid rgba(255,255,255,0.65); pointer-events: none;
+    width: 42px; height: 42px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, rgba(235,244,255,0.88), rgba(78,104,142,0.72));
+    border: 1px solid rgba(255,255,255,0.65);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.6);
+    pointer-events: none;
   }
+
   #actionArc {
-    position: absolute; bottom: 56px; right: 6px;
-    width: 158px; height: 144px; pointer-events: none;
+    position: fixed;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+    right: max(10px, env(safe-area-inset-right));
+    width: 174px; height: 156px; pointer-events: none;
   }
   .tbtn {
     position: absolute; pointer-events: auto; touch-action: none;
     border-radius: 50%; appearance: none;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(3, 6, 14, 0.70); color: #e6eef8;
-    font-weight: 800; font-size: 8px; letter-spacing: 0.05em;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(3, 6, 14, 0.68); backdrop-filter: blur(5px);
+    color: #e6eef8; font-weight: 800; font-size: 9px; letter-spacing: 0.06em;
     border: 1.5px solid rgba(205, 224, 250, 0.34);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.55);
   }
-  #btnM1 { right: 2px; bottom: 4px; width: 54px; height: 54px; font-size: 9.5px; border-color: rgba(251,191,36,0.80); color: #fef08a; }
-  #btnBlock { right: 62px; bottom: 4px; width: 42px; height: 42px; border-color: rgba(56,189,248,0.72); color: #bae6fd; }
-  #btnDash { right: 110px; bottom: 14px; width: 38px; height: 38px; border-color: rgba(125,211,252,0.55); }
-  #btnJump { right: 6px; bottom: 64px; width: 42px; height: 42px; }
-  #btnChase { right: 54px; bottom: 52px; width: 38px; height: 38px; border-color: rgba(251,191,36,0.52); color: #fde68a; }
+  .tbtn.pressed, .tbtn.active { transform: scale(0.92); background: rgba(30, 58, 95, 0.85); }
+  #btnM1 { right: 2px; bottom: 8px; width: 62px; height: 62px; font-size: 11px; border-color: rgba(251,191,36,0.78); color: #fef08a; box-shadow: 0 0 14px rgba(251,191,36,0.32); }
+  #btnBlock { right: 70px; bottom: 6px; width: 48px; height: 48px; border-color: rgba(56,189,248,0.72); color: #bae6fd; }
+  #btnDash { right: 124px; bottom: 18px; width: 44px; height: 44px; border-color: rgba(125,211,252,0.55); }
+  #btnJump { right: 6px; bottom: 78px; width: 48px; height: 48px; }
+  #btnJump.air-double { border-color: rgba(56,189,248,0.92); color: #7dd3fc; box-shadow: 0 0 12px rgba(56,189,248,0.45); }
+  #btnChase { right: 62px; bottom: 64px; width: 44px; height: 44px; border-color: rgba(251,191,36,0.52); color: #fde68a; }
   .tchip {
     position: absolute; pointer-events: auto; touch-action: none;
-    border-radius: 12px; padding: 3px 7px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.06em;
-    background: rgba(3, 6, 14, 0.76); border: 1px solid rgba(185,208,238,0.32); color: #d8e6f8;
+    border-radius: 14px; padding: 5px 9px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em;
+    background: rgba(3, 6, 14, 0.72); border: 1px solid rgba(185,208,238,0.30); color: #d8e6f8;
   }
-  .tchip.active { background: rgba(245, 195, 62, 0.90); color: #090602; }
-  #btnSheathe { right: 4px; bottom: 114px; }
-  #btnLock { right: 64px; bottom: 100px; }
-  #btnSprint { right: 114px; bottom: 62px; }
+  .tchip.active { background: rgba(245, 195, 62, 0.88); color: #0b0702; }
+  #btnSheathe { right: 6px; bottom: 134px; }
+  #btnLock { right: 74px; bottom: 120px; }
+  #btnSprint { right: 128px; bottom: 70px; }
 
-  .controls {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 6px; padding: 6px 8px; border-radius: var(--radius, 8px);
-    border: 1px solid var(--border, #d6dae0); background: var(--card, #f7f8fa);
-  }
-  .ctrl-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  button.pill {
-    appearance: none; border: 1px solid var(--border, #cdd2d9); background: transparent;
-    color: var(--foreground, #23272e); font-size: 10.5px; font-weight: 600;
-    padding: 3px 8px; border-radius: 6px; cursor: pointer; line-height: 1.4;
-  }
-  button.pill:hover { background: var(--secondary, #e9ecf0); }
-  button.pill.active {
-    background: var(--primary, #121923); color: var(--primary-foreground, #ffffff);
-    border-color: var(--primary, #121923);
-  }
-  #errBox {
-    display: none; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
-    padding: 8px 10px; border-radius: 6px; font-size: 11px; white-space: pre-wrap;
-    font-family: var(--font-mono, monospace);
-  }
+  /* Start Overlay */
 
-  @media (max-width: 480px) {
-    .viewport { height: 460px; }
-    .mugen-logo { font-size: 16px; }
-    .bars { width: 96px; padding: 3px 4px; }
-    #rivalHud { min-width: 88px; padding: 3px 5px; }
-    .r-name { font-size: 7.5px; }
-    .badge { font-size: 8.5px; padding: 2px 5px; }
-    .slot { width: 44px; height: 32px; font-size: 7px; }
+  .menu :is(.hud-top,.hotbar-wrap,#mobileControls,#callout){display:none!important}
+  #startOverlay{position:fixed;inset:0;display:flex;align-items:center;padding:7vw;z-index:30;
+    background:linear-gradient(90deg,rgba(1,4,8,.96),rgba(1,4,8,.62) 33%,transparent 68%),linear-gradient(0deg,#020508b8,transparent 23%);overflow:auto}
+  #startOverlay.hidden{display:none}
+  .title-panel{width:min(440px,87vw);margin:auto 0;color:#f5f2e7;text-align:left}
+  .seal{display:flex;align-items:center;gap:14px;color:#d6b681;font:bold 10px Arial;letter-spacing:.34em}
+  .seal svg{width:48px;height:48px}
+  h1{font:normal clamp(52px,7.4vw,120px)/1 Georgia;margin:18px 0 14px;letter-spacing:-.055em}
+  .intro{font:italic 17px/1.5 Georgia;color:#b4c6d4;margin-bottom:34px}
+  .modes{display:grid;gap:8px;max-width:320px}
+  .modes button{display:flex;align-items:center;justify-content:space-between;padding:15px 18px;cursor:pointer;background:#071019ad;
+    color:#dde6ec;font:600 13px Arial;letter-spacing:.05em;border:1px solid #8598a347;border-radius:2px}
+  .modes small{font:10px Arial;letter-spacing:.14em;text-transform:uppercase}
+  .modes button:first-child,.modes button:hover,.modes button:focus-visible{background:#e2c69c;color:#151619;border-color:#fff0c5}
+  .guide{font:12px/1.7 Arial;color:#a8bac7;margin:19px 0 0;max-width:330px}
+  .hud-top .mugen-logo{color:#dcc39a;background:none;filter:none;letter-spacing:.11em;font:15px Georgia}
+  .hud-top .mugen-jp,#hudFps{display:none}
+  #rivalHud{position:absolute;left:50%;transform:translateX(-50%)}
+  .hud-right .settings-bar{display:none;position:fixed;right:12px;top:52px;max-width:235px;flex-wrap:wrap}
+  .hud-right .settings-bar.open{display:flex}
+  #btnGear{display:block}
+  .hud-top .meter,.hud-top .fill,.hotbar .slot{border-radius:1px}
+  #pHpFill{background:#d9c29c} #rHpFill{background:#b54e57}
+  #hudStreak{color:#dec799}
+  @media(max-width:660px),(max-height:490px){
+    #startOverlay{align-items:flex-end;padding:6vw;background:linear-gradient(0deg,#000408 4%,#01040abd 42%,transparent 86%)}
+    .seal svg{width:32px;height:32px}
+    .intro{font-size:14px;margin:0 0 16px}
+    h1{margin:8px 0}
+    .modes button{padding:12px 14px}
+    .guide{margin-top:10px;font-size:11px}
+    #rivalHud{position:static;transform:none}
+    .title-panel{margin:auto 0 0}
   }
+  @media(max-height:490px){#startOverlay{padding:12px 5vw;background:linear-gradient(90deg,#02050ae6,transparent)}.seal,.intro{display:none}.guide{max-width:370px}}
+  @media (max-width: 640px) {
+    .mugen-logo { font-size: 18px; }
+    .bars { width: 118px; padding: 4px 5px; }
+    #rivalHud { min-width: 98px; padding: 4px 6px; }
+    .r-name { font-size: 8px; }
+    .slot { width: 46px; height: 34px; font-size: 7.5px; }
+    #btnGear { display: inline-flex; align-items: center; justify-content: center; }
+    .settings-bar { display: none; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 64px); right: 10px; max-width: 240px; }
+    .settings-bar.open { display: flex; }
+  }
+  #rivalHud[hidden],.local :is(.hotbar-wrap,#btnChase,#btnSprint,#pParryFill),#rGuardMeter{display:none}
+  .local #rGuardMeter{display:block;height:3px;margin-top:4px}
+  #rGuard{background:#d6b681}
+  @media(max-width:380px){.hud-top{gap:3px;left:5px;right:5px}.bars{width:101px}.logo-row{gap:3px}.state-chip{font-size:8px}.hud-top .mugen-logo{font-size:12px}#rivalHud{min-width:85px}.badge{padding:3px}}
+  @media(pointer:coarse){.guide{font-size:0}.guide:before{content:"Drag to look · Move with the stick · Hold Slash to chain attacks · Tap Guard to parry";font:12px/1.5 Arial}}
 </style>
 </head>
-<body>
-<div class="wrap">
-  <div id="errBox"></div>
-  <div class="viewport">
-    <canvas id="gameCanvas" width="712" height="500"></canvas>
+<body class="menu">
+<canvas id="gameCanvas"></canvas>
+<div id="errBox"></div>
 
-    <div class="hud-top">
-      <div class="hud-left">
-        <div class="logo-row">
-          <span class="mugen-logo">MugeN</span>
-          <span class="mugen-jp">無限</span>
-          <span class="state-chip" id="hudState">READY</span>
-        </div>
-        <div class="bars">
-          <div class="meter"><div class="fill" id="pHpFill"></div></div>
-          <div class="meter sm"><div class="fill" id="pGuardFill"></div></div>
-          <div class="meter sm"><div class="fill" id="pParryFill"></div></div>
-        </div>
-      </div>
-
-      <div id="rivalHud">
-        <span class="r-name">WITCH DUELIST</span>
-        <div class="meter"><div class="fill" id="rHpFill"></div></div>
-      </div>
-
-      <div class="stat-row">
-        <div class="badge streak" id="hudStreak">KO 0</div>
-        <div class="badge" id="hudFps">-- FPS</div>
-      </div>
+<div class="hud-top">
+  <div class="hud-left">
+    <div class="logo-row">
+      <span class="mugen-logo">RŌNIN</span>
+      <span class="mugen-jp">01</span>
+      <span class="state-chip" id="hudState">READY</span>
     </div>
-
-    <div id="callout"></div>
-    <div class="hud-hint">LMB Slash · F/RMB Block &amp; Parry · E Sheathe · Q Dash · C Chase · 1-3 Skills · G 無限 · Space Jump×2</div>
-
-    <div class="hotbar-wrap">
-      <div class="awk-bar"><div id="pAwkFill"></div></div>
-      <div class="hotbar">
-        <div class="slot" id="sk1"><span class="key">1</span><span>IAIDO</span><span class="cd"></span></div>
-        <div class="slot" id="sk2"><span class="key">2</span><span>CLEAVE</span><span class="cd"></span></div>
-        <div class="slot" id="sk3"><span class="key">3</span><span>FLURRY</span><span class="cd"></span></div>
-        <div class="slot awk" id="skG"><span class="key">G</span><span>無限</span></div>
-      </div>
-    </div>
-
-    <div id="mobileControls">
-      <div id="joyZone">
-        <div id="joyBase"><div id="joyKnob"></div></div>
-      </div>
-      <div id="actionArc">
-        <button class="tbtn" id="btnM1">SLASH</button>
-        <button class="tbtn" id="btnBlock">GUARD</button>
-        <button class="tbtn" id="btnDash">DASH</button>
-        <button class="tbtn" id="btnJump"><span id="jumpSub">JUMP</span></button>
-        <button class="tbtn" id="btnChase">CHASE</button>
-        <button class="tchip" id="btnSheathe">SHEATH</button>
-        <button class="tchip" id="btnLock">LOCK</button>
-        <button class="tchip" id="btnSprint">RUN</button>
-      </div>
+    <div class="bars">
+      <div class="meter"><div class="fill" id="pHpFill"></div></div>
+      <div class="meter sm"><div class="fill" id="pGuardFill"></div></div>
+      <div class="meter sm"><div class="fill" id="pParryFill"></div></div>
     </div>
   </div>
 
-  <div class="controls">
-    <div class="ctrl-group">
+  <div id="rivalHud">
+    <span class="r-name">WITCH DUELIST</span>
+    <div class="meter"><div class="fill" id="rHpFill"></div></div>
+    <div class="meter" id="rGuardMeter"><div class="fill" id="rGuard"></div></div>
+  </div>
+
+  <div class="hud-right">
+    <div class="stat-row">
+      <div class="badge streak" id="hudStreak">KO 0</div>
+      <div class="badge" id="hudFps">-- FPS</div>
+      <button id="btnGear" aria-label="Settings">⚙</button>
+    </div>
+    <div class="settings-bar" id="topSettings">
       <button class="pill active" data-finish="gray">Gray</button>
       <button class="pill" data-finish="black">Black</button>
-      <button class="pill active" id="btnPvp">PvP</button>
+      <div class="sep"></div>
+      <button class="pill active" id="btnPvp">Menu</button>
       <button class="pill" id="btnTouch">Touch</button>
-      <button class="pill" id="btnReset">Reset</button>
-    </div>
-    <div class="ctrl-group">
+      <div class="sep"></div>
       <button class="pill active" data-qual="ultra">Ultra</button>
       <button class="pill" data-qual="high">High</button>
       <button class="pill" data-qual="perf">Perf</button>
+      <div class="sep"></div>
       <button class="pill active" id="btnAudio">Audio</button>
+      <button class="pill" id="btnReset">Reset</button>
     </div>
   </div>
+</div>
+
+<div id="callout"></div>
+
+<div class="hotbar-wrap">
+  <div class="awk-bar"><div id="pAwkFill"></div></div>
+  <div class="hotbar">
+    <div class="slot" id="sk1"><span class="key">1</span><span>IAIDO</span><span class="cd"></span></div>
+    <div class="slot" id="sk2"><span class="key">2</span><span>CLEAVE</span><span class="cd"></span></div>
+    <div class="slot" id="sk3"><span class="key">3</span><span>FLURRY</span><span class="cd"></span></div>
+    <div class="slot awk" id="skG"><span class="key">G</span><span>無限</span></div>
+  </div>
+</div>
+
+<div id="mobileControls">
+  <div id="joyZone">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+  </div>
+  <div id="actionArc">
+    <button class="tbtn" id="btnM1">SLASH</button>
+    <button class="tbtn" id="btnBlock">GUARD</button>
+    <button class="tbtn" id="btnDash">DASH</button>
+    <button class="tbtn" id="btnJump"><span id="jumpSub">JUMP</span></button>
+    <button class="tbtn" id="btnChase">CHASE</button>
+    <button class="tchip" id="btnSheathe">SHEATH</button>
+    <button class="tchip" id="btnLock">LOCK</button>
+    <button class="tchip" id="btnSprint">RUN</button>
+  </div>
+</div>
+
+<div id="startOverlay">
+  <main class="title-panel">
+    <div class="seal"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M7 32 24 8l17 24-17-11zM11 37l13-10 13 10-13-4zM24 8v34"/></svg> BLACKPINE GROVE</div>
+    <h1>NIGHTFALL</h1>
+    <p class="intro">Win three rounds to claim the grove.</p>
+    <div class="modes">
+      <button data-mode="hunt">Witch duel <small>Solo &nbsp; →</small></button>
+      <button data-mode="local">Local versus <small>2P keyboard</small></button>
+      <button data-mode="roam">Explore the woods <small>Free roam</small></button>
+    </div>
+    <p class="guide">WASD move · Click or X slash · F guard · Q dash<br>Space jump · E sheath · T lock · Esc menu<br>Player 2 uses arrows, K slash, L guard, J dash, I jump.</p>
+  </main>
 </div>
 <script>
 // === math.js ===
@@ -1398,12 +1470,12 @@ function buildHead() {
       const rxBase = evalCurve([
         [0.0, 0.007],
         [0.06, 0.023],
-        [0.16, 0.043],
-        [0.30, 0.059],
+        [0.16, 0.040],
+        [0.30, 0.056],
         [0.44, 0.068],
         [0.58, 0.072],
-        [0.72, 0.070],
-        [0.84, 0.060],
+        [0.72, 0.074],
+        [0.84, 0.064],
         [0.93, 0.039],
         [0.98, 0.018],
         [1.0, 0.002],
@@ -1577,6 +1649,13 @@ function buildHead() {
     mb.merge(ear, m);
   }
 
+  // Recessed manufacturing seam behind the ears.
+  const seam=[];
+  for(let i=0;i<=36;i++){
+    const a=PI*i/36;
+    seam.push([.074*Math.cos(a),.098+.100*Math.sin(a),-.011]);
+    if(i) addCapsule(mb,seam[i-1],seam[i],.0011,.0011,5,1,1,.65);
+  }
   return mb;
 }
 
@@ -1675,8 +1754,8 @@ function buildChest() {
       const rx = evalCurve([
         [0.0, 0.134], // wider overhanging lower ribcage hem matching all 3 Bandai photos
         [0.18, 0.138],
-        [0.42, 0.156],
-        [0.64, 0.167],
+        [0.42, 0.151],
+        [0.64, 0.163],
         [0.78, 0.158],
         [0.90, 0.118],
         [0.97, 0.072],
@@ -1685,7 +1764,7 @@ function buildChest() {
       const rzFront = evalCurve([
         [0.0, 0.095],
         [0.24, 0.102],
-        [0.48, 0.117],
+        [0.48, 0.107],
         [0.68, 0.108],
         [0.86, 0.081],
         [1.0, 0.055],
@@ -1699,7 +1778,7 @@ function buildChest() {
         [1.0, 0.054],
       ], v);
       const rz = isFront ? rzFront : rzBack;
-      const p = lerp(2.25, 2.55, gauss(v - 0.48, 0.24));
+      const p = lerp(2.11, 2.39, gauss(v - 0.48, 0.24));
       const [sx, sz] = superEllipse(th, rx, rz, p);
       return [
         Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
@@ -1718,14 +1797,14 @@ function buildChest() {
       const pecY = smoothstep(0.24, 0.42, v) * smoothstep(0.84, 0.62, v);
       const pecShelf = smoothstep(0.22, 0.34, v) * gauss(v - 0.36, 0.11);
       const pec = pecX * pecY * front;
-      z += pec * 0.022 + pecShelf * pecX * front * 0.006;
+      z += pec * 0.016 + pecShelf * pecX * front * 0.006;
       // Sharp underside taper right below lower pec edge
       const underPec = gauss(v - 0.23, 0.055) * pecX * front;
-      z -= underPec * 0.008;
+      z -= underPec * 0.004;
 
       // Central sternum groove
       const sternum = gauss(ax, 0.014) * smoothstep(0.15, 0.32, v) * smoothstep(0.92, 0.72, v) * front;
-      z -= sternum * 0.0085;
+      z -= sternum * 0.0055;
 
       // Subtle sculpted collarbones (clavicles)
       const clavLine = v - (0.83 + 0.055 * smoothstep(0.02, 0.13, ax));
@@ -1742,7 +1821,7 @@ function buildChest() {
 
       // Sculpted latissimus dorsi flare on lower flanks
       const lat = gauss2(v - 0.44, 0.22, side - 0.92, 0.24);
-      x += Math.sign(x) * lat * 0.007;
+      x += Math.sign(x) * lat * 0.004;
 
       // Sculpted trapezius ridges sloping from neck to shoulders
       const trap = gauss(v - 0.91, 0.08) * smoothstep(0.04, 0.08, ax) * smoothstep(0.15, 0.10, ax) * back;
@@ -3023,7 +3102,102 @@ function createBodyKun(poseName = 'reference') {
 }
 
 
+// === regalia.js ===
+
+
+const frame = () => ({right:[1,0,0], up:[0,1,0], fwd:[0,0,1]});
+function band(mesh,y,h,x,z,mat,slope=0) {
+  loftShell(mesh,{rings:6,segs:40,frame,matId:mat,
+    center:v=>[0,y+h*v,0],
+    radius:(a,v)=>[x+.002*Math.sin(Math.PI*v),z+.002*Math.sin(Math.PI*v)],
+    sculpt:([x,y,z],a)=>[x,y+slope*Math.cos(a),z],
+    bottomRim:{bevel:.001,depth:.002,inset:.004,capMat:mat},
+    topRim:{bevel:.001,depth:.002,inset:.004,capMat:mat}});
+}
+
+function hair(witch) {
+  const m=new MeshBuilder(witch?'frost_locks':'raven_locks');
+  const mat=witch?6:4;
+  if(!witch) addCleanSphere(m,[0,.133,-.01],.098,32,18,4,.9,[1.03,.91,1.12]);
+  for(let i=0;i<34;i++){
+    const a=i*TAU/34, front=Math.cos(a), side=Math.sin(a);
+    const end=front>.62 ? (witch ? .117:.063)+.018*Math.sin(i*13.1)
+      : (witch?-.103:.005)+.03*Math.sin(i*4.6);
+    const width=.017+.005*Math.cos(i*5);
+    loftShell(m,{rings:13,segs:8,matId:mat,frame,
+      center:v=>{
+        const t=1-v, angle=a+.23*t+.085*Math.sin(i+5*t);
+        const r=.049+.058*Math.sin(t*1.95)+.007*Math.sin(i*3);
+        return [r*Math.sin(angle)+side*.011*t*t,lerp(end,witch ? .154:.208,v),r*Math.cos(angle)-.006];
+      },
+      radius:(a,v)=>[.0006+width*Math.pow(v,.62),.001+width*.76*Math.pow(v,.55)],
+      aoFunc:(_,n,a,v)=>.55+.4*Math.sin(v*3),topPole:true,bottomPole:true});
+  }
+  if(!witch) for(const s of [-1,1]){
+    addCapsule(m,[s*.076,.132,.071],[s*.103,.15,.041],.004,.004,8,3,5);
+    addCleanSphere(m,[s*.09,.047,0],.006,10,7,5);
+  }
+  return m;
+}
+
+function collar() {
+  const m=new MeshBuilder('silver_chain');
+  for(let i=0;i<5;i++) band(m,.211+.013*i,.016,.093-i*.004,.087-i*.004,7,.006*Math.sin(i));
+  for(let i=0;i<36;i++){
+    const a=TAU*i/36, c=Math.cos(a),s=Math.sin(a);
+    const point=t=>{
+      const u=.023*Math.cos(t), v=.014*Math.sin(t), r=i%2?v*.91:0;
+      return [(.171+r)*s+u*c,.216-.093*Math.max(0,c)**2+v*(i%2 ? .41:1),(.164+r)*c-u*s+.009];
+    };
+    for(let j=0;j<12;j++) {
+      const p=point(TAU*j/12), q=point(TAU*(j+1)/12);
+      addCapsule(m,p,q,.0045,.0045,6,1,3,.86);
+    }
+  }
+  return m;
+}
+
+function mantle() {
+  const m=new MeshBuilder('pleated_mantle');
+  loftShell(m,{rings:28,segs:72,frame,matId:7,
+    center:v=>[0,lerp(-.41,.265,v),-.065*(1-v)],
+    radius:(a,v)=>{
+      const fold=.014*Math.sin(14*a+2*v)*(1-v);
+      const w=.22+.112*(1-v)**3+.029*Math.exp(-((v-.86)**2)/.005)-.125*v**18+fold;
+      return [w,w*.68];
+    },
+    sculpt:([x,y,z],a,v)=>[x,y+(.09*Math.max(0,Math.sin(a))+.018*Math.sin(a*9))*(1-v)**4,z],
+    bottomRim:{bevel:.002,depth:.006,inset:.004,capMat:4}});
+  for(const s of [-1,1]) for(const side of [-1,1]) {
+    const p=[s*.077,.17,.165*side],q=[s*.077,.012,.151*side];
+    for(const x of [0,s*.154]){
+      const mid=[x,.091,(x ? .118:.164)*side];
+      addCapsule(m,p,mid,.0028,.0028,6,2,4);
+      addCapsule(m,mid,q,.0028,.0028,6,2,4);
+    }
+  }
+  return m;
+}
+function dressDuelist(add,witch) {
+  const mount=(parent,mesh)=>add(mesh.name,parent,[0,0,0],[0,0,0],mesh);
+  mount('head',hair(witch));
+  mount('chest',witch?mantle():collar());
+  const sash=new MeshBuilder('sash');
+  for(let i=0;i<4;i++) band(sash,.012+i*.018,.021,.141,.118,i===2?4:7,.014*(i%2?1:-1));
+  mount('pelvis',sash);
+  for(const s of ['L','R']){
+    const wrap=new MeshBuilder('bracer_'+s);
+    for(let i=0;i<8;i++) {
+      const r=.028+.016*Math.sin(i*.22);
+      band(wrap,-.197+i*.019,.021,r,r+.002,i===1||i===7?5:7,.006);
+    }
+    mount('forearm_'+s,wrap);
+  }
+}
+
+
 // === weapons.js ===
+
 // Procedural curved Katana, lacquered left-hip Saya scabbard, and eerie Witch-Hat Rival gear.
 // Kept separate from src/body_kun.js so preview.html and GLB exports remain clean and reusable.
 
@@ -3251,7 +3425,7 @@ function buildWitchHat() {
     frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
     radius: (th, v) => {
       const ripple = 1.0 + 0.045 * Math.sin(th * 3.0 + 0.5) * v;
-      const r = evalCurve([[0.0, 0.095], [0.35, 0.255], [0.55, 0.262], [0.85, 0.19], [1.0, 0.092]], v);
+      const r = evalCurve([[0.0, 0.095], [0.35, 0.255], [0.55, 0.294], [0.85, 0.19], [1.0, 0.092]], v);
       return [r * ripple, r * ripple * 1.04];
     },
     matId: 7,
@@ -3293,34 +3467,17 @@ function buildWitchHat() {
     topPole: false,
   });
 
-  // 3. Eerie pale porcelain face mask shell + stark hollow black eyes & chilling grin
-  loftShell(mb, {
-    rings: 14,
-    segs: 20,
-    center: (v) => [0, lerp(0.015, 0.165, v), 0.022],
-    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
-    radius: (th, v) => {
-      const st = Math.sin(th);
-      if (st < -0.15) return [0.002, 0.002];
-      const rx = evalCurve([[0, 0.025], [0.22, 0.056], [0.55, 0.072], [0.85, 0.068], [1, 0.032]], v);
-      const rz = evalCurve([[0, 0.024], [0.25, 0.054], [0.58, 0.066], [0.88, 0.058], [1, 0.024]], v);
-      return [rx, rz];
-    },
-    matId: 6,
-    aoFunc: (_p, _n, _th, v) => lerp(0.75, 1.0, smoothstep(0.05, 0.45, v)),
-    bottomPole: true,
-    topPole: true,
-  });
-
+  // One continuous porcelain surface avoids intersections at the cheek and chin.
+  addCleanSphere(mb,[0,.085,.025],.088,32,22,6,.97,[.94,1.12,.94]);
   // Stark hollow obsidian eye ovals flush on porcelain face
   for (const sgn of [-1, 1]) {
-    addCleanSphere(mb, [sgn * 0.029, 0.095, 0.080], 0.0165, 14, 10, 2, 0.08, [0.92, 1.24, 0.42]);
+    addCleanSphere(mb, [sgn * 0.029, 0.095, 0.102], 0.0165, 14, 10, 2, 0.08, [0.92, 1.24, 0.42]);
   }
   // Eerie dark gaping smile / grin arc
-  addCleanSphere(mb, [0, 0.048, 0.077], 0.014, 14, 10, 2, 0.08, [1.55, 0.62, 0.35]);
+  addCleanSphere(mb, [0, 0.048, 0.102], 0.014, 14, 10, 2, 0.08, [1.55, 0.62, 0.35]);
   // Tiny subtle porcelain fangs hint inside top of grin
-  addCleanSphere(mb, [-0.010, 0.054, 0.082], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
-  addCleanSphere(mb, [0.010, 0.054, 0.082], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
+  addCleanSphere(mb, [-0.010, 0.054, 0.107], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
+  addCleanSphere(mb, [0.010, 0.054, 0.107], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
 
   // 4. Pale straight witch-hair bangs & side curtains framing face
   const bangAngles = [-0.62, -0.32, -0.08, 0.14, 0.38, 0.64];
@@ -3328,7 +3485,7 @@ function buildWitchHat() {
     const a = bangAngles[i];
     const topP = [Math.sin(a) * 0.072, 0.160, Math.cos(a) * 0.072 + 0.012];
     const botY = Math.abs(a) > 0.45 ? 0.032 : 0.112 + (i % 2) * 0.010;
-    const botP = [Math.sin(a) * 0.080, botY, Math.cos(a) * 0.082 + 0.016];
+    const botP = [Math.sin(a) * 0.080, botY, Math.cos(a) * 0.089 + 0.023];
     addCapsule(mb, topP, botP, 0.015, 0.0045, 10, 3, 6, 0.92, [1.15, 0.48]);
   }
   // Long pale side locks draping past shoulders
@@ -3358,30 +3515,6 @@ function buildWitchHat() {
   return mb;
 }
 
-// Shadowy flared dark shoulder mantle/cape for the Witch-Hat Rival silhouette
-function buildRivalCape() {
-  const mb = new MeshBuilder('rival_cape');
-  loftShell(mb, {
-    rings: 12,
-    segs: 24,
-    center: (v) => [0, lerp(-0.46, 0.21, v), lerp(-0.08, -0.004, v)],
-    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
-    radius: (th, v) => {
-      const flare = evalCurve([[0.0, 0.34], [0.45, 0.27], [0.78, 0.20], [0.95, 0.12], [1.0, 0.088]], v);
-      const frontCut = Math.sin(th) > 0.38 ? 0.62 : 1.0;
-      return [flare * 1.12, flare * 0.68 * frontCut];
-    },
-    matId: 7,
-    aoFunc: (_p, _n, _th, v) => lerp(0.32, 0.85, v),
-    bottomPole: false,
-    topPole: false,
-  });
-  // Crisp diamond chest motif line (subtle pale trim nodding to Mugen witch design!)
-  addBox(mb, [0, 0.08, 0.118], [0.16, 0.006, 0.006], 6, 0.72);
-  addBox(mb, [0, 0.01, 0.120], [0.14, 0.006, 0.006], 6, 0.62);
-  return mb;
-}
-
 let _weaponMeshes = null;
 function getWeaponMeshes() {
   if (_weaponMeshes) return _weaponMeshes;
@@ -3389,7 +3522,7 @@ function getWeaponMeshes() {
     katana: buildKatana(),
     saya: buildSaya(),
     witch_hat: buildWitchHat(),
-    rival_cape: buildRivalCape(),
+
   };
   return _weaponMeshes;
 }
@@ -3435,11 +3568,12 @@ function attachSwordRig(fig, { isRival = false, startSheathed = false } = {}) {
 
   if (isRival) {
     fig.meshes.witch_hat = wm.witch_hat;
-    fig.meshes.rival_cape = wm.rival_cape;
+
     pushNode('witch_hat', 'head', [0, 0, 0], [0, 0, 0], wm.witch_hat);
-    pushNode('rival_cape', 'chest', [0, 0.04, 0], [0, 0, 0], wm.rival_cape);
+
   }
 
+  dressDuelist(pushNode,isRival);
   fig.setSheathed = (sheathed, slideOut = 0) => {
     fig.isSheathed = !!sheathed;
     if (sheathed) {
@@ -3494,6 +3628,7 @@ const FOREST_MATERIALS = [
   { id: 4, name: 'Canopy_Foliage',      baseColor: [0.024, 0.056, 0.026], roughness: 0.68, metallic: 0.0, doubleSided: true },
   { id: 5, name: 'Forest_Ferns',        baseColor: [0.022, 0.078, 0.030], roughness: 0.62, metallic: 0.0, doubleSided: true },
   { id: 6, name: 'Gnarled_Bark_Wet',    baseColor: [0.020, 0.022, 0.020], roughness: 0.74, metallic: 0.0, doubleSided: false },
+  { id: 7, name:'Sedge', baseColor:[.031,.064,.033], roughness:.68, metallic:0, doubleSided:true },
 ];
 
 function mulberry32(seed) {
@@ -3852,7 +3987,7 @@ function createDarkForest() {
 
   const terrain = new ForestMesh('terrain', 1);
   const coniferTrunks = new ForestMesh('conifer_trunks', 0);
-  const gnarledTrees = new ForestMesh('gnarled_trees', 6);
+  const gnarledTrees = new ForestMesh('gnarled_trees', 0);
   const deadBranches = new ForestMesh('dead_branches', 6);
   const spruceBoughs = new ForestMesh('spruce_boughs', 3);
   const canopyFoliage = new ForestMesh('canopy_foliage', 4);
@@ -4162,7 +4297,55 @@ function createDarkForest() {
     addBarkTube(fallenWood, pts, rads, 10, { barkAmp: 0.015, aoBot: 0.32, aoTop: 0.85, capTop: true });
   }
 
+  // A broken wall of slender trunks beyond the arena and crooked roots along the banks.
+  const fringe = new ForestMesh('mist_pines',0);
+  const roots = new ForestMesh('buttress_roots',0);
+  for(let i=0;i<152;i++){
+    const edge=i%4, offset=rng()*2.3;
+    const x=edge<2?(edge?1:-1)*(19.6+offset):lerp(-21,21,rng());
+    const z=edge<2?lerp(-29,15,rng()):edge===2?-27.6-offset:13.6+offset;
+    const base=groundHeight(x,z)-.25,h=8+rng()*10,r=.065+rng()*.14;
+    const dx=rng()-.5,dz=rng()-.5;
+    addBarkTube(fringe,[[x,base,z],[x,base+1,z],[x+dx*.4,base+h*.55,z+dz*.4],[x+dx,base+h,z+dz]],[r*1.55,r,r*.8,.018],6);
+    for(let k=0;k<6;k++){
+      const t=.18+rng()*.46, a=rng()*TAU, px=x+dx*t,pz=z+dz*t,py=base+t*h;
+      addBarkTube(deadBranches,[[px,py,pz],[px+Math.sin(a)*.7,py-.12,pz+Math.cos(a)*.7],[px+Math.sin(a)*1.45,py+.15,pz+Math.cos(a)*1.45]],[.034,.018,.001],3);
+    }
+  }
+  for(const {x,z,r} of colliders.trunks) for(let j=0;j<6;j++){
+    const a=(j+rng()*.6)*TAU/6, length=r*(2.8+2.5*rng()), path=[];
+    for(let k=0;k<=6;k++){
+      const t=k/6, angle=a+.19*Math.sin(7*t+j);
+      const px=x+Math.cos(angle)*length*t, pz=z+Math.sin(angle)*length*t;
+      path.push([px,groundHeight(px,pz)+r*1.65*(1-t)**6-.028*t,pz]);
+    }
+    addBarkTube(roots,path,[.52,.48,.36,.27,.18,.09,.015].map(w=>w*r),7,{barkAmp:.009});
+  }
+  // Extend the gnarled corridor behind the starting clearing.
+  for(const z of [8.7,12.4]) for(const side of [-1,1]) addGnarledTree(side,z,1.18);
+  for(let i=0;i<14;i++){
+    const z=6+rng()*7, x=(i%2?1:-1)*(4.7+10*rng());
+    addConifer(x,z,.17+rng()*.17,11+rng()*6,false,.7);
+  }
+  // Folded leaves and clumps of bent sedge, with a bare strip along the trail.
+  const understory=new ForestMesh('woodland_sedge',7);
+  for(let i=0;i<2850;i++){
+    const z=rng()*40-26, x=trailX(z)+(i%2?1:-1)*(.83+12*rng()**1.6);
+    const h=.045+.24*rng()**2;
+    for(let j=0;j<5;j++){
+      const a=TAU*rng(),c=Math.cos(a),s=Math.sin(a),w=.009+.012*rng();
+      const px=x+.16*rng(),pz=z+.16*rng(),y=groundHeight(px,pz)-.022;
+      const height=h*(.52+rng()*.76);
+      const point=(u,v)=>understory.addV(px+c*height*v*v*.64-s*u*w,y+v*height,pz+s*height*v*v*.64+c*u*w,
+        -c*.74,.67,-s*.74,u,v,.28+.72*v);
+      const a0=point(-1,0),a1=point(1,0),b0=point(-.69,.56),b1=point(.69,.56);
+      understory.addQuad(a0,a1,b1,b0);
+      understory.addTri(b0,b1,point(0,1));
+    }
+  }
   const meshes = [
+    understory,
+    fringe, roots,
     terrain, coniferTrunks, gnarledTrees, deadBranches,
     spruceBoughs, canopyFoliage, mossyRocks, ferns, fallenWood,
   ];
@@ -4535,16 +4718,16 @@ const QUALITY_PRESETS = {
 
 // Oppressive pitch-black Mugen horror-anime night palette (true ink-black shadows + blazing HDR VFX)
 const NIGHT = {
-  fogCol:   [0.0002, 0.0004, 0.0009],
+  fogCol:   [0.0026, 0.0052, 0.0084],
   skyBot:   [0.0004, 0.0007, 0.0016],
   skyTop:   [0.0012, 0.0024, 0.0060],
   glowCol:  [0.72, 0.84, 1.04],
   keyCol:   [1.35, 1.55, 1.98],
-  ambCol:   [0.0011, 0.0019, 0.0044],
-  fogDens:  0.145,
+  ambCol:   [0.029, 0.047, 0.067],
+  fogDens:  0.102,
   fogStart: 2.2,
   exposure: 0.96,
-  bloomAmt: 0.44,
+  bloomAmt: 0.28,
 };
 
 function invertMat4(m) {
@@ -4878,8 +5061,8 @@ class ForestGameRenderer {
       out vec4 vSC, vPC;
       void main() {
         vec3 wp = aPos;
-        if (uMatId == 3 || uMatId == 4 || uMatId == 5) {
-          float amp = (uMatId == 5) ? 0.048 * aUV.y : 0.072 * aUV.y;
+        if (uMatId == 3 || uMatId == 4 || uMatId == 5 || uMatId == 7) {
+          float amp = (uMatId == 5 || uMatId == 7) ? 0.048 * aUV.y : 0.072 * aUV.y;
           float ph = uTime * 1.65 + wp.x * 0.6 + wp.z * 0.5;
           wp.x += sin(ph) * amp;
           wp.z += cos(ph * 0.85) * amp * 0.7;
@@ -4972,14 +5155,21 @@ class ForestGameRenderer {
         float rough = 0.65, sss = 0.0;
         vec3 np = vWP;
 
-        if (uMatId == 0) {
+        if (uMatId == 7) {
+          albedo=mix(vec3(.006,.015,.009),vec3(.054,.103,.048),vUV.y);
+          rough=.6; sss=.32;
+        } else if (uMatId == 0) {
           float fissure = smoothstep(0.22, 0.78, fbm(vec3(np.x * 14.0, np.y * 2.2, np.z * 14.0)));
           float fine = n3(vec3(np.x * 38.0, np.y * 12.0, np.z * 38.0));
           float lichen = smoothstep(0.56, 0.72, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
-          float moss = smoothstep(1.9, 0.08, np.y) * smoothstep(0.42, 0.72, fbm(np * 3.6));
+          float moss = (1.0-smoothstep(0.08,1.9,np.y)) * smoothstep(0.42, 0.72, fbm(np * 3.6));
           albedo = mix(vec3(0.006, 0.006, 0.008), vec3(0.026, 0.026, 0.030), fissure);
           albedo = mix(albedo, vec3(0.16, 0.19, 0.20), lichen * 0.85);
           albedo = mix(albedo, vec3(0.010, 0.028, 0.016), moss * 0.68);
+          float scale = n3(np*vec3(85.,27.,85.));
+          float plates = abs(fbm(np*vec3(25.,4.,25.) + fine*.4)-.49);
+          albedo *= .55+.68*smoothstep(.015,.10,plates)+.24*scale;
+          albedo += vec3(.12,.14,.115)*smoothstep(.61,.79,scale)*lichen;
           N = perturbNormal(N, np, vec3(14.0, 2.6, 14.0), 0.014, 1.05);
           rough = mix(0.56, 0.34, fissure * 0.4 + lichen * 0.35);
         } else if (uMatId == 1) {
@@ -4991,6 +5181,11 @@ class ForestGameRenderer {
           vec3 moss = mix(vec3(0.006, 0.018, 0.010), vec3(0.015, 0.044, 0.020), smoothstep(0.28, 0.78, mossN));
           albedo = mix(mud, moss, smoothstep(0.18, 0.72, trailMask + (leaf - 0.5) * 0.30));
           albedo = mix(albedo, vec3(0.006, 0.009, 0.014), puddle * 0.55);
+          float grit = n3(np*102.);
+          float shale = abs(n3(np*vec3(19.,6.,23.)+leaf*2.)-.5);
+          albedo = mix(albedo,vec3(.068,.057,.043),smoothstep(.26,.42,shale)*grit*(1.-puddle));
+          albedo *= .66+.74*grit;
+          N = perturbNormal(N,np,vec3(23.,8.,23.),.006,.38*(1.-puddle));
           rough = mix(mix(0.40, 0.78, trailMask), 0.08, puddle);
           if (puddle > 0.08) {
             vec3 ripN = rainRipples(np.xz, uTime);
@@ -5066,8 +5261,10 @@ class ForestGameRenderer {
 
         float fogDist = max(0.0, dist - uFogStart);
         float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.995);
-        col = mix(col, uFogCol, fogAmt);
-
+        float bank = exp(-abs(np.y-1.9)*.31)*smoothstep(1.,9.,dist);
+        float vapour = n3(np*vec3(.22,.58,.22)+vec3(.041*uTime,0.,0.));
+        vec3 haze = uFogCol + vec3(.014,.023,.030)*bank*(.38+vapour);
+        col = mix(col,haze,fogAmt);
         if (uRaySteps > 0) {
           float marchDist = min(dist, 20.0);
           float jitter = ign(gl_FragCoord.xy);
@@ -5097,20 +5294,20 @@ class ForestGameRenderer {
       uniform mat4 uModel, uVP, uStaticLightVP;
       uniform mat3 uNormalMat;
       out vec3 vWP, vN;
-      out float vAO, vMatId;
+      out float vAO, vMatId; out vec3 localP;
       out vec4 vSC;
       void main() {
         vec4 wp = uModel * vec4(aPos, 1.0);
         vWP = wp.xyz;
         vN = normalize(uNormalMat * aNorm);
-        vAO = aAO; vMatId = aMatId;
+        localP=aPos; vAO = aAO; vMatId = aMatId;
         vSC = uStaticLightVP * wp;
         gl_Position = uVP * wp;
       }
     `, `#version 300 es
       precision highp float;
       in vec3 vWP, vN;
-      in float vAO, vMatId;
+      in float vAO, vMatId; in vec3 localP;
       in vec4 vSC;
       uniform vec3 uCamPos, uLightDir, uKeyCol, uFogCol, uGlowCol, uAmbCol;
       uniform vec3 uFxPos, uFxCol, uRimCol, uAuraCol;
@@ -5137,6 +5334,23 @@ class ForestGameRenderer {
         int mid = clamp(int(floor(vMatId + 0.5)), 0, 7);
         vec3 albedo = uMatColor[mid];
         float rough = uMatRough[mid], metal = uMatMetal[mid];
+        // Object-space finishes stay registered to each rotating part.
+        vec3 q = localP * 570.;
+        float grain = sin(q.x+q.y)*sin(q.z-q.y)*.5+.5;
+        float detail = 1.-smoothstep(.9,3.2,length(fwidth(q)));
+        if(mid==7){
+          float weave=sin(q.x+q.z)*sin(q.y*1.4);
+          albedo *= .94+.24*weave*detail;
+          rough = .77+.09*weave*detail;
+        } else if(mid==3){
+          float hamon=smoothstep(.38,.61,sin(localP.z*59.+sin(localP.z*23.))+localP.y*80.);
+          albedo *= .72+.28*hamon;
+          rough += .11*hamon+.06*grain*detail;
+        } else if(mid==4){
+          float strand=sin(q.x+q.z+4.*sin(localP.y*30.));
+          rough+=.09*strand*detail;
+          albedo*=1.+.32*strand*detail;
+        } else rough+=.038*grain*detail;
         vec3 N = normalize(vN);
         vec3 V = normalize(uCamPos - vWP);
         vec3 L = normalize(uLightDir);
@@ -5172,7 +5386,7 @@ class ForestGameRenderer {
         // Extra crisp razor sheen on Katana Steel blade!
         if (mid == 3) {
           float edgeGleam = pow(1.0 - NoV, 1.8) * 1.4 + pow(max(dot(reflect(-V, N), L), 0.0), 42.0) * 3.2;
-          col += vec3(0.84, 0.92, 1.05) * edgeGleam * 0.55;
+          col += vec3(0.84, 0.92, 1.05) * edgeGleam * 0.33;
         }
         // Stark eerie pale visibility lift for porcelain Rival face/bangs & sharp Mugen key rim
         if (mid == 6) {
@@ -5181,7 +5395,8 @@ class ForestGameRenderer {
 
         // Sharp pale moonlight rim + combat telegraph/awakening Fresnel aura!
         float rim = pow(1.0 - NoV, 2.55);
-        col += uRimCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * 1.15 * ao;
+        if(mid==3) col+=vec3(.09,.13,.17)*ao;
+        col += uRimCol * rim * (0.09 + 0.42 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * .72 * ao;
         if (uAuraAmt > 0.005) {
           col += uAuraCol * pow(1.0 - NoV, 2.1) * uAuraAmt * 1.85;
         }
@@ -5381,7 +5596,7 @@ class ForestGameRenderer {
 
       void main() {
         vec2 q = vUV - 0.5;
-        vec2 ca = q * (0.0018 + uImpactFlash * 0.0085);
+        vec2 ca = q * (0.00045 + uImpactFlash * 0.0035);
         vec3 scene = vec3(
           texture(uScene, vUV + ca).r,
           texture(uScene, vUV).g,
@@ -5394,7 +5609,7 @@ class ForestGameRenderer {
         // Subtle cool-desaturated anime horror grading + heavy Mugen dark edge vignette
         float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = mix(vec3(lum) * vec3(0.92, 0.96, 1.05), col, 0.88);
-        col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.28);
+        col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.055);
         float vig = 1.0 - smoothstep(0.22, 0.78, dot(q, q) * 1.95) * 0.58;
         col *= vig;
         float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
@@ -6539,7 +6754,7 @@ function bootGame(opts = {}) {
     comboStep: 0, comboWin: 0, m1Queued: false,
     blocking: false, parryWin: 0, parryFlash: 0, staggerT: 0,
     dashT: 0, dashCD: 0, chaseCD: 0, cds: [0, 0, 0],
-    lockOn: false, streak: 0,
+    lockOn: false,
     prevBlade: null,
   };
 
@@ -6553,7 +6768,7 @@ function bootGame(opts = {}) {
     action: null, actionElapsed: 0, actionDur: 0, hitTicksDone: 0,
     telegraphT: 0, telegraphDur: 0, queuedAction: null,
     blocking: false, blockTimer: 0, parryFlash: 0, staggerT: 0,
-    dashT: 0, aiTimer: 1.0, strafeSign: 1, comboLeft: 0, respawnT: 0,
+    dashT: 0, aiTimer: 1.0, strafeSign: 1, comboLeft: 0,
     prevBlade: null,
   };
 
@@ -6563,7 +6778,8 @@ function bootGame(opts = {}) {
     target: [spawnX + 0.15, player.y + 1.24, spawnZ - 2.6],
   };
 
-  let pvpActive = true;
+  let mode='menu', score=[0,0], intermission=0;
+  const opening = () => mode==='menu';
   let hitStopT = 0, shakeAmt = 0, impactFlash = 0;
   let fxLightPos = [spawnX, player.y + 1.4, spawnZ - 1.2];
   let fxLightCol = [0.65, 0.50, 0.20];
@@ -6594,15 +6810,40 @@ function bootGame(opts = {}) {
     if (btnTouch) btnTouch.classList.toggle('active', touchHudOn);
     document.body.classList.toggle('touch-active', touchHudOn);
   }
-  function setPvp(on) {
-    pvpActive = !!on;
-    if (btnPvp) {
-      btnPvp.classList.toggle('active', pvpActive);
-      btnPvp.textContent = pvpActive ? 'PvP' : 'Calm';
-    }
-    if (!pvpActive) {
-      rival.telegraphT = 0; rival.action = null; rival.blocking = false;
-    }
+  function menu(){
+    mode='menu';
+    if(document.pointerLockElement) document.exitPointerLock();
+    document.body.classList.add('menu');
+    overlay.classList.remove('hidden');
+    topSettings.classList.remove('open');
+    keys.clear();
+    titleShot();
+  }
+
+  function begin(next){
+    mode=next;
+    document.body.classList.toggle('local',mode==='local');
+    topSettings.classList.remove('open');
+    keys.clear();
+    score=[0,0]; intermission=0;
+    fxLightCol=[0,0,0];
+    overlay.classList.add('hidden');
+    document.body.classList.remove('menu');
+    resetPlayer();
+    player.lockOn=mode==='hunt';
+    btnLock.classList.toggle('active',player.lockOn);
+    rival.visible=mode!=='roam';
+    rHud.hidden=!rival.visible;
+    rHud.querySelector('.r-name').textContent=mode==='local'?'PLAYER 2':'WITCH DUELIST';
+    showCallout(mode==='roam'?'BLACKPINE GROVE':'ROUND 1','gold',1);
+  }
+
+  function point(side){
+    if(intermission) return;
+    score[side]++;
+    intermission=score[side]===3?3.4:1.85;
+    const who=side?(mode==='local'?'PLAYER 2':'WITCH'):(mode==='local'?'PLAYER 1':'YOU');
+    showCallout(who+(score[side]===3?' · VICTORY':' · POINT')+'   '+score.join(' — '),side?'red':'gold',intermission);
   }
 
   function resetRival(dist = 5.4) {
@@ -6610,7 +6851,7 @@ function bootGame(opts = {}) {
     const rx = trailX(rz) + (Math.random() - 0.5) * 0.8;
     rival.x = rx; rival.z = rz; rival.y = groundHeight(rx, rz);
     rival.vx = 0; rival.vy = 0; rival.vz = 0; rival.grounded = true;
-    rival.hp = rival.maxHp; rival.visible = true; rival.respawnT = 0;
+    rival.hp = rival.maxHp; rival.visible = true;
     rival.action = null; rival.telegraphT = 0; rival.blocking = false; rival.staggerT = 0;
     rival.aiTimer = 0.85; rival.comboLeft = 0; rival.prevBlade = null;
     renderer.breakTrail('rival');
@@ -6619,18 +6860,26 @@ function bootGame(opts = {}) {
   }
 
   function resetPlayer() {
+    Object.assign(player,{comboStep:0,comboWin:0,m1Queued:false,parryWin:0,parryFlash:0,dashT:0,drawT:0,jumpBuf:0,awakenAnimT:0});
+    Object.assign(rival,{blockTimer:0,dashT:0,parryWin:0,dashCD:0,guard:100,heldGuard:false,chain:0,chainT:0,queuedAction:null});
+    hitStopT=0; shakeAmt=0; impactFlash=0;
     player.x = spawnX; player.z = spawnZ; player.y = groundHeight(spawnX, spawnZ);
     player.vx = 0; player.vy = 0; player.vz = 0; player.facingYaw = Math.PI;
     player.grounded = true; player.jumpsLeft = 2;
     player.hp = 100; player.blockMeter = 100; player.parryMeter = 100; player.awaken = 42; player.awakenedT = 0;
+    btnSheathe.classList.remove('active');
     player.action = null; player.blocking = false; player.staggerT = 0; player.sheathed = false;
     player.cds = [0, 0, 0]; player.dashCD = 0; player.chaseCD = 0; player.prevBlade = null;
     fig.setSheathed(false, 0);
     renderer.breakTrail('player');
-    cam.yaw = 0.24; cam.pitch = 0.04;
+    cam.yaw = 0.24; cam.pitch = 0.19;
     touchSprint = false;
     if (btnSprint) btnSprint.classList.remove('active');
-    resetRival(5.2);
+    if(mode!=='roam') resetRival(5.2);
+    rival.visible=mode!=='roam';
+    cam.pos=[spawnX+.92,player.y+1.6,spawnZ+3.15];
+    cam.target=[spawnX,player.y+1.05,spawnZ-1];
+    cam.fov=49;
   }
 
   // ---- Combat Actions ----
@@ -6689,7 +6938,7 @@ function bootGame(opts = {}) {
   }
 
   function triggerM1() {
-    if (player.staggerT > 0) return;
+    if (player.staggerT > 0 || player.blocking || intermission) return;
     if (player.action) {
       if (player.action.startsWith('m1_') && player.actionElapsed / player.actionDur > 0.36) {
         player.m1Queued = true;
@@ -6702,6 +6951,7 @@ function bootGame(opts = {}) {
   }
 
   function triggerSkill(idx) {
+    if(mode==='local') return;
     if (player.staggerT > 0 || player.cds[idx] > 0) return;
     if (player.action && player.actionElapsed / player.actionDur < 0.55) return;
     const names = ['iaido', 'crescent', 'flurry'];
@@ -6712,6 +6962,7 @@ function bootGame(opts = {}) {
   }
 
   function triggerAwaken() {
+    if(mode==='local') return;
     if (player.awaken < 100 && player.awakenedT <= 0) {
       showCallout(`無限 ${Math.round(player.awaken)}%`, 'silver', 0.65);
       return;
@@ -6735,7 +6986,7 @@ function bootGame(opts = {}) {
   }
 
   function triggerDash() {
-    if (player.dashCD > 0 || player.staggerT > 0) return;
+    if (intermission || player.dashCD > 0 || player.staggerT > 0) return;
     const p0 = [player.x, player.y + 1.0, player.z];
     const dir = getDesiredMoveDir();
     const dx = dir.len > 0.1 ? dir.mx : Math.sin(player.facingYaw);
@@ -6752,6 +7003,7 @@ function bootGame(opts = {}) {
   }
 
   function triggerChase() {
+    if(mode==='local') return;
     if (player.chaseCD > 0 || !rival.visible || player.staggerT > 0) return;
     faceToward(player, rival.x, rival.z);
     const d = distToRival();
@@ -6771,13 +7023,14 @@ function bootGame(opts = {}) {
   }
 
   function pressBlock() {
-    if (player.staggerT > 0 || player.action) return;
+    if (player.staggerT > 0 || player.action || intermission) return;
     if (player.sheathed) {
       player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
       if (btnSheathe) btnSheathe.classList.remove('active');
     }
     player.blocking = true;
-    if (player.parryMeter >= 20) {
+    if (mode==='local'?player.blockMeter>=20:player.parryMeter>=20) {
+      if(mode==='local') player.blockMeter-=14;
       player.parryWin = 0.24;
       player.parryMeter = Math.max(0, player.parryMeter - 14);
     }
@@ -6796,11 +7049,13 @@ function bootGame(opts = {}) {
   let mouseMovedDist = 0;
 
   function getDesiredMoveDir() {
-    const fwdKey = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-    const strKey = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const held=(letter,arrow)=>Number(keys.has(letter)||(mode!=='local'&&keys.has(arrow)));
+    const fwdKey=held('w','arrowup')-held('s','arrowdown');
+    const strKey=held('d','arrowright')-held('a','arrowleft');
     const fwdIn = clamp(fwdKey - joyY, -1, 1);
     const strIn = clamp(strKey + joyX, -1, 1);
-    const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
+    const heading=mode==='local'?0:player.lockOn&&rival.visible?Math.atan2(player.x-rival.x,player.z-rival.z):cam.yaw;
+    const sinY = Math.sin(heading), cosY = Math.cos(heading);
     let mx = -sinY * fwdIn + cosY * strIn;
     let mz = -cosY * fwdIn - sinY * strIn;
     const len = Math.hypot(mx, mz);
@@ -6812,13 +7067,16 @@ function bootGame(opts = {}) {
     audio.unlock();
     const k = e.key.toLowerCase();
     if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+    if(opening()) return;
+    if(k==='escape'){menu();return}
+    if(intermission) return;
     if (!keys.has(k)) {
       if (k === ' ') player.jumpBuf = 0.14;
       if (k === 'e') toggleSheathe();
       if (k === 'f') pressBlock();
       if (k === 'q') triggerDash();
       if (k === 'c') triggerChase();
-      if (k === 't') { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); }
+      if (k === 't' && rival.visible) { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); }
       if (k === '1') triggerSkill(0);
       if (k === '2') triggerSkill(1);
       if (k === '3') triggerSkill(2);
@@ -6828,13 +7086,14 @@ function bootGame(opts = {}) {
         const on = audio.toggle();
         const bm = document.getElementById('btnAudio'); if (bm) bm.classList.toggle('active', on);
       }
-      if (k === 'r') resetPlayer();
+      if (k === 'r') begin(mode);
     }
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
     keys.delete(k);
+    if (k === 'l') {rival.heldGuard=false; if(mode==='local') rival.blocking=false;}
     if (k === 'f' && blockPointers.size === 0) releaseBlock();
   });
 
@@ -6847,16 +7106,10 @@ function bootGame(opts = {}) {
   });
 
   const overlay = document.getElementById('startOverlay');
-  if (overlay) {
-    const dismiss = (e) => {
-      audio.unlock();
-      overlay.classList.add('hidden');
-      if (!opts.noPointerLock && !isTouchDevice && e.pointerType !== 'touch' && canvas.requestPointerLock) {
-        try { canvas.requestPointerLock(); } catch {}
-      }
-    };
-    overlay.addEventListener('click', dismiss);
-  }
+  for(const b of overlay.querySelectorAll('[data-mode]')) b.onclick=()=>{
+    audio.unlock();
+    begin(b.dataset.mode);
+  };
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
@@ -6995,7 +7248,7 @@ function bootGame(opts = {}) {
   bindTap(btnDash, triggerDash);
   bindTap(btnChase, triggerChase);
   bindTap(btnSheathe, toggleSheathe);
-  bindTap(btnLock, () => { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); });
+  bindTap(btnLock, () => { if(!rival.visible) return; player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); });
   bindTap(btnSprint, () => { touchSprint = !touchSprint; if (btnSprint) btnSprint.classList.toggle('active', touchSprint); });
 
   // Hotbar Skill Slots (both clickable on desktop & tappable on mobile!)
@@ -7008,9 +7261,9 @@ function bootGame(opts = {}) {
   const btnA = document.getElementById('btnAudio');
   if (btnA) btnA.addEventListener('click', () => { audio.unlock(); btnA.classList.toggle('active', audio.toggle()); });
   const btnR = document.getElementById('btnReset');
-  if (btnR) btnR.addEventListener('click', resetPlayer);
+  if (btnR) btnR.addEventListener('click', () => begin(mode));
   if (btnTouch) btnTouch.addEventListener('click', () => setTouchHud(!touchHudOn));
-  if (btnPvp) btnPvp.addEventListener('click', () => setPvp(!pvpActive));
+  if (btnPvp) btnPvp.addEventListener('click', menu);
   if (btnGear && topSettings) btnGear.addEventListener('click', () => topSettings.classList.toggle('open'));
 
   function resize() {
@@ -7020,10 +7273,10 @@ function bootGame(opts = {}) {
     renderer.resize(rect.width * dpr, rect.height * dpr);
   }
   window.addEventListener('resize', resize);
-  if (isTouchDevice && window.innerWidth <= 500) setQuality('high');
+  if (isTouchDevice) setQuality('high');
   else resize();
   setTouchHud(touchHudOn);
-  setPvp(true);
+  setFinish('black');
 
   function sampleSupportHeight(x, z, curY) {
     let h = groundHeight(x, z);
@@ -7077,7 +7330,14 @@ function bootGame(opts = {}) {
 
   function handlePlayerHitOnRival(meta) {
     const d = distToRival();
-    if (!rival.visible || d > meta.range) return;
+    if (!rival.visible || d > meta.range || Math.abs(player.y-rival.y)>1.5 || rival.dashT>.06) return;
+    if(rival.parryWin>0){
+      rival.parryWin=0; player.staggerT=1.5; player.action=null; player.m1Queued=false;
+      audio.playClash(true); hitStopT=.09; impactFlash=.6;
+      renderer.spawnBurst(rival.x,rival.y+1,rival.z,25,P_TRAIL_B,4,.08);
+      showCallout('COUNTER PARRY','cyan',.7);
+      return;
+    }
     const mid = [(player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5 + 1.15, (player.z + rival.z) * 0.5];
     const dirX = (rival.x - player.x) / Math.max(0.05, d);
     const dirZ = (rival.z - player.z) / Math.max(0.05, d);
@@ -7098,7 +7358,8 @@ function bootGame(opts = {}) {
       return;
     }
 
-    if (rival.blocking && rival.staggerT <= 0 && !meta.heavy) {
+    if (rival.blocking && rival.staggerT <= 0 && (mode==='local'|| !meta.heavy)) {
+      rival.guard=Math.max(0,rival.guard-(meta.heavy?24:14));
       rival.vx = dirX * 3.0; rival.vz = dirZ * 3.0;
       audio.playBlock();
       showCallout('GUARDED', 'silver', 0.55);
@@ -7123,12 +7384,11 @@ function bootGame(opts = {}) {
     if (meta.heavy) renderer.spawnRing([rival.x, rival.y + 1.1, rival.z], [dirX, 0.3, dirZ], 0.15, 2.2, P_TRAIL_A, 0.24);
     fxLightPos = mid; fxLightCol = meta.heavy ? [3.4, 2.2, 0.6] : [1.0, 2.4, 3.2];
 
-    if (rival.hp <= 0) {
-      rival.visible = false; rival.respawnT = 2.6;
-      player.streak++;
+    if (rival.hp <= 0 && !intermission) {
+      rival.visible = false;
       player.awaken = Math.min(100, player.awaken + 26);
       impactFlash = 0.78; shakeAmt = 0.38;
-      showCallout(`KO!  STREAK ${player.streak}`, 'gold', 1.45);
+      point(0);
       renderer.spawnRing([rival.x, rival.y + 1.0, rival.z], [0, 1, 0], 0.2, 4.2, P_TRAIL_A, 0.46);
       renderer.spawnBurst(rival.x, rival.y + 1.0, rival.z, 34, R_TRAIL_A, 4.4, 0.11);
       audio.playClash(true);
@@ -7137,7 +7397,7 @@ function bootGame(opts = {}) {
 
   function handleRivalHitOnPlayer(meta) {
     const d = distToRival();
-    if (d > meta.range + 0.25 || player.dashT > 0.06) return;
+    if (Math.abs(player.y-rival.y)>1.5 || d > meta.range + 0.25 || player.dashT > 0.06) return;
     const mid = [(player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5 + 1.15, (player.z + rival.z) * 0.5];
     const dirX = (player.x - rival.x) / Math.max(0.05, d);
     const dirZ = (player.z - rival.z) / Math.max(0.05, d);
@@ -7175,30 +7435,62 @@ function bootGame(opts = {}) {
     }
 
     // Clean hit on player
-    player.hp = Math.max(0, player.hp - meta.dmg * 0.72);
+    player.hp = Math.max(0, player.hp - meta.dmg * (mode==='local'?1:.82));
     player.staggerT = 0.26; player.action = null;
     player.vx = dirX * 3.8; player.vz = dirZ * 3.8;
     shakeAmt = 0.22; impactFlash = 0.30;
     audio.playHit(false);
     renderer.spawnBurst(player.x, player.y + 1.15, player.z, 16, R_TRAIL_A, 3.0, 0.09);
     fxLightPos = [player.x, player.y + 1.1, player.z]; fxLightCol = [3.2, 0.5, 1.0];
-    if (player.hp <= 0) {
-      player.hp = 100; player.streak = 0;
-      showCallout('DARKNESS RECLAIMS', 'red', 1.25);
+    if (player.hp <= 0 && !intermission) {
+      point(1);
       renderer.spawnRing([player.x, player.y + 1.0, player.z], [0, 1, 0], 0.2, 3.2, R_TRAIL_A, 0.42);
     }
   }
 
-  function stepRivalAI(dt) {
-    if (!rival.visible) {
-      rival.respawnT -= dt;
-      if (rival.respawnT <= 0) resetRival(6.2);
-      return;
+  function controlSecond(dt){
+    faceToward(rival,player.x,player.z);
+    if(rival.dashT>0) return;
+    const x=Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
+    const z=Number(keys.has('arrowdown'))-Number(keys.has('arrowup'));
+    const len=Math.hypot(x,z);
+    const defending=keys.has('l');
+    if(!defending) rival.guard=Math.min(100,rival.guard+20*dt);
+    rival.blocking=defending&&rival.guard>8;
+    if(rival.blocking&&!rival.heldGuard&&rival.guard>=20){
+      rival.parryWin=.24; rival.guard-=14;
     }
+    rival.heldGuard=defending;
+    const speed=(rival.blocking?2.3:5.1)/Math.max(1,len);
+    rival.vx=x*speed; rival.vz=z*speed;
+    if(keys.has('i')&&rival.grounded){rival.vy=8.4;rival.grounded=false}
+    if(rival.blocking) return;
+    if(keys.has('j')&&!rival.dashCD){
+      rival.dashT=.20; rival.dashCD=.95;
+      rival.vx=19.5*(len?x/len:Math.sin(rival.facingYaw));
+      rival.vz=19.5*(len?z/len:Math.cos(rival.facingYaw));
+      audio.playDash();
+    } else if(keys.has('k')){
+      rival.chain=rival.chainT?rival.chain%4+1:1;
+      rival.chainT=.83;
+      rival.action='m1_'+rival.chain;
+      const meta=SLASH_META[rival.action];
+      rival.actionDur=meta.dur; rival.actionElapsed=0; rival.hitTicksDone=0;
+      rival.vx=Math.sin(rival.facingYaw)*meta.lunge;
+      rival.vz=Math.cos(rival.facingYaw)*meta.lunge;
+      rival.prevBlade=null; renderer.breakTrail('rival'); audio.playSlash(rival.chain,meta.heavy);
+    }
+  }
+
+  function stepRivalAI(dt) {
+    if (!rival.visible) return;
+    rival.dashCD=Math.max(0,rival.dashCD-dt);
+    rival.chainT=Math.max(0,rival.chainT-dt);
+    rival.parryWin=Math.max(0,rival.parryWin-dt);
     rival.staggerT = Math.max(0, rival.staggerT - dt);
     rival.parryFlash = Math.max(0, rival.parryFlash - dt * 3.5);
     rival.dashT = Math.max(0, rival.dashT - dt);
-    if (rival.blockTimer > 0) { rival.blockTimer -= dt; rival.blocking = rival.blockTimer > 0; }
+    if(mode!=='local' && rival.blockTimer > 0) { rival.blockTimer -= dt; rival.blocking = rival.blockTimer > 0; }
     else rival.blocking = false;
 
     const d = distToRival();
@@ -7233,7 +7525,9 @@ function bootGame(opts = {}) {
             rival.aiTimer = 0.72 + Math.random() * 0.65;
           }
         }
-      } else if (pvpActive) {
+      } else if(mode==='local'){
+        controlSecond(dt);
+      } else if (mode==='hunt') {
         faceToward(rival, player.x, player.z);
         rival.aiTimer -= dt;
         const toX = (player.x - rival.x) / Math.max(0.05, d);
@@ -7277,6 +7571,7 @@ function bootGame(opts = {}) {
     if (!rival.action && rival.dashT <= 0) { rival.vx *= Math.exp(-3.5 * dt); rival.vz *= Math.exp(-3.5 * dt); }
     applyCollisions(rival);
     const rf = sampleSupportHeight(rival.x, rival.z, rival.y);
+    if(mode==='local'&&rival.y>rf+.08) rival.grounded=false;
     if (rival.y <= rf) { rival.y = rf; rival.vy = 0; rival.grounded = true; }
 
     rivalAnim.update(dt, {
@@ -7299,6 +7594,15 @@ function bootGame(opts = {}) {
     if (calloutT > 0) {
       calloutT -= dt;
       if (calloutT <= 0 && calloutEl) calloutEl.className = '';
+    }
+    if(intermission>0){
+      intermission=Math.max(0,intermission-dt);
+      renderer.updateParticles(dt,[player.x,player.y,player.z]);
+      if(!intermission){
+        if(score.includes(3)){menu();return}
+        resetPlayer(); showCallout('ROUND '+(1+score[0]+score[1]),'gold',.85);
+      }
+      return;
     }
     fxLightCol[0] *= Math.exp(-7.5 * dt);
     fxLightCol[1] *= Math.exp(-7.5 * dt);
@@ -7334,7 +7638,7 @@ function bootGame(opts = {}) {
     player.parryMeter = Math.min(100, player.parryMeter + dt * 28);
 
     // Hold M1 to keep chaining fast combos!
-    if (m1Pointers.size > 0) triggerM1();
+    if (m1Pointers.size > 0 || keys.has('x')) triggerM1();
 
     // Sync scabbard mount smoothly during draw/sheathe
     if (player.drawT > 0.12 && player.sheathed) fig.setSheathed(true, (1 - player.drawT / 0.30) * 0.45);
@@ -7343,7 +7647,7 @@ function bootGame(opts = {}) {
     // Player movement (suppressed partially during slash/dash/stagger)
     const mv = getDesiredMoveDir();
     const joyMag = Math.hypot(joyX, joyY);
-    const sprinting = keys.has('shift') || touchSprint || joyMag > 0.86;
+    const sprinting = mode!=='local' && (keys.has('shift') || touchSprint || joyMag > 0.86);
     const maxRun = 5.1, maxSprint = player.awakenedT > 0 ? 10.2 : 8.7;
     if (!player.action && player.dashT <= 0 && player.staggerT <= 0) {
       const spdMul = player.blocking ? 0.45 : 1.0;
@@ -7387,7 +7691,7 @@ function bootGame(opts = {}) {
     else player.coyote = Math.max(0, player.coyote - dt);
     if (player.jumpBuf > 0) player.jumpBuf -= dt;
 
-    if (player.jumpBuf > 0 && (player.coyote > 0 || player.jumpsLeft > 0) && player.staggerT <= 0) {
+    if (player.jumpBuf > 0 && (player.coyote > 0 || (mode!=='local' && player.jumpsLeft > 0)) && player.staggerT <= 0) {
       const isDouble = player.coyote <= 0;
       player.vy = isDouble ? 7.8 : 8.5;
       player.grounded = false; player.coyote = 0; player.jumpBuf = 0;
@@ -7447,8 +7751,8 @@ function bootGame(opts = {}) {
     stepRivalAI(dt);
 
     // Camera with lock-on & subtle dynamic combat shake
-    if (player.lockOn && rival.visible) {
-      const wantYaw = Math.atan2(player.x - rival.x, player.z - rival.z);
+    if (mode!=='local' && player.lockOn && rival.visible) {
+      const wantYaw = Math.atan2(player.x-rival.x,player.z-rival.z)+.44;
       cam.yaw += wrapAngle(wantYaw - cam.yaw) * (1 - Math.exp(-8 * dt));
     }
     const wantFov = lerp(49, 59, clamp((hSpd - 3.8) / 7.5, 0, 1)) + (player.dashT > 0 ? 7 : 0);
@@ -7457,12 +7761,35 @@ function bootGame(opts = {}) {
     const shOff = 0.42;
     const tgt = [
       player.x + Math.cos(cam.yaw) * shOff * 0.25,
-      player.y + 1.30,
+      player.y + 1.04,
       player.z - Math.sin(cam.yaw) * shOff * 0.25,
     ];
     let cx = tgt[0] + Math.sin(cam.yaw) * cp * cam.dist + Math.cos(cam.yaw) * shOff * 0.4;
     let cy = tgt[1] + sp * cam.dist + 0.14;
     let cz = tgt[2] + Math.cos(cam.yaw) * cp * cam.dist - Math.sin(cam.yaw) * shOff * 0.4;
+    if(player.lockOn && rival.visible && mode==='hunt'){
+      const offset=Math.min(distToRival()*.24,.88);
+      tgt[0]+=Math.cos(cam.yaw)*offset;
+      tgt[2]-=Math.sin(cam.yaw)*offset;
+    }
+    if(mode==='local'){
+      cam.yaw=0;
+      tgt[0]=(player.x+rival.x)/2; tgt[2]=(player.z+rival.z)/2; tgt[1]=(player.y+rival.y)/2+.75;
+      const distance=4.1+distToRival()*.84*Math.max(1,canvas.height/canvas.width);
+      cx=tgt[0]; cy=tgt[1]+distance*.64; cz=tgt[2]+distance*.78;
+    }
+    // Stop the shoulder camera before it passes behind a trunk.
+    if(mode!=='local'){
+      const dx=cx-tgt[0],dz=cz-tgt[2],len=Math.hypot(dx,dz);
+      let travel=len;
+      for(const trunk of forest.colliders.trunks){
+        const x=trunk.x-tgt[0], z=trunk.z-tgt[2];
+        const along=(x*dx+z*dz)/len,side=(x*dz-z*dx)/len;
+        const radius=trunk.r+.16;
+        if(along>0 && Math.abs(side)<radius) travel=Math.min(travel,Math.max(.65,along-Math.sqrt(radius*radius-side*side)));
+      }
+      cx=tgt[0]+dx*travel/len;cz=tgt[2]+dz*travel/len;
+    }
     cy = Math.max(cy, groundHeight(cx, cz) + 0.45);
     const ck = 1 - Math.exp(-12 * dt);
     cam.pos[0] = lerp(cam.pos[0], cx, ck); cam.pos[1] = lerp(cam.pos[1], cy, ck); cam.pos[2] = lerp(cam.pos[2], cz, ck);
@@ -7477,7 +7804,8 @@ function bootGame(opts = {}) {
     if (pAwkFill) pAwkFill.style.width = `${player.awaken}%`;
     if (rHpFill) rHpFill.style.width = `${(rival.hp / rival.maxHp) * 100}%`;
     if (rHud) rHud.style.opacity = rival.visible ? '1' : '0.35';
-    if (hudStreak) hudStreak.textContent = `KO ${player.streak}`;
+    document.getElementById('rGuard').style.width=rival.guard+'%';
+    if (hudStreak) hudStreak.textContent = mode==='roam'?'ROAM':score.join(' : ');
     if (hudState) {
       hudState.textContent = player.parryWin > 0 ? 'PARRY'
         : player.blocking ? 'GUARD'
@@ -7506,7 +7834,7 @@ function bootGame(opts = {}) {
     const shY = (Math.random() - 0.5) * shakeAmt;
     const cp = [cam.pos[0] + shX, cam.pos[1] + shY, cam.pos[2]];
     const rAura = rival.telegraphT > 0 ? [1.0, 0.16, 0.28] : rival.staggerT > 0 ? [0.28, 0.90, 1.0] : [0.55, 0.12, 0.25];
-    const rAuraAmt = rival.telegraphT > 0 ? 0.95 : rival.staggerT > 0 ? 0.45 : rival.blocking ? 0.35 : 0.10;
+    const rAuraAmt = opening()?0:rival.telegraphT > 0 ? 0.95 : rival.staggerT > 0 ? 0.45 : rival.blocking ? 0.35 : 0.10;
     const pAura = player.parryWin > 0 ? P_TRAIL_B : player.awakenedT > 0 ? P_AWK_A : player.blocking ? P_TRAIL_A : P_TRAIL_B;
     const pAuraAmt = player.parryWin > 0 ? 0.85 : player.awakenedT > 0 ? 0.72 : player.blocking ? 0.38 : 0.0;
     renderer.render(
@@ -7516,44 +7844,35 @@ function bootGame(opts = {}) {
     );
   }
 
-  // Opening hero shot: Body-kun armed with katana & hip sheath facing the eerie Witch-Hat Rival in dark fog!
-  animator.update(0.016, {
-    speed: 0, maxRun: 5.1, maxSprint: 8.7, grounded: true, vy: 0,
-    lookYawDiff: 0, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
-    combat: { sheathed: false, action: 'm1_1', actionT: 0.48 },
-  });
-  rivalAnim.update(0.016, {
-    speed: 0, maxRun: 4.9, maxSprint: 8.4, grounded: true, vy: 0,
-    lookYawDiff: 0, worldX: rival.x, worldY: rival.y, worldZ: rival.z, facingYaw: rival.facingYaw,
-    combat: { sheathed: false, telegraphT: 0.72 },
-  });
-  // Seed sleek saturated gold-amber -> electric-cyan katana slash arc & crackling lightning (keeps Rival readable!)
-  const bHero = getBladeWorld(fig);
-  const cx = player.x + 0.16, cy = player.y + 1.06, cz = player.z + 0.10;
-  for (let i = 0; i <= 18; i++) {
-    const t = i / 18;
-    const ang = -1.10 + t * 1.95;
-    const base = [cx + Math.cos(ang) * 0.54, cy - 0.18 + t * 0.42, cz + Math.sin(ang) * 0.40 - 0.12];
-    const tip  = [cx + Math.cos(ang) * 1.24, cy - 0.24 + t * 0.72, cz + Math.sin(ang) * 0.92 - 0.24];
-    renderer.pushTrail('player', base, tip, P_TRAIL_A, P_TRAIL_B, 1.85, 0.88);
-    if (i === 18) {
-      renderer.spawnLightning(tip, [tip[0] + 0.48, tip[1] + 0.62, tip[2] - 0.35], P_TRAIL_B, 1.55, 0.28);
-      renderer.spawnLightning(base, [bHero.tip[0], bHero.tip[1], bHero.tip[2]], P_TRAIL_A, 1.55, 0.22);
-    }
+  function titleShot(){
+    renderer.updateParticles(2,[spawnX,groundHeight(spawnX,spawnZ),spawnZ]);
+    const narrow=canvas.width/canvas.height<1;
+    const pose=(anim,x,y,z,yaw)=>anim.update(.016,{
+      speed:0,maxRun:5,maxSprint:8,grounded:true,vy:0,lookYawDiff:0,
+      worldX:x,worldY:y,worldZ:z,facingYaw:yaw,combat:{sheathed:false}
+    });
+    fig.setSheathed(false);
+    const y=groundHeight(spawnX,spawnZ);
+    pose(animator,spawnX,y,spawnZ,Math.PI-.55);
+    pose(rivalAnim,spawnX-(narrow?.38:.56),y,spawnZ+.84,Math.PI-.25);
+    cam.pos=[spawnX+.21,y+1.34,spawnZ-1.21];
+    cam.target=[spawnX+(narrow?-.074:.24),y+(narrow?1.02:1.23),spawnZ];
+    cam.fov=narrow?55:42;
+    rival.visible=true; player.action=null;
+    shakeAmt=0; impactFlash=0;
+    Object.assign(rival,{telegraphT:0,staggerT:0,blocking:false});
+    Object.assign(player,{parryWin:0,awakenedT:0,blocking:false});
+    fxLightPos=[spawnX+.48,y+1.35,spawnZ-.42]; fxLightCol=[.37,.21,.115];
+    renderFrame();
   }
-  renderer.spawnBurst(bHero.tip[0], bHero.tip[1], bHero.tip[2], 16, P_TRAIL_A, 1.9, 0.075);
-  renderer.updateParticles(0.10, [player.x, player.y, player.z]);
-  fxLightPos = [cx + 0.48, cy + 0.14, cz - 0.40];
-  fxLightCol = [1.55, 1.02, 0.30];
-  renderFrame();
-  // Hold opening hero duel glow briefly so first render/preview pops, while player controls respond immediately
-  player.action = null; player.prevBlade = null; rival.telegraphT = 0;
-
+  titleShot();
+  window.addEventListener('resize',()=>{if(opening()) titleShot()});
   let lastT = performance.now(), fpsAcc = 0, fpsCnt = 0;
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastT) * 0.001); lastT = now;
+    const dt = clamp((now-lastT)*.001,0,.05); lastT = now;
+    if(opening()){requestAnimationFrame(loop);return}
     stepPhysics(dt);
-    renderFrame();
+    if(!opening()) renderFrame();
     fpsAcc += 1 / Math.max(0.001, dt); fpsCnt++;
     if (fpsCnt >= 15 && hudFps) { hudFps.textContent = Math.round(fpsAcc / fpsCnt) + ' FPS'; fpsAcc = 0; fpsCnt = 0; }
     requestAnimationFrame(loop);
@@ -7561,7 +7880,7 @@ function bootGame(opts = {}) {
   requestAnimationFrame(loop);
 }
 
-bootGame({ noPointerLock: true });
+bootGame({noPointerLock:true});
 </script>
 </body>
 </html>

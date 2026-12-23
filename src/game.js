@@ -92,7 +92,7 @@ export function bootGame(opts = {}) {
     comboStep: 0, comboWin: 0, m1Queued: false,
     blocking: false, parryWin: 0, parryFlash: 0, staggerT: 0,
     dashT: 0, dashCD: 0, chaseCD: 0, cds: [0, 0, 0],
-    lockOn: false, streak: 0,
+    lockOn: false,
     prevBlade: null,
   };
 
@@ -106,7 +106,7 @@ export function bootGame(opts = {}) {
     action: null, actionElapsed: 0, actionDur: 0, hitTicksDone: 0,
     telegraphT: 0, telegraphDur: 0, queuedAction: null,
     blocking: false, blockTimer: 0, parryFlash: 0, staggerT: 0,
-    dashT: 0, aiTimer: 1.0, strafeSign: 1, comboLeft: 0, respawnT: 0,
+    dashT: 0, aiTimer: 1.0, strafeSign: 1, comboLeft: 0,
     prevBlade: null,
   };
 
@@ -116,7 +116,8 @@ export function bootGame(opts = {}) {
     target: [spawnX + 0.15, player.y + 1.24, spawnZ - 2.6],
   };
 
-  let pvpActive = true;
+  let mode='menu', score=[0,0], intermission=0;
+  const opening = () => mode==='menu';
   let hitStopT = 0, shakeAmt = 0, impactFlash = 0;
   let fxLightPos = [spawnX, player.y + 1.4, spawnZ - 1.2];
   let fxLightCol = [0.65, 0.50, 0.20];
@@ -147,15 +148,40 @@ export function bootGame(opts = {}) {
     if (btnTouch) btnTouch.classList.toggle('active', touchHudOn);
     document.body.classList.toggle('touch-active', touchHudOn);
   }
-  function setPvp(on) {
-    pvpActive = !!on;
-    if (btnPvp) {
-      btnPvp.classList.toggle('active', pvpActive);
-      btnPvp.textContent = pvpActive ? 'PvP' : 'Calm';
-    }
-    if (!pvpActive) {
-      rival.telegraphT = 0; rival.action = null; rival.blocking = false;
-    }
+  function menu(){
+    mode='menu';
+    if(document.pointerLockElement) document.exitPointerLock();
+    document.body.classList.add('menu');
+    overlay.classList.remove('hidden');
+    topSettings.classList.remove('open');
+    keys.clear();
+    titleShot();
+  }
+
+  function begin(next){
+    mode=next;
+    document.body.classList.toggle('local',mode==='local');
+    topSettings.classList.remove('open');
+    keys.clear();
+    score=[0,0]; intermission=0;
+    fxLightCol=[0,0,0];
+    overlay.classList.add('hidden');
+    document.body.classList.remove('menu');
+    resetPlayer();
+    player.lockOn=mode==='hunt';
+    btnLock.classList.toggle('active',player.lockOn);
+    rival.visible=mode!=='roam';
+    rHud.hidden=!rival.visible;
+    rHud.querySelector('.r-name').textContent=mode==='local'?'PLAYER 2':'WITCH DUELIST';
+    showCallout(mode==='roam'?'BLACKPINE GROVE':'ROUND 1','gold',1);
+  }
+
+  function point(side){
+    if(intermission) return;
+    score[side]++;
+    intermission=score[side]===3?3.4:1.85;
+    const who=side?(mode==='local'?'PLAYER 2':'WITCH'):(mode==='local'?'PLAYER 1':'YOU');
+    showCallout(who+(score[side]===3?' · VICTORY':' · POINT')+'   '+score.join(' — '),side?'red':'gold',intermission);
   }
 
   function resetRival(dist = 5.4) {
@@ -163,7 +189,7 @@ export function bootGame(opts = {}) {
     const rx = trailX(rz) + (Math.random() - 0.5) * 0.8;
     rival.x = rx; rival.z = rz; rival.y = groundHeight(rx, rz);
     rival.vx = 0; rival.vy = 0; rival.vz = 0; rival.grounded = true;
-    rival.hp = rival.maxHp; rival.visible = true; rival.respawnT = 0;
+    rival.hp = rival.maxHp; rival.visible = true;
     rival.action = null; rival.telegraphT = 0; rival.blocking = false; rival.staggerT = 0;
     rival.aiTimer = 0.85; rival.comboLeft = 0; rival.prevBlade = null;
     renderer.breakTrail('rival');
@@ -172,18 +198,26 @@ export function bootGame(opts = {}) {
   }
 
   function resetPlayer() {
+    Object.assign(player,{comboStep:0,comboWin:0,m1Queued:false,parryWin:0,parryFlash:0,dashT:0,drawT:0,jumpBuf:0,awakenAnimT:0});
+    Object.assign(rival,{blockTimer:0,dashT:0,parryWin:0,dashCD:0,guard:100,heldGuard:false,chain:0,chainT:0,queuedAction:null});
+    hitStopT=0; shakeAmt=0; impactFlash=0;
     player.x = spawnX; player.z = spawnZ; player.y = groundHeight(spawnX, spawnZ);
     player.vx = 0; player.vy = 0; player.vz = 0; player.facingYaw = Math.PI;
     player.grounded = true; player.jumpsLeft = 2;
     player.hp = 100; player.blockMeter = 100; player.parryMeter = 100; player.awaken = 42; player.awakenedT = 0;
+    btnSheathe.classList.remove('active');
     player.action = null; player.blocking = false; player.staggerT = 0; player.sheathed = false;
     player.cds = [0, 0, 0]; player.dashCD = 0; player.chaseCD = 0; player.prevBlade = null;
     fig.setSheathed(false, 0);
     renderer.breakTrail('player');
-    cam.yaw = 0.24; cam.pitch = 0.04;
+    cam.yaw = 0.24; cam.pitch = 0.19;
     touchSprint = false;
     if (btnSprint) btnSprint.classList.remove('active');
-    resetRival(5.2);
+    if(mode!=='roam') resetRival(5.2);
+    rival.visible=mode!=='roam';
+    cam.pos=[spawnX+.92,player.y+1.6,spawnZ+3.15];
+    cam.target=[spawnX,player.y+1.05,spawnZ-1];
+    cam.fov=49;
   }
 
   // ---- Combat Actions ----
@@ -242,7 +276,7 @@ export function bootGame(opts = {}) {
   }
 
   function triggerM1() {
-    if (player.staggerT > 0) return;
+    if (player.staggerT > 0 || player.blocking || intermission) return;
     if (player.action) {
       if (player.action.startsWith('m1_') && player.actionElapsed / player.actionDur > 0.36) {
         player.m1Queued = true;
@@ -255,6 +289,7 @@ export function bootGame(opts = {}) {
   }
 
   function triggerSkill(idx) {
+    if(mode==='local') return;
     if (player.staggerT > 0 || player.cds[idx] > 0) return;
     if (player.action && player.actionElapsed / player.actionDur < 0.55) return;
     const names = ['iaido', 'crescent', 'flurry'];
@@ -265,6 +300,7 @@ export function bootGame(opts = {}) {
   }
 
   function triggerAwaken() {
+    if(mode==='local') return;
     if (player.awaken < 100 && player.awakenedT <= 0) {
       showCallout(`無限 ${Math.round(player.awaken)}%`, 'silver', 0.65);
       return;
@@ -288,7 +324,7 @@ export function bootGame(opts = {}) {
   }
 
   function triggerDash() {
-    if (player.dashCD > 0 || player.staggerT > 0) return;
+    if (intermission || player.dashCD > 0 || player.staggerT > 0) return;
     const p0 = [player.x, player.y + 1.0, player.z];
     const dir = getDesiredMoveDir();
     const dx = dir.len > 0.1 ? dir.mx : Math.sin(player.facingYaw);
@@ -305,6 +341,7 @@ export function bootGame(opts = {}) {
   }
 
   function triggerChase() {
+    if(mode==='local') return;
     if (player.chaseCD > 0 || !rival.visible || player.staggerT > 0) return;
     faceToward(player, rival.x, rival.z);
     const d = distToRival();
@@ -324,13 +361,14 @@ export function bootGame(opts = {}) {
   }
 
   function pressBlock() {
-    if (player.staggerT > 0 || player.action) return;
+    if (player.staggerT > 0 || player.action || intermission) return;
     if (player.sheathed) {
       player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
       if (btnSheathe) btnSheathe.classList.remove('active');
     }
     player.blocking = true;
-    if (player.parryMeter >= 20) {
+    if (mode==='local'?player.blockMeter>=20:player.parryMeter>=20) {
+      if(mode==='local') player.blockMeter-=14;
       player.parryWin = 0.24;
       player.parryMeter = Math.max(0, player.parryMeter - 14);
     }
@@ -349,11 +387,13 @@ export function bootGame(opts = {}) {
   let mouseMovedDist = 0;
 
   function getDesiredMoveDir() {
-    const fwdKey = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-    const strKey = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const held=(letter,arrow)=>Number(keys.has(letter)||(mode!=='local'&&keys.has(arrow)));
+    const fwdKey=held('w','arrowup')-held('s','arrowdown');
+    const strKey=held('d','arrowright')-held('a','arrowleft');
     const fwdIn = clamp(fwdKey - joyY, -1, 1);
     const strIn = clamp(strKey + joyX, -1, 1);
-    const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
+    const heading=mode==='local'?0:player.lockOn&&rival.visible?Math.atan2(player.x-rival.x,player.z-rival.z):cam.yaw;
+    const sinY = Math.sin(heading), cosY = Math.cos(heading);
     let mx = -sinY * fwdIn + cosY * strIn;
     let mz = -cosY * fwdIn - sinY * strIn;
     const len = Math.hypot(mx, mz);
@@ -365,13 +405,16 @@ export function bootGame(opts = {}) {
     audio.unlock();
     const k = e.key.toLowerCase();
     if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+    if(opening()) return;
+    if(k==='escape'){menu();return}
+    if(intermission) return;
     if (!keys.has(k)) {
       if (k === ' ') player.jumpBuf = 0.14;
       if (k === 'e') toggleSheathe();
       if (k === 'f') pressBlock();
       if (k === 'q') triggerDash();
       if (k === 'c') triggerChase();
-      if (k === 't') { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); }
+      if (k === 't' && rival.visible) { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); }
       if (k === '1') triggerSkill(0);
       if (k === '2') triggerSkill(1);
       if (k === '3') triggerSkill(2);
@@ -381,13 +424,14 @@ export function bootGame(opts = {}) {
         const on = audio.toggle();
         const bm = document.getElementById('btnAudio'); if (bm) bm.classList.toggle('active', on);
       }
-      if (k === 'r') resetPlayer();
+      if (k === 'r') begin(mode);
     }
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => {
     const k = e.key.toLowerCase();
     keys.delete(k);
+    if (k === 'l') {rival.heldGuard=false; if(mode==='local') rival.blocking=false;}
     if (k === 'f' && blockPointers.size === 0) releaseBlock();
   });
 
@@ -400,16 +444,10 @@ export function bootGame(opts = {}) {
   });
 
   const overlay = document.getElementById('startOverlay');
-  if (overlay) {
-    const dismiss = (e) => {
-      audio.unlock();
-      overlay.classList.add('hidden');
-      if (!opts.noPointerLock && !isTouchDevice && e.pointerType !== 'touch' && canvas.requestPointerLock) {
-        try { canvas.requestPointerLock(); } catch {}
-      }
-    };
-    overlay.addEventListener('click', dismiss);
-  }
+  for(const b of overlay.querySelectorAll('[data-mode]')) b.onclick=()=>{
+    audio.unlock();
+    begin(b.dataset.mode);
+  };
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
@@ -548,7 +586,7 @@ export function bootGame(opts = {}) {
   bindTap(btnDash, triggerDash);
   bindTap(btnChase, triggerChase);
   bindTap(btnSheathe, toggleSheathe);
-  bindTap(btnLock, () => { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); });
+  bindTap(btnLock, () => { if(!rival.visible) return; player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); });
   bindTap(btnSprint, () => { touchSprint = !touchSprint; if (btnSprint) btnSprint.classList.toggle('active', touchSprint); });
 
   // Hotbar Skill Slots (both clickable on desktop & tappable on mobile!)
@@ -561,9 +599,9 @@ export function bootGame(opts = {}) {
   const btnA = document.getElementById('btnAudio');
   if (btnA) btnA.addEventListener('click', () => { audio.unlock(); btnA.classList.toggle('active', audio.toggle()); });
   const btnR = document.getElementById('btnReset');
-  if (btnR) btnR.addEventListener('click', resetPlayer);
+  if (btnR) btnR.addEventListener('click', () => begin(mode));
   if (btnTouch) btnTouch.addEventListener('click', () => setTouchHud(!touchHudOn));
-  if (btnPvp) btnPvp.addEventListener('click', () => setPvp(!pvpActive));
+  if (btnPvp) btnPvp.addEventListener('click', menu);
   if (btnGear && topSettings) btnGear.addEventListener('click', () => topSettings.classList.toggle('open'));
 
   function resize() {
@@ -573,10 +611,10 @@ export function bootGame(opts = {}) {
     renderer.resize(rect.width * dpr, rect.height * dpr);
   }
   window.addEventListener('resize', resize);
-  if (isTouchDevice && window.innerWidth <= 500) setQuality('high');
+  if (isTouchDevice) setQuality('high');
   else resize();
   setTouchHud(touchHudOn);
-  setPvp(true);
+  setFinish('black');
 
   function sampleSupportHeight(x, z, curY) {
     let h = groundHeight(x, z);
@@ -630,7 +668,14 @@ export function bootGame(opts = {}) {
 
   function handlePlayerHitOnRival(meta) {
     const d = distToRival();
-    if (!rival.visible || d > meta.range) return;
+    if (!rival.visible || d > meta.range || Math.abs(player.y-rival.y)>1.5 || rival.dashT>.06) return;
+    if(rival.parryWin>0){
+      rival.parryWin=0; player.staggerT=1.5; player.action=null; player.m1Queued=false;
+      audio.playClash(true); hitStopT=.09; impactFlash=.6;
+      renderer.spawnBurst(rival.x,rival.y+1,rival.z,25,P_TRAIL_B,4,.08);
+      showCallout('COUNTER PARRY','cyan',.7);
+      return;
+    }
     const mid = [(player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5 + 1.15, (player.z + rival.z) * 0.5];
     const dirX = (rival.x - player.x) / Math.max(0.05, d);
     const dirZ = (rival.z - player.z) / Math.max(0.05, d);
@@ -651,7 +696,8 @@ export function bootGame(opts = {}) {
       return;
     }
 
-    if (rival.blocking && rival.staggerT <= 0 && !meta.heavy) {
+    if (rival.blocking && rival.staggerT <= 0 && (mode==='local'|| !meta.heavy)) {
+      rival.guard=Math.max(0,rival.guard-(meta.heavy?24:14));
       rival.vx = dirX * 3.0; rival.vz = dirZ * 3.0;
       audio.playBlock();
       showCallout('GUARDED', 'silver', 0.55);
@@ -676,12 +722,11 @@ export function bootGame(opts = {}) {
     if (meta.heavy) renderer.spawnRing([rival.x, rival.y + 1.1, rival.z], [dirX, 0.3, dirZ], 0.15, 2.2, P_TRAIL_A, 0.24);
     fxLightPos = mid; fxLightCol = meta.heavy ? [3.4, 2.2, 0.6] : [1.0, 2.4, 3.2];
 
-    if (rival.hp <= 0) {
-      rival.visible = false; rival.respawnT = 2.6;
-      player.streak++;
+    if (rival.hp <= 0 && !intermission) {
+      rival.visible = false;
       player.awaken = Math.min(100, player.awaken + 26);
       impactFlash = 0.78; shakeAmt = 0.38;
-      showCallout(`KO!  STREAK ${player.streak}`, 'gold', 1.45);
+      point(0);
       renderer.spawnRing([rival.x, rival.y + 1.0, rival.z], [0, 1, 0], 0.2, 4.2, P_TRAIL_A, 0.46);
       renderer.spawnBurst(rival.x, rival.y + 1.0, rival.z, 34, R_TRAIL_A, 4.4, 0.11);
       audio.playClash(true);
@@ -690,7 +735,7 @@ export function bootGame(opts = {}) {
 
   function handleRivalHitOnPlayer(meta) {
     const d = distToRival();
-    if (d > meta.range + 0.25 || player.dashT > 0.06) return;
+    if (Math.abs(player.y-rival.y)>1.5 || d > meta.range + 0.25 || player.dashT > 0.06) return;
     const mid = [(player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5 + 1.15, (player.z + rival.z) * 0.5];
     const dirX = (player.x - rival.x) / Math.max(0.05, d);
     const dirZ = (player.z - rival.z) / Math.max(0.05, d);
@@ -728,30 +773,62 @@ export function bootGame(opts = {}) {
     }
 
     // Clean hit on player
-    player.hp = Math.max(0, player.hp - meta.dmg * 0.72);
+    player.hp = Math.max(0, player.hp - meta.dmg * (mode==='local'?1:.82));
     player.staggerT = 0.26; player.action = null;
     player.vx = dirX * 3.8; player.vz = dirZ * 3.8;
     shakeAmt = 0.22; impactFlash = 0.30;
     audio.playHit(false);
     renderer.spawnBurst(player.x, player.y + 1.15, player.z, 16, R_TRAIL_A, 3.0, 0.09);
     fxLightPos = [player.x, player.y + 1.1, player.z]; fxLightCol = [3.2, 0.5, 1.0];
-    if (player.hp <= 0) {
-      player.hp = 100; player.streak = 0;
-      showCallout('DARKNESS RECLAIMS', 'red', 1.25);
+    if (player.hp <= 0 && !intermission) {
+      point(1);
       renderer.spawnRing([player.x, player.y + 1.0, player.z], [0, 1, 0], 0.2, 3.2, R_TRAIL_A, 0.42);
     }
   }
 
-  function stepRivalAI(dt) {
-    if (!rival.visible) {
-      rival.respawnT -= dt;
-      if (rival.respawnT <= 0) resetRival(6.2);
-      return;
+  function controlSecond(dt){
+    faceToward(rival,player.x,player.z);
+    if(rival.dashT>0) return;
+    const x=Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
+    const z=Number(keys.has('arrowdown'))-Number(keys.has('arrowup'));
+    const len=Math.hypot(x,z);
+    const defending=keys.has('l');
+    if(!defending) rival.guard=Math.min(100,rival.guard+20*dt);
+    rival.blocking=defending&&rival.guard>8;
+    if(rival.blocking&&!rival.heldGuard&&rival.guard>=20){
+      rival.parryWin=.24; rival.guard-=14;
     }
+    rival.heldGuard=defending;
+    const speed=(rival.blocking?2.3:5.1)/Math.max(1,len);
+    rival.vx=x*speed; rival.vz=z*speed;
+    if(keys.has('i')&&rival.grounded){rival.vy=8.4;rival.grounded=false}
+    if(rival.blocking) return;
+    if(keys.has('j')&&!rival.dashCD){
+      rival.dashT=.20; rival.dashCD=.95;
+      rival.vx=19.5*(len?x/len:Math.sin(rival.facingYaw));
+      rival.vz=19.5*(len?z/len:Math.cos(rival.facingYaw));
+      audio.playDash();
+    } else if(keys.has('k')){
+      rival.chain=rival.chainT?rival.chain%4+1:1;
+      rival.chainT=.83;
+      rival.action='m1_'+rival.chain;
+      const meta=SLASH_META[rival.action];
+      rival.actionDur=meta.dur; rival.actionElapsed=0; rival.hitTicksDone=0;
+      rival.vx=Math.sin(rival.facingYaw)*meta.lunge;
+      rival.vz=Math.cos(rival.facingYaw)*meta.lunge;
+      rival.prevBlade=null; renderer.breakTrail('rival'); audio.playSlash(rival.chain,meta.heavy);
+    }
+  }
+
+  function stepRivalAI(dt) {
+    if (!rival.visible) return;
+    rival.dashCD=Math.max(0,rival.dashCD-dt);
+    rival.chainT=Math.max(0,rival.chainT-dt);
+    rival.parryWin=Math.max(0,rival.parryWin-dt);
     rival.staggerT = Math.max(0, rival.staggerT - dt);
     rival.parryFlash = Math.max(0, rival.parryFlash - dt * 3.5);
     rival.dashT = Math.max(0, rival.dashT - dt);
-    if (rival.blockTimer > 0) { rival.blockTimer -= dt; rival.blocking = rival.blockTimer > 0; }
+    if(mode!=='local' && rival.blockTimer > 0) { rival.blockTimer -= dt; rival.blocking = rival.blockTimer > 0; }
     else rival.blocking = false;
 
     const d = distToRival();
@@ -786,7 +863,9 @@ export function bootGame(opts = {}) {
             rival.aiTimer = 0.72 + Math.random() * 0.65;
           }
         }
-      } else if (pvpActive) {
+      } else if(mode==='local'){
+        controlSecond(dt);
+      } else if (mode==='hunt') {
         faceToward(rival, player.x, player.z);
         rival.aiTimer -= dt;
         const toX = (player.x - rival.x) / Math.max(0.05, d);
@@ -830,6 +909,7 @@ export function bootGame(opts = {}) {
     if (!rival.action && rival.dashT <= 0) { rival.vx *= Math.exp(-3.5 * dt); rival.vz *= Math.exp(-3.5 * dt); }
     applyCollisions(rival);
     const rf = sampleSupportHeight(rival.x, rival.z, rival.y);
+    if(mode==='local'&&rival.y>rf+.08) rival.grounded=false;
     if (rival.y <= rf) { rival.y = rf; rival.vy = 0; rival.grounded = true; }
 
     rivalAnim.update(dt, {
@@ -852,6 +932,15 @@ export function bootGame(opts = {}) {
     if (calloutT > 0) {
       calloutT -= dt;
       if (calloutT <= 0 && calloutEl) calloutEl.className = '';
+    }
+    if(intermission>0){
+      intermission=Math.max(0,intermission-dt);
+      renderer.updateParticles(dt,[player.x,player.y,player.z]);
+      if(!intermission){
+        if(score.includes(3)){menu();return}
+        resetPlayer(); showCallout('ROUND '+(1+score[0]+score[1]),'gold',.85);
+      }
+      return;
     }
     fxLightCol[0] *= Math.exp(-7.5 * dt);
     fxLightCol[1] *= Math.exp(-7.5 * dt);
@@ -887,7 +976,7 @@ export function bootGame(opts = {}) {
     player.parryMeter = Math.min(100, player.parryMeter + dt * 28);
 
     // Hold M1 to keep chaining fast combos!
-    if (m1Pointers.size > 0) triggerM1();
+    if (m1Pointers.size > 0 || keys.has('x')) triggerM1();
 
     // Sync scabbard mount smoothly during draw/sheathe
     if (player.drawT > 0.12 && player.sheathed) fig.setSheathed(true, (1 - player.drawT / 0.30) * 0.45);
@@ -896,7 +985,7 @@ export function bootGame(opts = {}) {
     // Player movement (suppressed partially during slash/dash/stagger)
     const mv = getDesiredMoveDir();
     const joyMag = Math.hypot(joyX, joyY);
-    const sprinting = keys.has('shift') || touchSprint || joyMag > 0.86;
+    const sprinting = mode!=='local' && (keys.has('shift') || touchSprint || joyMag > 0.86);
     const maxRun = 5.1, maxSprint = player.awakenedT > 0 ? 10.2 : 8.7;
     if (!player.action && player.dashT <= 0 && player.staggerT <= 0) {
       const spdMul = player.blocking ? 0.45 : 1.0;
@@ -940,7 +1029,7 @@ export function bootGame(opts = {}) {
     else player.coyote = Math.max(0, player.coyote - dt);
     if (player.jumpBuf > 0) player.jumpBuf -= dt;
 
-    if (player.jumpBuf > 0 && (player.coyote > 0 || player.jumpsLeft > 0) && player.staggerT <= 0) {
+    if (player.jumpBuf > 0 && (player.coyote > 0 || (mode!=='local' && player.jumpsLeft > 0)) && player.staggerT <= 0) {
       const isDouble = player.coyote <= 0;
       player.vy = isDouble ? 7.8 : 8.5;
       player.grounded = false; player.coyote = 0; player.jumpBuf = 0;
@@ -1000,8 +1089,8 @@ export function bootGame(opts = {}) {
     stepRivalAI(dt);
 
     // Camera with lock-on & subtle dynamic combat shake
-    if (player.lockOn && rival.visible) {
-      const wantYaw = Math.atan2(player.x - rival.x, player.z - rival.z);
+    if (mode!=='local' && player.lockOn && rival.visible) {
+      const wantYaw = Math.atan2(player.x-rival.x,player.z-rival.z)+.44;
       cam.yaw += wrapAngle(wantYaw - cam.yaw) * (1 - Math.exp(-8 * dt));
     }
     const wantFov = lerp(49, 59, clamp((hSpd - 3.8) / 7.5, 0, 1)) + (player.dashT > 0 ? 7 : 0);
@@ -1010,12 +1099,35 @@ export function bootGame(opts = {}) {
     const shOff = 0.42;
     const tgt = [
       player.x + Math.cos(cam.yaw) * shOff * 0.25,
-      player.y + 1.30,
+      player.y + 1.04,
       player.z - Math.sin(cam.yaw) * shOff * 0.25,
     ];
     let cx = tgt[0] + Math.sin(cam.yaw) * cp * cam.dist + Math.cos(cam.yaw) * shOff * 0.4;
     let cy = tgt[1] + sp * cam.dist + 0.14;
     let cz = tgt[2] + Math.cos(cam.yaw) * cp * cam.dist - Math.sin(cam.yaw) * shOff * 0.4;
+    if(player.lockOn && rival.visible && mode==='hunt'){
+      const offset=Math.min(distToRival()*.24,.88);
+      tgt[0]+=Math.cos(cam.yaw)*offset;
+      tgt[2]-=Math.sin(cam.yaw)*offset;
+    }
+    if(mode==='local'){
+      cam.yaw=0;
+      tgt[0]=(player.x+rival.x)/2; tgt[2]=(player.z+rival.z)/2; tgt[1]=(player.y+rival.y)/2+.75;
+      const distance=4.1+distToRival()*.84*Math.max(1,canvas.height/canvas.width);
+      cx=tgt[0]; cy=tgt[1]+distance*.64; cz=tgt[2]+distance*.78;
+    }
+    // Stop the shoulder camera before it passes behind a trunk.
+    if(mode!=='local'){
+      const dx=cx-tgt[0],dz=cz-tgt[2],len=Math.hypot(dx,dz);
+      let travel=len;
+      for(const trunk of forest.colliders.trunks){
+        const x=trunk.x-tgt[0], z=trunk.z-tgt[2];
+        const along=(x*dx+z*dz)/len,side=(x*dz-z*dx)/len;
+        const radius=trunk.r+.16;
+        if(along>0 && Math.abs(side)<radius) travel=Math.min(travel,Math.max(.65,along-Math.sqrt(radius*radius-side*side)));
+      }
+      cx=tgt[0]+dx*travel/len;cz=tgt[2]+dz*travel/len;
+    }
     cy = Math.max(cy, groundHeight(cx, cz) + 0.45);
     const ck = 1 - Math.exp(-12 * dt);
     cam.pos[0] = lerp(cam.pos[0], cx, ck); cam.pos[1] = lerp(cam.pos[1], cy, ck); cam.pos[2] = lerp(cam.pos[2], cz, ck);
@@ -1030,7 +1142,8 @@ export function bootGame(opts = {}) {
     if (pAwkFill) pAwkFill.style.width = `${player.awaken}%`;
     if (rHpFill) rHpFill.style.width = `${(rival.hp / rival.maxHp) * 100}%`;
     if (rHud) rHud.style.opacity = rival.visible ? '1' : '0.35';
-    if (hudStreak) hudStreak.textContent = `KO ${player.streak}`;
+    document.getElementById('rGuard').style.width=rival.guard+'%';
+    if (hudStreak) hudStreak.textContent = mode==='roam'?'ROAM':score.join(' : ');
     if (hudState) {
       hudState.textContent = player.parryWin > 0 ? 'PARRY'
         : player.blocking ? 'GUARD'
@@ -1059,7 +1172,7 @@ export function bootGame(opts = {}) {
     const shY = (Math.random() - 0.5) * shakeAmt;
     const cp = [cam.pos[0] + shX, cam.pos[1] + shY, cam.pos[2]];
     const rAura = rival.telegraphT > 0 ? [1.0, 0.16, 0.28] : rival.staggerT > 0 ? [0.28, 0.90, 1.0] : [0.55, 0.12, 0.25];
-    const rAuraAmt = rival.telegraphT > 0 ? 0.95 : rival.staggerT > 0 ? 0.45 : rival.blocking ? 0.35 : 0.10;
+    const rAuraAmt = opening()?0:rival.telegraphT > 0 ? 0.95 : rival.staggerT > 0 ? 0.45 : rival.blocking ? 0.35 : 0.10;
     const pAura = player.parryWin > 0 ? P_TRAIL_B : player.awakenedT > 0 ? P_AWK_A : player.blocking ? P_TRAIL_A : P_TRAIL_B;
     const pAuraAmt = player.parryWin > 0 ? 0.85 : player.awakenedT > 0 ? 0.72 : player.blocking ? 0.38 : 0.0;
     renderer.render(
@@ -1069,44 +1182,35 @@ export function bootGame(opts = {}) {
     );
   }
 
-  // Opening hero shot: Body-kun armed with katana & hip sheath facing the eerie Witch-Hat Rival in dark fog!
-  animator.update(0.016, {
-    speed: 0, maxRun: 5.1, maxSprint: 8.7, grounded: true, vy: 0,
-    lookYawDiff: 0, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
-    combat: { sheathed: false, action: 'm1_1', actionT: 0.48 },
-  });
-  rivalAnim.update(0.016, {
-    speed: 0, maxRun: 4.9, maxSprint: 8.4, grounded: true, vy: 0,
-    lookYawDiff: 0, worldX: rival.x, worldY: rival.y, worldZ: rival.z, facingYaw: rival.facingYaw,
-    combat: { sheathed: false, telegraphT: 0.72 },
-  });
-  // Seed sleek saturated gold-amber -> electric-cyan katana slash arc & crackling lightning (keeps Rival readable!)
-  const bHero = getBladeWorld(fig);
-  const cx = player.x + 0.16, cy = player.y + 1.06, cz = player.z + 0.10;
-  for (let i = 0; i <= 18; i++) {
-    const t = i / 18;
-    const ang = -1.10 + t * 1.95;
-    const base = [cx + Math.cos(ang) * 0.54, cy - 0.18 + t * 0.42, cz + Math.sin(ang) * 0.40 - 0.12];
-    const tip  = [cx + Math.cos(ang) * 1.24, cy - 0.24 + t * 0.72, cz + Math.sin(ang) * 0.92 - 0.24];
-    renderer.pushTrail('player', base, tip, P_TRAIL_A, P_TRAIL_B, 1.85, 0.88);
-    if (i === 18) {
-      renderer.spawnLightning(tip, [tip[0] + 0.48, tip[1] + 0.62, tip[2] - 0.35], P_TRAIL_B, 1.55, 0.28);
-      renderer.spawnLightning(base, [bHero.tip[0], bHero.tip[1], bHero.tip[2]], P_TRAIL_A, 1.55, 0.22);
-    }
+  function titleShot(){
+    renderer.updateParticles(2,[spawnX,groundHeight(spawnX,spawnZ),spawnZ]);
+    const narrow=canvas.width/canvas.height<1;
+    const pose=(anim,x,y,z,yaw)=>anim.update(.016,{
+      speed:0,maxRun:5,maxSprint:8,grounded:true,vy:0,lookYawDiff:0,
+      worldX:x,worldY:y,worldZ:z,facingYaw:yaw,combat:{sheathed:false}
+    });
+    fig.setSheathed(false);
+    const y=groundHeight(spawnX,spawnZ);
+    pose(animator,spawnX,y,spawnZ,Math.PI-.55);
+    pose(rivalAnim,spawnX-(narrow?.38:.56),y,spawnZ+.84,Math.PI-.25);
+    cam.pos=[spawnX+.21,y+1.34,spawnZ-1.21];
+    cam.target=[spawnX+(narrow?-.074:.24),y+(narrow?1.02:1.23),spawnZ];
+    cam.fov=narrow?55:42;
+    rival.visible=true; player.action=null;
+    shakeAmt=0; impactFlash=0;
+    Object.assign(rival,{telegraphT:0,staggerT:0,blocking:false});
+    Object.assign(player,{parryWin:0,awakenedT:0,blocking:false});
+    fxLightPos=[spawnX+.48,y+1.35,spawnZ-.42]; fxLightCol=[.37,.21,.115];
+    renderFrame();
   }
-  renderer.spawnBurst(bHero.tip[0], bHero.tip[1], bHero.tip[2], 16, P_TRAIL_A, 1.9, 0.075);
-  renderer.updateParticles(0.10, [player.x, player.y, player.z]);
-  fxLightPos = [cx + 0.48, cy + 0.14, cz - 0.40];
-  fxLightCol = [1.55, 1.02, 0.30];
-  renderFrame();
-  // Hold opening hero duel glow briefly so first render/preview pops, while player controls respond immediately
-  player.action = null; player.prevBlade = null; rival.telegraphT = 0;
-
+  titleShot();
+  window.addEventListener('resize',()=>{if(opening()) titleShot()});
   let lastT = performance.now(), fpsAcc = 0, fpsCnt = 0;
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastT) * 0.001); lastT = now;
+    const dt = clamp((now-lastT)*.001,0,.05); lastT = now;
+    if(opening()){requestAnimationFrame(loop);return}
     stepPhysics(dt);
-    renderFrame();
+    if(!opening()) renderFrame();
     fpsAcc += 1 / Math.max(0.001, dt); fpsCnt++;
     if (fpsCnt >= 15 && hudFps) { hudFps.textContent = Math.round(fpsAcc / fpsCnt) + ' FPS'; fpsAcc = 0; fpsCnt = 0; }
     requestAnimationFrame(loop);

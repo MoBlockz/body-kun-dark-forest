@@ -1,44 +1,37 @@
-# MugeN // Body-kun Midnight Sword PvP
+﻿# Nightfall — Blackpine Grove
 
-A pitch-black midnight **WebGL2 HDR** fast-paced sword PvP game inspired by Roblox **MugeN (`無限`)**. Wield a curved katana & lacquered hip sheath (`saya`) in an oppressive dark forest against an eerie pale-faced **Witch-Hat Shadow Duelist**, with 4-hit slashing sequences, glowing 3D blade ribbon trails, blocking, **Perfect Parrying**, blade clashes, flash-step dashing, skills, Awakening, and full **multi-touch mobile controls**.
+[Play on GitHub Pages](https://ty-robb.github.io/body-kun-dark-forest/) or download **game-preview.html** and open it in a WebGL2 browser. All models, shaders and audio run locally.
 
-**Play Live:** https://ty-robb.github.io/body-kun-dark-forest/
+## Modes
 
-## Desktop Controls
+- **Witch duel** pits you against a computer-controlled swordswoman. A red glow signals her windup. Tap guard as the blade arrives to parry. Hold guard to absorb a hit at the cost of stamina.
+- **Local versus** puts two people on one keyboard with a shared camera. Both have a four-hit sword combo, guard, parry, jump and dash. The first player to win three rounds takes the match. There is no online matchmaking.
+- **Explore the woods** removes the opponent. Run, double-jump and practice sword techniques.
 
-| Input | Action |
-|---|---|
-| `WASD` / Arrows | Move (camera-relative) |
-| `Shift` | Sprint |
-| `LMB` | 4-hit katana slashing combo (auto-draws if sheathed) |
-| `F` / `RMB` | Hold to Block (Guard bar) · Tap on enemy telegraph for **Perfect Parry** |
-| `E` | Draw / Sheathe katana (`saya` scabbard on left hip) |
-| `Q` | Flash-Step Dash (with lightning arc & i-frames) |
-| `C` | Chase lightning lunge onto Rival |
-| `T` | Toggle Target Lock-On |
-| `1` / `2` / `3` | Sword Skills: **Iaido Flash**, **Crescent Cleave**, **Tempest Flurry** |
-| `G` | Activate **MugeN Awakening (`無限`)** when gauge reaches 100% |
-| `Space` | Variable-height jump & aerial double-jump |
-| Mouse / Drag / Scroll | Orbit camera & zoom |
-| `B` / `M` / `R` | Gray vs Black finish / Audio toggle / Reset |
+| Action | Player 1 | Player 2 |
+|---|---|---|
+| Move | WASD | Arrow keys |
+| Slash | X or left click | K |
+| Guard / parry | F or right mouse | L |
+| Dash | Q | J |
+| Jump | Space | I |
 
-## Mobile & Touch Controls
+Use E to sheath or draw, B for grey or black finish, M for audio, R to restart, and Esc for the menu. In solo play, use Shift to sprint, C to chase, T to toggle lock, 1–3 for special attacks and G to awaken. Drag to look and scroll to zoom.
 
-Touch controls appear automatically on touchscreens & narrow viewports (`≤ 640px`), and can also be toggled anytime with the **`Touch`** pill:
+On touchscreens, move with the left stick and drag or pinch on the right. Push the stick to its edge to sprint. Tap the gear for graphics, sound, touch controls and the menu. Select Perf on slower devices.
 
-- **Left Virtual Thumbstick**: Analog camera-relative movement (push past outer ring for auto-sprint)
-- **Right Canvas Drag / Pinch**: Orbit camera with one finger; pinch with two fingers to zoom
-- **Right Action Arc**:
-  - **`SLASH`**: Tap or hold for fast 4-hit katana combo chains
-  - **`GUARD`**: Hold to block; tap on the rival's red telegraph aura to **Perfect Parry**
-  - **`DASH`** / **`CHASE`** / **`JUMP`** (tap again mid-air for double-jump)
-  - **`SHEATH`** / **`LOCK`** / **`RUN`** chips
-- **Bottom Hotbar**: Tap **`1 IAIDO`**, **`2 CLEAVE`**, **`3 FLURRY`**, or **`G 無限`** directly
+## Models and rendering
 
-## Engine & Visuals
+The equipped fighters are **ronin.glb** and **witch.glb**. The unarmed articulated figures are **body-kun-reference.glb** and **body-kun-apose.glb**. **dark-forest.glb** contains the grove. The GLBs include geometry, materials and vertex shading. The game adds procedural surfaces, weather, foliage cutouts, fog, animated lighting and blade trails in WebGL2.
 
-- **Oppressive MugeN Darkness**: Ultra-dark ink shadows, heavy fog swallowing the woods, haunting veiled full moon, cold silver-blue rim silhouettes, cool-desaturated horror grading, vignette & film grain.
-- **3D HDR Combat VFX**: Sub-stepped GPU **katana slash ribbon trails** (gold-amber → electric-cyan for Player; crimson → ghost-silver for Rival), crackling midpoint-displaced 3D lightning bolts, expanding shockwave rings, dynamic combat point light, hit-stop, camera shake & impact flash/chromatic aberration.
-- **Dual Characters (`src/weapons.js`)**: Articulated 32-joint **S.H.Figuarts Male Body-kun** + procedural curved katana & lacquered `saya` scabbard, facing a custom **Witch-Hat Shadow Duelist** with porcelain face mask, hollow eyes, pale bangs, and flared dark mantle.
-- **Dual Shadows, SSAO & Bloom**: `2048×2048` static alpha-cutout forest + `1024×1024` dynamic fighter shadows, `DEPTH_COMPONENT24` 8-tap SSAO, 2-level wide separable HDR bloom, soft raindrop puddle ripples & slanted falling silver rain.
-- **Procedural Web Audio (`src/audio.js`)**: Katana metallic draw *shing!*, scabbard *clack*, razor slashes, multi-partial steel clash & thunder Perfect Parry, dash zap, Awakening thunderclap, rain & wind.
+## Build with Bun
+
+Run from the repository root. The game uses the modules in src directly. Regenerate the standalone HTML and assets after changing them.
+
+```sh
+bun src/export_glb.js
+bun src/export_forest_glb.js
+bun src/build_preview.js
+bun src/build_forest_preview.js
+bun src/build_game_preview.js
+```

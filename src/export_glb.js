@@ -1,3 +1,4 @@
+import {attachSwordRig, EXTRA_MATERIALS} from './weapons.js';
 // Exports articulated male Body-kun to glTF 2.0 binary (.glb) and Wavefront OBJ (.obj)
 // and validates exported binary chunks, bounds, grounding, and NaN/Infinity freedom.
 
@@ -13,7 +14,7 @@ function pad4(byteLen, fillByte = 0x00) {
   return rem === 0 ? 0 : 4 - rem;
 }
 
-function writeGLB(fig, filePath) {
+function writeGLB(fig, filePath, palette = MATERIALS) {
   const bufferParts = [];
   let byteOffset = 0;
 
@@ -46,7 +47,7 @@ function writeGLB(fig, filePath) {
   const getOrBuildMeshIdx = (meshObj, label) => {
     if (meshMap.has(meshObj)) return meshMap.get(meshObj);
     const primitives = [];
-    for (const mat of MATERIALS) {
+    for (const mat of palette) {
       const sub = meshObj.extractMaterial(mat.id);
       if (!sub) continue;
 
@@ -173,7 +174,7 @@ function writeGLB(fig, filePath) {
     },
     scene: 0,
     scenes: [{ name: `BodyKun_${fig.poseName}`, nodes: rootIndices }],
-    materials: MATERIALS.map((m) => ({
+    materials: palette.map((m) => ({
       name: m.name,
       pbrMetallicRoughness: {
         baseColorFactor: [m.baseColor[0], m.baseColor[1], m.baseColor[2], 1.0],
@@ -337,3 +338,13 @@ console.log(
 if (Math.abs(refFig.stats.minY) > 0.002) throw new Error(`Reference minY not grounded: ${refFig.stats.minY}`);
 if (Math.abs(aposeFig.stats.minY) > 0.002) throw new Error(`A-Pose minY not grounded: ${aposeFig.stats.minY}`);
 console.log('OK: All GLB/OBJ files validated.');
+
+for(const isRival of [false,true]){
+  const fig=attachSwordRig(createBodyKun('reference'),{isRival,startSheathed:true});
+  const file=join(OUT_DIR,isRival?'witch.glb':'ronin.glb');
+  const shell=MATERIALS.map((m,i)=>({...m,baseColor: (isRival?
+    [[.015,.017,.024],[.01,.012,.018],[.004,.005,.008]]:
+    [[.022,.024,.03],[.014,.016,.022],[.006,.007,.01]])[i]}));
+  writeGLB(fig,file,[...shell,...EXTRA_MATERIALS]);
+  console.log(file,validateGLB(file));
+}

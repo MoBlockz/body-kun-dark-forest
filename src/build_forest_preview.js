@@ -396,7 +396,7 @@ const viewerScript = `
         albedo = mix(vec3(0.012, 0.036, 0.016), vec3(0.038, 0.082, 0.032), lf);
         rough = 0.68;
         sss = 0.72;
-      } else if (uMatId == 5) {
+      } else if (uMatId == 5 || uMatId == 7) {
         // Rich dark woodland emerald fern fronds (moody, never neon)
         float ff = fbm(np * 5.8);
         float tip = smoothstep(0.18, 0.95, vUV.y);

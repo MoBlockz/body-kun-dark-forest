@@ -16,6 +16,7 @@ export const FOREST_MATERIALS = [
   { id: 4, name: 'Canopy_Foliage',      baseColor: [0.024, 0.056, 0.026], roughness: 0.68, metallic: 0.0, doubleSided: true },
   { id: 5, name: 'Forest_Ferns',        baseColor: [0.022, 0.078, 0.030], roughness: 0.62, metallic: 0.0, doubleSided: true },
   { id: 6, name: 'Gnarled_Bark_Wet',    baseColor: [0.020, 0.022, 0.020], roughness: 0.74, metallic: 0.0, doubleSided: false },
+  { id: 7, name:'Sedge', baseColor:[.031,.064,.033], roughness:.68, metallic:0, doubleSided:true },
 ];
 
 function mulberry32(seed) {
@@ -377,7 +378,7 @@ export function createDarkForest() {
 
   const terrain = new ForestMesh('terrain', 1);
   const coniferTrunks = new ForestMesh('conifer_trunks', 0);
-  const gnarledTrees = new ForestMesh('gnarled_trees', 6);
+  const gnarledTrees = new ForestMesh('gnarled_trees', 0);
   const deadBranches = new ForestMesh('dead_branches', 6);
   const spruceBoughs = new ForestMesh('spruce_boughs', 3);
   const canopyFoliage = new ForestMesh('canopy_foliage', 4);
@@ -687,7 +688,55 @@ export function createDarkForest() {
     addBarkTube(fallenWood, pts, rads, 10, { barkAmp: 0.015, aoBot: 0.32, aoTop: 0.85, capTop: true });
   }
 
+  // A broken wall of slender trunks beyond the arena and crooked roots along the banks.
+  const fringe = new ForestMesh('mist_pines',0);
+  const roots = new ForestMesh('buttress_roots',0);
+  for(let i=0;i<152;i++){
+    const edge=i%4, offset=rng()*2.3;
+    const x=edge<2?(edge?1:-1)*(19.6+offset):lerp(-21,21,rng());
+    const z=edge<2?lerp(-29,15,rng()):edge===2?-27.6-offset:13.6+offset;
+    const base=groundHeight(x,z)-.25,h=8+rng()*10,r=.065+rng()*.14;
+    const dx=rng()-.5,dz=rng()-.5;
+    addBarkTube(fringe,[[x,base,z],[x,base+1,z],[x+dx*.4,base+h*.55,z+dz*.4],[x+dx,base+h,z+dz]],[r*1.55,r,r*.8,.018],6);
+    for(let k=0;k<6;k++){
+      const t=.18+rng()*.46, a=rng()*TAU, px=x+dx*t,pz=z+dz*t,py=base+t*h;
+      addBarkTube(deadBranches,[[px,py,pz],[px+Math.sin(a)*.7,py-.12,pz+Math.cos(a)*.7],[px+Math.sin(a)*1.45,py+.15,pz+Math.cos(a)*1.45]],[.034,.018,.001],3);
+    }
+  }
+  for(const {x,z,r} of colliders.trunks) for(let j=0;j<6;j++){
+    const a=(j+rng()*.6)*TAU/6, length=r*(2.8+2.5*rng()), path=[];
+    for(let k=0;k<=6;k++){
+      const t=k/6, angle=a+.19*Math.sin(7*t+j);
+      const px=x+Math.cos(angle)*length*t, pz=z+Math.sin(angle)*length*t;
+      path.push([px,groundHeight(px,pz)+r*1.65*(1-t)**6-.028*t,pz]);
+    }
+    addBarkTube(roots,path,[.52,.48,.36,.27,.18,.09,.015].map(w=>w*r),7,{barkAmp:.009});
+  }
+  // Extend the gnarled corridor behind the starting clearing.
+  for(const z of [8.7,12.4]) for(const side of [-1,1]) addGnarledTree(side,z,1.18);
+  for(let i=0;i<14;i++){
+    const z=6+rng()*7, x=(i%2?1:-1)*(4.7+10*rng());
+    addConifer(x,z,.17+rng()*.17,11+rng()*6,false,.7);
+  }
+  // Folded leaves and clumps of bent sedge, with a bare strip along the trail.
+  const understory=new ForestMesh('woodland_sedge',7);
+  for(let i=0;i<2850;i++){
+    const z=rng()*40-26, x=trailX(z)+(i%2?1:-1)*(.83+12*rng()**1.6);
+    const h=.045+.24*rng()**2;
+    for(let j=0;j<5;j++){
+      const a=TAU*rng(),c=Math.cos(a),s=Math.sin(a),w=.009+.012*rng();
+      const px=x+.16*rng(),pz=z+.16*rng(),y=groundHeight(px,pz)-.022;
+      const height=h*(.52+rng()*.76);
+      const point=(u,v)=>understory.addV(px+c*height*v*v*.64-s*u*w,y+v*height,pz+s*height*v*v*.64+c*u*w,
+        -c*.74,.67,-s*.74,u,v,.28+.72*v);
+      const a0=point(-1,0),a1=point(1,0),b0=point(-.69,.56),b1=point(.69,.56);
+      understory.addQuad(a0,a1,b1,b0);
+      understory.addTri(b0,b1,point(0,1));
+    }
+  }
   const meshes = [
+    understory,
+    fringe, roots,
     terrain, coniferTrunks, gnarledTrees, deadBranches,
     spruceBoughs, canopyFoliage, mossyRocks, ferns, fallenWood,
   ];

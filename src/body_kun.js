@@ -83,12 +83,12 @@ function buildHead() {
       const rxBase = evalCurve([
         [0.0, 0.007],
         [0.06, 0.023],
-        [0.16, 0.043],
-        [0.30, 0.059],
+        [0.16, 0.040],
+        [0.30, 0.056],
         [0.44, 0.068],
         [0.58, 0.072],
-        [0.72, 0.070],
-        [0.84, 0.060],
+        [0.72, 0.074],
+        [0.84, 0.064],
         [0.93, 0.039],
         [0.98, 0.018],
         [1.0, 0.002],
@@ -262,6 +262,13 @@ function buildHead() {
     mb.merge(ear, m);
   }
 
+  // Recessed manufacturing seam behind the ears.
+  const seam=[];
+  for(let i=0;i<=36;i++){
+    const a=PI*i/36;
+    seam.push([.074*Math.cos(a),.098+.100*Math.sin(a),-.011]);
+    if(i) addCapsule(mb,seam[i-1],seam[i],.0011,.0011,5,1,1,.65);
+  }
   return mb;
 }
 
@@ -360,8 +367,8 @@ function buildChest() {
       const rx = evalCurve([
         [0.0, 0.134], // wider overhanging lower ribcage hem matching all 3 Bandai photos
         [0.18, 0.138],
-        [0.42, 0.156],
-        [0.64, 0.167],
+        [0.42, 0.151],
+        [0.64, 0.163],
         [0.78, 0.158],
         [0.90, 0.118],
         [0.97, 0.072],
@@ -370,7 +377,7 @@ function buildChest() {
       const rzFront = evalCurve([
         [0.0, 0.095],
         [0.24, 0.102],
-        [0.48, 0.117],
+        [0.48, 0.107],
         [0.68, 0.108],
         [0.86, 0.081],
         [1.0, 0.055],
@@ -384,7 +391,7 @@ function buildChest() {
         [1.0, 0.054],
       ], v);
       const rz = isFront ? rzFront : rzBack;
-      const p = lerp(2.25, 2.55, gauss(v - 0.48, 0.24));
+      const p = lerp(2.11, 2.39, gauss(v - 0.48, 0.24));
       const [sx, sz] = superEllipse(th, rx, rz, p);
       return [
         Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
@@ -403,14 +410,14 @@ function buildChest() {
       const pecY = smoothstep(0.24, 0.42, v) * smoothstep(0.84, 0.62, v);
       const pecShelf = smoothstep(0.22, 0.34, v) * gauss(v - 0.36, 0.11);
       const pec = pecX * pecY * front;
-      z += pec * 0.022 + pecShelf * pecX * front * 0.006;
+      z += pec * 0.016 + pecShelf * pecX * front * 0.006;
       // Sharp underside taper right below lower pec edge
       const underPec = gauss(v - 0.23, 0.055) * pecX * front;
-      z -= underPec * 0.008;
+      z -= underPec * 0.004;
 
       // Central sternum groove
       const sternum = gauss(ax, 0.014) * smoothstep(0.15, 0.32, v) * smoothstep(0.92, 0.72, v) * front;
-      z -= sternum * 0.0085;
+      z -= sternum * 0.0055;
 
       // Subtle sculpted collarbones (clavicles)
       const clavLine = v - (0.83 + 0.055 * smoothstep(0.02, 0.13, ax));
@@ -427,7 +434,7 @@ function buildChest() {
 
       // Sculpted latissimus dorsi flare on lower flanks
       const lat = gauss2(v - 0.44, 0.22, side - 0.92, 0.24);
-      x += Math.sign(x) * lat * 0.007;
+      x += Math.sign(x) * lat * 0.004;
 
       // Sculpted trapezius ridges sloping from neck to shoulders
       const trap = gauss(v - 0.91, 0.08) * smoothstep(0.04, 0.08, ax) * smoothstep(0.15, 0.10, ax) * back;

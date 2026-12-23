@@ -1,3 +1,4 @@
+import { dressDuelist } from './regalia.js';
 // Procedural curved Katana, lacquered left-hip Saya scabbard, and eerie Witch-Hat Rival gear.
 // Kept separate from src/body_kun.js so preview.html and GLB exports remain clean and reusable.
 
@@ -227,7 +228,7 @@ function buildWitchHat() {
     frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
     radius: (th, v) => {
       const ripple = 1.0 + 0.045 * Math.sin(th * 3.0 + 0.5) * v;
-      const r = evalCurve([[0.0, 0.095], [0.35, 0.255], [0.55, 0.262], [0.85, 0.19], [1.0, 0.092]], v);
+      const r = evalCurve([[0.0, 0.095], [0.35, 0.255], [0.55, 0.294], [0.85, 0.19], [1.0, 0.092]], v);
       return [r * ripple, r * ripple * 1.04];
     },
     matId: 7,
@@ -269,34 +270,17 @@ function buildWitchHat() {
     topPole: false,
   });
 
-  // 3. Eerie pale porcelain face mask shell + stark hollow black eyes & chilling grin
-  loftShell(mb, {
-    rings: 14,
-    segs: 20,
-    center: (v) => [0, lerp(0.015, 0.165, v), 0.022],
-    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
-    radius: (th, v) => {
-      const st = Math.sin(th);
-      if (st < -0.15) return [0.002, 0.002];
-      const rx = evalCurve([[0, 0.025], [0.22, 0.056], [0.55, 0.072], [0.85, 0.068], [1, 0.032]], v);
-      const rz = evalCurve([[0, 0.024], [0.25, 0.054], [0.58, 0.066], [0.88, 0.058], [1, 0.024]], v);
-      return [rx, rz];
-    },
-    matId: 6,
-    aoFunc: (_p, _n, _th, v) => lerp(0.75, 1.0, smoothstep(0.05, 0.45, v)),
-    bottomPole: true,
-    topPole: true,
-  });
-
+  // One continuous porcelain surface avoids intersections at the cheek and chin.
+  addCleanSphere(mb,[0,.085,.025],.088,32,22,6,.97,[.94,1.12,.94]);
   // Stark hollow obsidian eye ovals flush on porcelain face
   for (const sgn of [-1, 1]) {
-    addCleanSphere(mb, [sgn * 0.029, 0.095, 0.080], 0.0165, 14, 10, 2, 0.08, [0.92, 1.24, 0.42]);
+    addCleanSphere(mb, [sgn * 0.029, 0.095, 0.102], 0.0165, 14, 10, 2, 0.08, [0.92, 1.24, 0.42]);
   }
   // Eerie dark gaping smile / grin arc
-  addCleanSphere(mb, [0, 0.048, 0.077], 0.014, 14, 10, 2, 0.08, [1.55, 0.62, 0.35]);
+  addCleanSphere(mb, [0, 0.048, 0.102], 0.014, 14, 10, 2, 0.08, [1.55, 0.62, 0.35]);
   // Tiny subtle porcelain fangs hint inside top of grin
-  addCleanSphere(mb, [-0.010, 0.054, 0.082], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
-  addCleanSphere(mb, [0.010, 0.054, 0.082], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
+  addCleanSphere(mb, [-0.010, 0.054, 0.107], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
+  addCleanSphere(mb, [0.010, 0.054, 0.107], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
 
   // 4. Pale straight witch-hair bangs & side curtains framing face
   const bangAngles = [-0.62, -0.32, -0.08, 0.14, 0.38, 0.64];
@@ -304,7 +288,7 @@ function buildWitchHat() {
     const a = bangAngles[i];
     const topP = [Math.sin(a) * 0.072, 0.160, Math.cos(a) * 0.072 + 0.012];
     const botY = Math.abs(a) > 0.45 ? 0.032 : 0.112 + (i % 2) * 0.010;
-    const botP = [Math.sin(a) * 0.080, botY, Math.cos(a) * 0.082 + 0.016];
+    const botP = [Math.sin(a) * 0.080, botY, Math.cos(a) * 0.089 + 0.023];
     addCapsule(mb, topP, botP, 0.015, 0.0045, 10, 3, 6, 0.92, [1.15, 0.48]);
   }
   // Long pale side locks draping past shoulders
@@ -334,30 +318,6 @@ function buildWitchHat() {
   return mb;
 }
 
-// Shadowy flared dark shoulder mantle/cape for the Witch-Hat Rival silhouette
-function buildRivalCape() {
-  const mb = new MeshBuilder('rival_cape');
-  loftShell(mb, {
-    rings: 12,
-    segs: 24,
-    center: (v) => [0, lerp(-0.46, 0.21, v), lerp(-0.08, -0.004, v)],
-    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
-    radius: (th, v) => {
-      const flare = evalCurve([[0.0, 0.34], [0.45, 0.27], [0.78, 0.20], [0.95, 0.12], [1.0, 0.088]], v);
-      const frontCut = Math.sin(th) > 0.38 ? 0.62 : 1.0;
-      return [flare * 1.12, flare * 0.68 * frontCut];
-    },
-    matId: 7,
-    aoFunc: (_p, _n, _th, v) => lerp(0.32, 0.85, v),
-    bottomPole: false,
-    topPole: false,
-  });
-  // Crisp diamond chest motif line (subtle pale trim nodding to Mugen witch design!)
-  addBox(mb, [0, 0.08, 0.118], [0.16, 0.006, 0.006], 6, 0.72);
-  addBox(mb, [0, 0.01, 0.120], [0.14, 0.006, 0.006], 6, 0.62);
-  return mb;
-}
-
 let _weaponMeshes = null;
 function getWeaponMeshes() {
   if (_weaponMeshes) return _weaponMeshes;
@@ -365,7 +325,7 @@ function getWeaponMeshes() {
     katana: buildKatana(),
     saya: buildSaya(),
     witch_hat: buildWitchHat(),
-    rival_cape: buildRivalCape(),
+
   };
   return _weaponMeshes;
 }
@@ -411,11 +371,12 @@ export function attachSwordRig(fig, { isRival = false, startSheathed = false } =
 
   if (isRival) {
     fig.meshes.witch_hat = wm.witch_hat;
-    fig.meshes.rival_cape = wm.rival_cape;
+
     pushNode('witch_hat', 'head', [0, 0, 0], [0, 0, 0], wm.witch_hat);
-    pushNode('rival_cape', 'chest', [0, 0.04, 0], [0, 0, 0], wm.rival_cape);
+
   }
 
+  dressDuelist(pushNode,isRival);
   fig.setSheathed = (sheathed, slideOut = 0) => {
     fig.isSheathed = !!sheathed;
     if (sheathed) {

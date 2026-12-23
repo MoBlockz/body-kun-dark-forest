@@ -1,5 +1,5 @@
 ﻿const prefix = 'nightfall-grove-';
-const cacheName = prefix + '1.1.1';
+const cacheName = prefix + '1.1.2';
 const files = ['./','./manifest.webmanifest','./app/icon-180.png','./app/icon-192.png','./app/icon-512.png',
   ...['math','sculpt','body_kun','regalia','weapons','forest','animator','renderer','audio','game'].map(name=>'./src/'+name+'.js')];
 self.addEventListener('install', event => event.waitUntil((async()=>{

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#071526">
+<meta name="apple-mobile-web-app-title" content="Nightfall">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="./app/icon-192.png"><link rel="apple-touch-icon" href="./app/icon-180.png">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -15,7 +17,7 @@
     background: #010205;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #e6eef8;
-    touch-action: none; overscroll-behavior: none;
+    touch-action: pan-y; overscroll-behavior: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
@@ -266,6 +268,38 @@
   body:not(.menu) #expand{display:none}
   #installHelp{font:13px/1.5 system-ui;color:#cfdae3;max-width:318px}
   @media(max-height:500px){#install{margin-top:5px;padding:6px 10px}.guide{margin-top:5px}}
+
+  #startOverlay{
+    touch-action:pan-y;
+    padding-top:max(14px,env(safe-area-inset-top));
+    padding-bottom:max(18px,env(safe-area-inset-bottom));
+    padding-left:max(6vw,calc(env(safe-area-inset-left) + 12px));
+    padding-right:max(6vw,calc(env(safe-area-inset-right) + 12px));
+  }
+  .hud-right .settings-bar{top:calc(max(10px,env(safe-area-inset-top)) + 48px);right:max(12px,env(safe-area-inset-right));z-index:2}
+  .hud-top:has(.settings-bar.open){z-index:16}
+  @media(pointer:coarse){
+    #btnGear,#install,.modes button{min-height:44px}
+    #btnGear{width:44px}
+    .title-panel{flex-shrink:0;width:100%;max-width:440px}
+    #installHelp{background:#071526;padding:10px;border-left:2px solid #d6b681}
+    .settings-bar .pill{min-height:36px}
+    .guide{line-height:0}
+  }
+  @media(pointer:coarse) and (max-height:415px){
+    .guide{display:none}
+    #startOverlay{align-items:safe center}
+    h1{font-size:38px;margin:0 0 8px}
+    .modes{gap:5px}
+    #install{margin-top:6px}
+    .title-panel{margin:auto 0}
+  }
+  @media(pointer:coarse) and (max-width:360px){
+    #joyZone{left:0;width:108px}
+    .hud-top .mugen-logo{display:none}
+    #rivalHud{min-width:80px}
+    #hudStreak{font-size:9px}
+  }
 </style>
 </head>
 <body class="menu">
@@ -374,6 +408,12 @@
 </script>
 <script type="module">
   const install=document.getElementById('install'), help=document.getElementById('installHelp');
+  const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(appleTouch){
+    install.textContent='Add to Home Screen';
+    install.setAttribute('aria-controls','installHelp');
+    install.setAttribute('aria-expanded','false');
+  }
   let promptEvent;
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;});
   window.addEventListener('appinstalled',()=>{install.hidden=help.hidden=true});
@@ -386,8 +426,10 @@
           promptEvent=null;
         }else{
           help.hidden=!help.hidden;
-          help.textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1?
-            'In Safari, tap Share, then Add to Home Screen and Add.':'Open the browser menu and choose Install app or Add to Home screen.';
+          install.setAttribute('aria-expanded',String(!help.hidden));
+          help.textContent=appleTouch?
+            'In Safari, tap Share → Add to Home Screen. Look under View More if needed. Turn on Open as Web App if shown, then tap Add. Launch Nightfall from its icon once while online.':'Open the browser menu and choose Install app or Add to Home screen.';
+          if(!help.hidden) help.scrollIntoView({block:'nearest'});
         }
       };
     }).catch(console.warn);

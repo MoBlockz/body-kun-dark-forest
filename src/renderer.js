@@ -1,33 +1,33 @@
-// Samurai Jack Pitch-Black Midnight HDR WebGL2 Renderer:
-// - ALWAYS pitch-black night: zero daytime/dawn modes
-// - Giant luminous silver full moon with craters & corona peering through black crooked branches
-// - Stark chiaroscuro dual shadows (2048x2048 alpha-cutout static + 1024x1024 dynamic player)
-// - Razor-sharp silver Fresnel moonlight rim lighting on Body-kun, wet bark, twigs, rocks & ferns
-// - Animated concentric raindrop puddle ripples & slanted falling silver night rain streaks
-// - 16-step Interleaved Gradient Noise volumetric silver moonbeams
-// - Readable depth texture + 8-tap rotated-spiral contact SSAO (with safe fallback)
-// - 2-level wide separable HDR bloom + ACES filmic grading + subtle chromatic aberration & film grain
+// MugeN (無限) Pitch-Black Midnight HDR WebGL2 Renderer:
+// - Oppressive ink-black darkness & murky night fog matching Roblox Mugen horror-anime aesthetics
+// - Stark pale silver-blue moonlit Fresnel rim carving Body-kun, Witch-Hat Rival & wet bark from void
+// - Blazing HDR 3D GPU katana slash ribbon trails (gold-amber -> electric-cyan / crimson-silver)
+// - Crackling 3D lightning bolts, expanding shockwave rings & dynamic combat point lighting
+// - Dual shadow maps (2048x2048 static alpha-cutout + 1024x1024 dynamic fighters)
+// - Animated raindrop puddle ripples (soft organic edges), slanted silver rain, 16-step moonbeams
+// - Depth-texture 8-tap SSAO, 2-level wide HDR bloom, impact flash/chromatic aberration & film grain
 
 import { DEG2RAD, m4, v3 } from './math.js';
 import { MATERIALS } from './sculpt.js';
+import { EXTRA_MATERIALS } from './weapons.js';
 
 export const QUALITY_PRESETS = {
-  ultra: { name: 'Ultra', raySteps: 16, dprCap: 2.0, bloom: true, ssao: true, rainCount: 380 },
-  high:  { name: 'High',  raySteps: 10, dprCap: 1.5, bloom: true, ssao: true, rainCount: 260 },
-  perf:  { name: 'Perf',  raySteps: 5,  dprCap: 1.0, bloom: false, ssao: false, rainCount: 140 },
+  ultra: { name: 'Ultra', raySteps: 14, dprCap: 2.0, bloom: true, ssao: true, rainCount: 380 },
+  high:  { name: 'High',  raySteps: 9,  dprCap: 1.5, bloom: true, ssao: true, rainCount: 260 },
+  perf:  { name: 'Perf',  raySteps: 4,  dprCap: 1.0, bloom: false, ssao: false, rainCount: 140 },
 };
 
-// Fixed pitch-black midnight palette (Samurai Jack high-contrast silver-on-ink)
+// Oppressive pitch-black Mugen horror-anime night palette (true ink-black shadows + blazing HDR VFX)
 const NIGHT = {
-  fogCol:   [0.0018, 0.0028, 0.0048],
-  skyBot:   [0.0020, 0.0032, 0.0060],
-  skyTop:   [0.0045, 0.0080, 0.0170],
-  glowCol:  [0.86, 0.94, 1.06],
-  keyCol:   [4.8, 5.4, 6.4],
-  ambCol:   [0.011, 0.017, 0.030],
-  fogDens:  0.088,
-  fogStart: 3.4,
-  exposure: 1.06,
+  fogCol:   [0.0002, 0.0004, 0.0009],
+  skyBot:   [0.0004, 0.0007, 0.0016],
+  skyTop:   [0.0012, 0.0024, 0.0060],
+  glowCol:  [0.72, 0.84, 1.04],
+  keyCol:   [1.35, 1.55, 1.98],
+  ambCol:   [0.0011, 0.0019, 0.0044],
+  fogDens:  0.145,
+  fogStart: 2.2,
+  exposure: 0.96,
   bloomAmt: 0.44,
 };
 
@@ -107,7 +107,6 @@ export class ForestGameRenderer {
     this.time = 0;
     this.hasDepthTex = false;
 
-    // Giant Samurai Jack full moon slightly lower so it sits squarely inside the canopy archway on opening frame!
     this.lightDir = v3.norm([0.16, 0.24, -0.95]);
     this.staticLightVP = m4.multiply(
       m4.ortho(-19, 19, -15, 21, 2, 58),
@@ -120,12 +119,24 @@ export class ForestGameRenderer {
     this.bloom1A = null; this.bloom1B = null;
     this.bloom2A = null; this.bloom2B = null;
 
+    this.meshCache = new Map();
+    this._matCols = new Float32Array(24);
+    this._matRough = new Float32Array(8);
+    this._matMetal = new Float32Array(8);
+    this._rivalCols = new Float32Array(24);
+    this._rivalRough = new Float32Array(8);
+    this._rivalMetal = new Float32Array(8);
+
     this._initPrograms();
     this._initShadows();
     this._uploadForest();
-    this._uploadBodyKun();
+    this._initPalettes();
+    this.uploadFigure(this.fig);
     this._initParticles();
     this._initRain();
+    this._initTrails();
+    this._initLightning();
+    this._initRings();
     this._renderStaticShadowMap();
 
     this.quadVAO = gl.createVertexArray();
@@ -277,7 +288,7 @@ export class ForestGameRenderer {
       }
     `);
 
-    // 2. Pitch-black midnight sky dome + stars + GIANT Samurai Jack silver full moon with lunar craters!
+    // 2. Oppressive pitch-black Mugen sky dome + brooding cloud wisps + pale haunting full moon
     this.skyProg = this._prog(`#version 300 es
       out vec2 vNDC;
       void main() {
@@ -289,7 +300,7 @@ export class ForestGameRenderer {
       in vec2 vNDC;
       uniform mat4 uInvVP;
       uniform vec3 uCamPos, uLightDir;
-      uniform float uTime, uFogDens, uFogStart;
+      uniform float uTime;
       out vec4 fragColor;
 
       float h31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -306,36 +317,37 @@ export class ForestGameRenderer {
         vec3 rd = normalize(far.xyz / far.w - uCamPos);
         vec3 L = normalize(uLightDir);
         float h = clamp(rd.y, 0.0, 1.0);
-        // Pitch-black midnight void!
-        vec3 col = mix(vec3(0.0018, 0.0028, 0.0055), vec3(0.0040, 0.0072, 0.0155), smoothstep(0.0, 0.72, h));
+        // Ultra-dark Mugen midnight void with subtle brooding storm-cloud texture
+        vec3 col = mix(vec3(0.0004, 0.0007, 0.0016), vec3(0.0012, 0.0024, 0.0060), smoothstep(0.0, 0.72, h));
+        float cloud = n3(rd * 5.2 + vec3(uTime * 0.015, 0.0, 0.0)) * 0.65 + n3(rd * 11.4 - vec3(0.0, uTime * 0.01, 0.0)) * 0.35;
+        col += vec3(0.0025, 0.004, 0.008) * smoothstep(0.48, 0.88, cloud) * smoothstep(0.02, 0.45, h);
 
-        // Faint crisp twinkling stars high in midnight sky
         if (rd.y > 0.08) {
           vec3 sp = floor(rd * 260.0);
           float sr = h31(sp);
-          if (sr > 0.9965) {
+          if (sr > 0.9972) {
             float tw = 0.65 + 0.35 * sin(uTime * 2.2 + sr * 120.0);
-            col += vec3(0.55, 0.66, 0.85) * pow((sr - 0.9965) / 0.0035, 2.0) * tw * 1.4;
+            col += vec3(0.42, 0.52, 0.72) * pow((sr - 0.9972) / 0.0028, 2.0) * tw * 0.9;
           }
         }
 
-        // Subtle giant luminous full moon disc (Samurai Jack stark silhouette backdrop!)
+        // Haunting pale full moon veiled behind dark storm clouds
         float mu = max(dot(rd, L), 0.0);
-        col += vec3(0.22, 0.28, 0.36) * pow(mu, 12.0) * 1.15;
-        col += vec3(0.85, 0.94, 1.08) * pow(mu, 90.0) * 1.6;
+        float veil = 0.45 + 0.45 * cloud;
+        col += vec3(0.055, 0.08, 0.12) * pow(mu, 16.0) * veil;
+        col += vec3(0.28, 0.34, 0.44) * pow(mu, 96.0) * veil;
 
         float discEdge = smoothstep(0.9912, 0.9926, mu);
         if (discEdge > 0.001) {
-          // Subtle lunar maria craters inside the crisp full moon disc
           float maria = n3(rd * 26.0) * 0.6 + n3(rd * 58.0) * 0.4;
-          vec3 moonCol = mix(vec3(2.4, 2.8, 3.4), vec3(5.6, 6.2, 7.2), smoothstep(0.28, 0.72, maria));
+          vec3 moonCol = mix(vec3(0.85, 1.05, 1.35), vec3(2.3, 2.6, 3.2), smoothstep(0.28, 0.72, maria)) * veil;
           col = mix(col, moonCol, discEdge);
         }
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 3. Rain-slick high-contrast Samurai Jack forest shader (HDR + puddle ripples + 16-step volumetric moonbeams)
+    // 3. Oppressive Mugen dark forest shader (puddle ripples + dynamic combat glow + volumetric shafts)
     this.forestProg = this._prog(`#version 300 es
       precision highp float; precision highp int;
       layout(location=0) in vec3 aPos;
@@ -371,6 +383,7 @@ export class ForestGameRenderer {
       uniform int uMatId, uRaySteps;
       uniform float uTime, uFogDens, uFogStart;
       uniform vec3 uCamPos, uLightDir, uFogCol, uGlowCol, uKeyCol, uAmbCol;
+      uniform vec3 uFxPos, uFxCol;
       uniform mat4 uStaticLightVP;
       uniform sampler2D uStaticShadow, uPlayerShadow;
       out vec4 fragColor;
@@ -401,7 +414,6 @@ export class ForestGameRenderer {
         if (len > 0.45) tang *= 0.45 / len;
         return normalize(N - tang * strength);
       }
-      // Animated concentric raindrop ripples across wet muddy trail puddles!
       vec3 rainRipples(vec2 p, float t) {
         vec2 n = vec2(0.0);
         for (int i = 0; i < 2; i++) {
@@ -441,31 +453,29 @@ export class ForestGameRenderer {
         vec3 L = normalize(uLightDir);
         float dist = length(uCamPos - vWP);
 
-        vec3 albedo = vec3(0.015);
+        vec3 albedo = vec3(0.012);
         float rough = 0.65, sss = 0.0;
         vec3 np = vWP;
 
         if (uMatId == 0) {
-          // High-relief wet scaly conifer bark + crisp silver-sage crustose lichen flecks
           float fissure = smoothstep(0.22, 0.78, fbm(vec3(np.x * 14.0, np.y * 2.2, np.z * 14.0)));
           float fine = n3(vec3(np.x * 38.0, np.y * 12.0, np.z * 38.0));
-          float lichen = smoothstep(0.54, 0.70, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
+          float lichen = smoothstep(0.56, 0.72, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
           float moss = smoothstep(1.9, 0.08, np.y) * smoothstep(0.42, 0.72, fbm(np * 3.6));
-          albedo = mix(vec3(0.008, 0.008, 0.009), vec3(0.036, 0.034, 0.036), fissure);
-          albedo = mix(albedo, vec3(0.24, 0.27, 0.26), lichen * 0.90);
-          albedo = mix(albedo, vec3(0.016, 0.044, 0.022), moss * 0.70);
+          albedo = mix(vec3(0.006, 0.006, 0.008), vec3(0.026, 0.026, 0.030), fissure);
+          albedo = mix(albedo, vec3(0.16, 0.19, 0.20), lichen * 0.85);
+          albedo = mix(albedo, vec3(0.010, 0.028, 0.016), moss * 0.68);
           N = perturbNormal(N, np, vec3(14.0, 2.6, 14.0), 0.014, 1.05);
           rough = mix(0.56, 0.34, fissure * 0.4 + lichen * 0.35);
         } else if (uMatId == 1) {
-          // Wet muddy trail + glossy puddles with animated concentric raindrop ripples!
           float trailMask = vUV.x;
           float leaf = fbm(np * 4.8);
           float mossN = fbm(np * 2.5 + 4.1);
           float puddle = smoothstep(0.50, 0.66, fbm(np * 0.85 + 9.2)) * (1.0 - smoothstep(0.06, 0.44, trailMask));
-          vec3 mud = mix(vec3(0.009, 0.007, 0.007), vec3(0.034, 0.022, 0.016), smoothstep(0.42, 0.78, leaf));
-          vec3 moss = mix(vec3(0.008, 0.026, 0.014), vec3(0.022, 0.068, 0.028), smoothstep(0.28, 0.78, mossN));
+          vec3 mud = mix(vec3(0.006, 0.005, 0.006), vec3(0.022, 0.016, 0.014), smoothstep(0.42, 0.78, leaf));
+          vec3 moss = mix(vec3(0.006, 0.018, 0.010), vec3(0.015, 0.044, 0.020), smoothstep(0.28, 0.78, mossN));
           albedo = mix(mud, moss, smoothstep(0.18, 0.72, trailMask + (leaf - 0.5) * 0.30));
-          albedo = mix(albedo, vec3(0.010, 0.014, 0.020), puddle * 0.55);
+          albedo = mix(albedo, vec3(0.006, 0.009, 0.014), puddle * 0.55);
           rough = mix(mix(0.40, 0.78, trailMask), 0.08, puddle);
           if (puddle > 0.08) {
             vec3 ripN = rainRipples(np.xz, uTime);
@@ -475,25 +485,25 @@ export class ForestGameRenderer {
           float rockN = fbm(np * 3.6);
           float speck = n3(np * 24.0);
           float mossCap = smoothstep(0.32, 0.72, N.y + (rockN - 0.5) * 0.42);
-          vec3 basalt = mix(vec3(0.014, 0.016, 0.020), vec3(0.048, 0.052, 0.058), smoothstep(0.25, 0.78, rockN));
-          vec3 moss = mix(vec3(0.014, 0.042, 0.020), vec3(0.040, 0.086, 0.034), speck);
+          vec3 basalt = mix(vec3(0.010, 0.012, 0.016), vec3(0.036, 0.040, 0.046), smoothstep(0.25, 0.78, rockN));
+          vec3 moss = mix(vec3(0.010, 0.028, 0.014), vec3(0.026, 0.056, 0.024), speck);
           albedo = mix(basalt, moss, mossCap * 0.85);
           N = perturbNormal(N, np, vec3(4.5), 0.025, 0.55);
           rough = mix(0.38, 0.76, mossCap);
         } else if (uMatId == 3) {
           float du = abs(vUV.x - 0.5) * 2.0;
-          albedo = mix(vec3(0.010, 0.010, 0.010), mix(vec3(0.012, 0.028, 0.016), vec3(0.054, 0.056, 0.032), smoothstep(0.25, 0.9, du)), smoothstep(0.04, 0.14, du));
-          rough = 0.48; sss = 0.78;
+          albedo = mix(vec3(0.007, 0.008, 0.009), mix(vec3(0.009, 0.020, 0.013), vec3(0.038, 0.040, 0.025), smoothstep(0.25, 0.9, du)), smoothstep(0.04, 0.14, du));
+          rough = 0.48; sss = 0.68;
         } else if (uMatId == 4) {
-          albedo = mix(vec3(0.009, 0.024, 0.014), vec3(0.028, 0.062, 0.030), fbm(np * 4.2));
-          rough = 0.46; sss = 0.82;
+          albedo = mix(vec3(0.006, 0.016, 0.010), vec3(0.018, 0.042, 0.022), fbm(np * 4.2));
+          rough = 0.46; sss = 0.72;
         } else if (uMatId == 5) {
           float tip = smoothstep(0.18, 0.95, vUV.y);
-          albedo = mix(vec3(0.009, 0.036, 0.018), vec3(0.028, 0.105, 0.042), tip);
-          rough = 0.42; sss = 0.90;
+          albedo = mix(vec3(0.006, 0.022, 0.012), vec3(0.018, 0.068, 0.028), tip);
+          rough = 0.42; sss = 0.82;
         } else {
           float bf = fbm(vec3(np.x * 10.0, np.y * 4.0, np.z * 10.0));
-          albedo = mix(vec3(0.005, 0.006, 0.008), vec3(0.018, 0.020, 0.024), bf);
+          albedo = mix(vec3(0.003, 0.004, 0.006), vec3(0.014, 0.016, 0.020), bf);
           rough = mix(0.48, 0.28, smoothstep(0.45, 0.78, bf));
         }
 
@@ -504,56 +514,66 @@ export class ForestGameRenderer {
         float NoL = max(dot(N, L), 0.0);
         float NoV = max(dot(N, V), 0.0);
         vec3 H = normalize(V + L);
-        float spec = pow(max(dot(N, H), 0.0), mix(110.0, 12.0, rough)) * (1.0 - rough) * mix(0.65, 2.8, step(rough, 0.20));
+        float spec = pow(max(dot(N, H), 0.0), mix(110.0, 12.0, rough)) * (1.0 - rough) * mix(0.55, 2.2, step(rough, 0.20));
         float backLit = pow(max(dot(V, -L), 0.0), 3.0) * sss;
 
-        // Soft cool rain-slick specular & razor-sharp Samurai Jack rim outline (readable in total midnight!)
         float hemi = N.y * 0.5 + 0.5;
-        vec3 envAmb = uAmbCol * mix(0.42, 1.85, hemi);
-        float ao = mix(0.18, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 envAmb = uAmbCol * mix(0.32, 1.55, hemi);
+        float ao = mix(0.14, 1.0, clamp(vAO, 0.0, 1.0));
 
         vec3 col = albedo * envAmb * ao;
         col += (albedo * NoL + vec3(spec) * NoL) * uKeyCol * sh;
-        col += albedo * vec3(0.78, 1.10, 0.96) * backLit * (0.28 + 0.72 * sh) * 1.5;
+        col += albedo * vec3(0.68, 0.94, 0.88) * backLit * (0.20 + 0.80 * sh) * 1.1;
 
-        // Gleaming wet puddle reflection of the luminous full moon!
-        if (uMatId == 1 && rough < 0.20) {
-          float fres = pow(1.0 - NoV, 3.6);
-          float moonGlint = pow(max(dot(reflect(-V, N), L), 0.0), 56.0) * 5.8;
-          col += uGlowCol * (fres * 0.72 + moonGlint * (0.35 + 0.65 * sh));
+        // Soft organic glossy black puddle reflections catching the moon & ripples
+        if (uMatId == 1) {
+          float puddleMask = smoothstep(0.32, 0.08, rough);
+          if (puddleMask > 0.005) {
+            float fres = pow(1.0 - NoV, 4.2);
+            float moonGlint = pow(max(dot(reflect(-V, N), L), 0.0), 72.0) * 1.4;
+            col += uGlowCol * puddleMask * (fres * 0.13 + moonGlint * (0.30 + 0.70 * sh));
+          }
         }
 
-        // Razor-sharp Samurai Jack silver Fresnel rim outline carving every dark trunk & twig out of the black night!
-        float rim = pow(1.0 - NoV, 2.8) * (0.28 + 0.72 * max(dot(V, -L) * 0.5 + 0.5, 0.0));
-        col += uGlowCol * rim * (1.0 - rough * 0.42) * 0.30 * ao;
+        // Dynamic sword combat point light illuminating wet mud, bark & puddles!
+        vec3 fxVec = uFxPos - vWP;
+        float fxDist2 = dot(fxVec, fxVec);
+        float fxAtt = 1.0 / (1.0 + fxDist2 * 0.24);
+        vec3 fxL = fxVec * inversesqrt(max(fxDist2, 1e-4));
+        float fxNoL = max(dot(N, fxL), 0.0);
+        vec3 fxH = normalize(V + fxL);
+        float fxSpec = pow(max(dot(N, fxH), 0.0), mix(90.0, 14.0, rough)) * (1.0 - rough);
+        col += (albedo * fxNoL * 1.8 + vec3(fxSpec) * 1.05) * uFxCol * fxAtt;
 
-        // Pitch-black midnight distance swallow (distant trees vanish into total ink black!)
+        // Subtle ink-black silhouette rim on bark & ferns (no grey wash!)
+        float rim = pow(1.0 - NoV, 3.6) * (0.18 + 0.82 * max(dot(V, -L) * 0.5 + 0.5, 0.0));
+        col += uGlowCol * rim * (1.0 - rough * 0.45) * 0.085 * ao;
+
         float fogDist = max(0.0, dist - uFogStart);
-        float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.985);
+        float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.995);
         col = mix(col, uFogCol, fogAmt);
 
-        // 16-step smooth IGN volumetric silver moonbeams slicing through the pitch-black trees!
         if (uRaySteps > 0) {
-          float marchDist = min(dist, 24.0);
+          float marchDist = min(dist, 20.0);
           float jitter = ign(gl_FragCoord.xy);
           vec3 stepV = (-V) * (marchDist / float(uRaySteps));
           vec3 p = uCamPos + stepV * jitter;
           float acc = 0.0;
           for (int i = 0; i < 16; i++) {
             if (i >= uRaySteps) break;
-            float mistN = 0.65 + 0.35 * n3(p * 0.38 + vec3(uTime * 0.10, 0.0, uTime * 0.06));
-            acc += shadowTap(p) * exp(-max(0.0, p.y - 1.2) * 0.10) * mistN;
+            float mistN = 0.72 + 0.28 * n3(p * 0.34 + vec3(uTime * 0.08, 0.0, uTime * 0.05));
+            acc += shadowTap(p) * exp(-max(0.0, p.y - 1.2) * 0.14) * mistN;
             p += stepV;
           }
           float mu = max(dot(-V, L), 0.0);
-          float phase = 0.18 + 0.82 * pow(mu, 3.6);
-          col += uGlowCol * (acc / float(uRaySteps)) * (marchDist / 24.0) * phase * 0.52;
+          float phase = 0.10 + 0.90 * pow(mu, 4.8);
+          col += uGlowCol * (acc / float(uRaySteps)) * (marchDist / 20.0) * phase * 0.10;
         }
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 4. Samurai Jack moonlit Body-kun GGX PBR shader (3 unarmed materials, razor-sharp silver rim!)
+    // 4. Dual-fighter GGX PBR shader (8 materials: Body-kun + Katana + Saya + Rival Witch Gear)
     this.charProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in vec3 aNorm;
@@ -578,9 +598,10 @@ export class ForestGameRenderer {
       in float vAO, vMatId;
       in vec4 vSC;
       uniform vec3 uCamPos, uLightDir, uKeyCol, uFogCol, uGlowCol, uAmbCol;
-      uniform float uFogDens, uFogStart;
-      uniform vec3 uMatColor[3];
-      uniform float uMatRough[3], uMatMetal[3];
+      uniform vec3 uFxPos, uFxCol, uRimCol, uAuraCol;
+      uniform float uFogDens, uFogStart, uAuraAmt;
+      uniform vec3 uMatColor[8];
+      uniform float uMatRough[8], uMatMetal[8];
       uniform sampler2D uStaticShadow;
       out vec4 fragColor;
 
@@ -598,7 +619,7 @@ export class ForestGameRenderer {
       vec3 F_S(float c, vec3 F0) { return F0 + (1.0 - F0) * pow(1.0 - c, 5.0); }
 
       void main() {
-        int mid = clamp(int(floor(vMatId + 0.5)), 0, 2);
+        int mid = clamp(int(floor(vMatId + 0.5)), 0, 7);
         vec3 albedo = uMatColor[mid];
         float rough = uMatRough[mid], metal = uMatMetal[mid];
         vec3 N = normalize(vN);
@@ -613,29 +634,128 @@ export class ForestGameRenderer {
         vec3 spec = (D_GGX(NoH, max(rough*rough, 0.04)) * G_Smith(NoV, NoL, rough) * F) / max(4.0 * NoV * NoL, 0.001);
         vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
 
-        // Dramatic moonlit sculptural key + cool subtle bounce + iconic Samurai Jack razor-sharp silver rim!
         float hemi = N.y * 0.5 + 0.5;
-        vec3 env = mix(uAmbCol * 1.4, uAmbCol * 4.2, hemi);
-        float ao = mix(0.22, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 env = mix(uAmbCol * 1.2, uAmbCol * 3.8, hemi);
+        float ao = mix(0.20, 1.0, clamp(vAO, 0.0, 1.0));
         vec3 col = (kD * albedo * env + (kD * albedo / 3.14159 + spec) * NoL * uKeyCol * mix(0.18, 1.0, sh)) * ao;
 
-        // Subtle cool side silhouette bounce so muscular planes stay crisp inside pitch-black night
-        vec3 fillDir = normalize(vec3(-0.65, 0.35, 0.65));
-        float fNoL = max((dot(N, fillDir) + 0.15) / 1.15, 0.0);
-        col += kD * albedo * vec3(0.12, 0.17, 0.26) * fNoL * ao;
+        // Cold Mugen anime key-bounce so face/mask/blades pop cleanly inside ink-black night
+        vec3 fillDir = normalize(vec3(-0.62, 0.36, 0.68));
+        float fNoL = max((dot(N, fillDir) + 0.16) / 1.16, 0.0);
+        col += kD * albedo * vec3(0.09, 0.13, 0.22) * fNoL * ao;
 
-        // Bold crisp silver moonlight rim edge (iconic Samurai Jack hero silhouette!)
-        float rim = pow(1.0 - NoV, 2.75);
-        col += uGlowCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.35) * 0.92 * ao;
+        // Dynamic sword combat point light (gold-amber / electric-cyan flashes!)
+        vec3 fxVec = uFxPos - vWP;
+        float fxDist2 = dot(fxVec, fxVec);
+        float fxAtt = 1.0 / (1.0 + fxDist2 * 0.30);
+        vec3 fxL = fxVec * inversesqrt(max(fxDist2, 1e-4));
+        float fxNoL = max(dot(N, fxL), 0.0);
+        vec3 fxH = normalize(V + fxL);
+        vec3 fxSpec = D_GGX(max(dot(N, fxH), 0.0), max(rough * rough, 0.04)) * F * 0.32;
+        col += (kD * albedo * fxNoL + fxSpec) * uFxCol * fxAtt;
+
+        // Extra crisp razor sheen on Katana Steel blade!
+        if (mid == 3) {
+          float edgeGleam = pow(1.0 - NoV, 1.8) * 1.4 + pow(max(dot(reflect(-V, N), L), 0.0), 42.0) * 3.2;
+          col += vec3(0.84, 0.92, 1.05) * edgeGleam * 0.55;
+        }
+        // Stark eerie pale visibility lift for porcelain Rival face/bangs & sharp Mugen key rim
+        if (mid == 6) {
+          col += albedo * vec3(0.20, 0.25, 0.34) * max(dot(N, fillDir) * 0.5 + 0.5, 0.0);
+        }
+
+        // Sharp pale moonlight rim + combat telegraph/awakening Fresnel aura!
+        float rim = pow(1.0 - NoV, 2.55);
+        col += uRimCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * 1.15 * ao;
+        if (uAuraAmt > 0.005) {
+          col += uAuraCol * pow(1.0 - NoV, 2.1) * uAuraAmt * 1.85;
+        }
 
         float dist = length(uCamPos - vWP);
-        float fogAmt = clamp(1.0 - exp(-max(0.0, dist - uFogStart) * (uFogDens * 0.70)), 0.0, 0.92);
+        float fogAmt = clamp(1.0 - exp(-max(0.0, dist - uFogStart) * (uFogDens * 0.62)), 0.0, 0.90);
         col = mix(col, uFogCol, fogAmt);
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // Pitch-black rain streaks & bold silver rim light
+    // 5. Real-time 3D HDR GPU Katana Slash Ribbon Trail shader!
+    this.trailProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec2 aUV;
+      layout(location=2) in vec3 aColA;
+      layout(location=3) in vec3 aColB;
+      layout(location=4) in float aAlpha;
+      uniform mat4 uVP;
+      out vec2 vUV;
+      out vec3 vColA, vColB;
+      out float vAlpha;
+      void main() {
+        vUV = aUV; vColA = aColA; vColB = aColB; vAlpha = aAlpha;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in vec2 vUV;
+      in vec3 vColA, vColB;
+      in float vAlpha;
+      uniform float uTime;
+      out vec4 fragColor;
+      void main() {
+        float ageFade = clamp(1.0 - vUV.x, 0.0, 1.0);
+        float tipMask = smoothstep(0.0, 0.26, vUV.y) * smoothstep(1.0, 0.88, vUV.y);
+        float coreEdge = pow(vUV.y, 4.2);
+        float streak = 0.68 + 0.32 * sin(vUV.x * 24.0 - uTime * 28.0 + vUV.y * 11.0);
+        vec3 baseCol = mix(vColA, vColB, vUV.y);
+        vec3 col = mix(baseCol, vec3(1.18, 1.24, 1.42), coreEdge * 0.42) * streak;
+        float a = ageFade * ageFade * (0.14 + 0.56 * tipMask + coreEdge * 0.50) * clamp(vAlpha, 0.0, 1.35);
+        if (a < 0.01) discard;
+        fragColor = vec4(col * a * 0.78, a);
+      }
+    `);
+
+    // 6. 3D Crackling Lightning Bolts shader
+    this.vfxLineProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aCol;
+      layout(location=2) in float aAlpha;
+      uniform mat4 uVP;
+      out vec3 vCol; out float vAlpha;
+      void main() {
+        vCol = aCol; vAlpha = aAlpha;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in vec3 vCol; in float vAlpha;
+      out vec4 fragColor;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        fragColor = vec4(vCol * vAlpha * 3.4, vAlpha);
+      }
+    `);
+
+    // 7. Expanding 3D Shockwave Ring shader
+    this.ringProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aCol;
+      layout(location=2) in float aAlpha;
+      uniform mat4 uVP;
+      out vec3 vCol; out float vAlpha;
+      void main() {
+        vCol = aCol; vAlpha = aAlpha;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in vec3 vCol; in float vAlpha;
+      out vec4 fragColor;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        fragColor = vec4(vCol * vAlpha * 1.15, vAlpha);
+      }
+    `);
+
+    // 8. Slanted falling silver night rain streaks
     this.rainProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in float aTip;
@@ -652,13 +772,13 @@ export class ForestGameRenderer {
       in float vTip; in float vDist;
       out vec4 fragColor;
       void main() {
-        float fade = 1.0 - smoothstep(2.0, 15.0, vDist);
-        float a = mix(0.08, 0.68, vTip) * fade;
-        fragColor = vec4(vec3(0.78, 0.88, 1.0) * a * 1.8, a);
+        float fade = 1.0 - smoothstep(2.0, 14.0, vDist);
+        float a = mix(0.06, 0.56, vTip) * fade;
+        fragColor = vec4(vec3(0.72, 0.84, 1.0) * a * 1.5, a);
       }
     `);
 
-    // 6. Ground-mist wisps & dynamic jump/landing splash particles
+    // 9. Ground mist wisps & high-velocity steel spark particles
     this.partProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in vec4 aColSize;
@@ -680,11 +800,11 @@ export class ForestGameRenderer {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         float soft = pow(max(0.0, 1.0 - d), 2.4);
         if (soft < 0.02) discard;
-        fragColor = vec4(vCol * soft * vAlpha, soft * vAlpha);
+        fragColor = vec4(vCol * soft * vAlpha * 1.6, soft * vAlpha);
       }
     `);
 
-    // 7. 2-Level Wide Separable HDR Bloom + 8-Tap Contact SSAO + ACES Night Composite
+    // 10. 2-Level Wide Separable HDR Bloom + 8-Tap Contact SSAO + ACES + Anime Impact Flash
     const postVS = `#version 300 es
       out vec2 vUV;
       void main() {
@@ -698,7 +818,7 @@ export class ForestGameRenderer {
       void main() {
         vec3 c = texture(uTex, vUV).rgb;
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        fragColor = vec4(c * smoothstep(0.62, 1.55, lum), 1.0);
+        fragColor = vec4(c * smoothstep(0.50, 1.35, lum), 1.0);
       }
     `);
     this.blurProg = this._prog(postVS, `#version 300 es
@@ -718,7 +838,7 @@ export class ForestGameRenderer {
       precision highp float;
       in vec2 vUV;
       uniform sampler2D uScene, uBloom1, uBloom2, uDepth;
-      uniform float uBloomAmt, uExposure, uTime, uNear, uFar;
+      uniform float uBloomAmt, uExposure, uTime, uNear, uFar, uImpactFlash;
       uniform int uUseSSAO;
       uniform vec2 uInvRes;
       out vec4 fragColor;
@@ -729,7 +849,7 @@ export class ForestGameRenderer {
       }
       float computeSSAO(vec2 uv) {
         float d0 = linDepth(texture(uDepth, uv).r);
-        if (d0 > 26.0) return 1.0;
+        if (d0 > 24.0) return 1.0;
         float occ = 0.0;
         float ang = fract(sin(dot(uv * 512.0, vec2(12.9898, 78.233))) * 43758.5453) * 6.28318;
         float rad = clamp(0.45 / max(0.8, d0), 0.004, 0.022);
@@ -740,14 +860,13 @@ export class ForestGameRenderer {
           float diff = d0 - ds;
           if (diff > 0.03 && diff < 0.72) occ += 1.0;
         }
-        return 1.0 - (occ / 8.0) * 0.42;
+        return 1.0 - (occ / 8.0) * 0.48;
       }
       vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 
       void main() {
-        // Subtle radial lens chromatic aberration
         vec2 q = vUV - 0.5;
-        vec2 ca = q * 0.0018;
+        vec2 ca = q * (0.0018 + uImpactFlash * 0.0085);
         vec3 scene = vec3(
           texture(uScene, vUV + ca).r,
           texture(uScene, vUV).g,
@@ -755,12 +874,15 @@ export class ForestGameRenderer {
         );
         if (uUseSSAO == 1) scene *= computeSSAO(vUV);
 
-        vec3 bloom = texture(uBloom1, vUV).rgb * 0.60 + texture(uBloom2, vUV).rgb * 0.75;
+        vec3 bloom = texture(uBloom1, vUV).rgb * 0.65 + texture(uBloom2, vUV).rgb * 0.85;
         vec3 col = aces((scene + bloom * uBloomAmt) * uExposure);
-        // Deep Samurai Jack cinema vignette + fine ISO midnight film grain
-        float vig = 1.0 - smoothstep(0.28, 0.84, dot(q, q) * 1.72) * 0.44;
+        // Subtle cool-desaturated anime horror grading + heavy Mugen dark edge vignette
+        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(vec3(lum) * vec3(0.92, 0.96, 1.05), col, 0.88);
+        col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.28);
+        float vig = 1.0 - smoothstep(0.22, 0.78, dot(q, q) * 1.95) * 0.58;
         col *= vig;
-        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016;
+        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
         fragColor = vec4(clamp(pow(max(col, 0.0), vec3(1.0 / 2.2)) + grain, 0.0, 1.0), 1.0);
       }
     `);
@@ -788,9 +910,8 @@ export class ForestGameRenderer {
     });
   }
 
-  _uploadBodyKun() {
+  uploadFigure(fig) {
     const gl = this.gl;
-    this.meshCache = new Map();
     const upload = (mb) => {
       if (!mb || this.meshCache.has(mb)) return;
       const vao = gl.createVertexArray();
@@ -810,20 +931,31 @@ export class ForestGameRenderer {
       gl.bindVertexArray(null);
       this.meshCache.set(mb, { vao, count: mb.indices.length, idxType: u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     };
-    for (const n of this.fig.nodes) upload(n.mesh);
-    if (this.fig.meshes) Object.values(this.fig.meshes).forEach(upload);
-    this._matCols = new Float32Array(9);
-    this._matRough = new Float32Array(3);
-    this._matMetal = new Float32Array(3);
+    for (const n of fig.nodes) upload(n.mesh);
+    if (fig.meshes) Object.values(fig.meshes).forEach(upload);
+  }
+
+  _initPalettes() {
+    // Slots 3..7 shared across Player & Rival (steel, lacquer, gold, porcelain, obsidian)
+    for (const m of EXTRA_MATERIALS) {
+      this._matCols[m.id*3] = m.baseColor[0]; this._matCols[m.id*3+1] = m.baseColor[1]; this._matCols[m.id*3+2] = m.baseColor[2];
+      this._matRough[m.id] = m.roughness; this._matMetal[m.id] = m.metallic;
+      this._rivalCols[m.id*3] = m.baseColor[0]; this._rivalCols[m.id*3+1] = m.baseColor[1]; this._rivalCols[m.id*3+2] = m.baseColor[2];
+      this._rivalRough[m.id] = m.roughness; this._rivalMetal[m.id] = m.metallic;
+    }
+    // Rival body slots 0..2: obsidian shadow figure
+    this._rivalCols.set([0.015,0.017,0.024, 0.010,0.012,0.018, 0.004,0.005,0.008], 0);
+    this._rivalRough.set([0.46, 0.40, 0.85], 0);
+    this._rivalMetal.set([0.06, 0.08, 0.00], 0);
     this.setFinish('gray');
   }
 
   setFinish(finish) {
     this.finish = finish;
     if (finish === 'black') {
-      this._matCols.set([0.022,0.024,0.030, 0.014,0.016,0.022, 0.006,0.007,0.010]);
-      this._matRough.set([0.32, 0.28, 0.72]);
-      this._matMetal.set([0.08, 0.08, 0.00]);
+      this._matCols.set([0.022,0.024,0.030, 0.014,0.016,0.022, 0.006,0.007,0.010], 0);
+      this._matRough.set([0.32, 0.28, 0.72], 0);
+      this._matMetal.set([0.08, 0.08, 0.00], 0);
     } else {
       MATERIALS.forEach((m, i) => {
         this._matCols[i*3] = m.baseColor[0]; this._matCols[i*3+1] = m.baseColor[1]; this._matCols[i*3+2] = m.baseColor[2];
@@ -834,8 +966,8 @@ export class ForestGameRenderer {
 
   _initParticles() {
     const gl = this.gl;
-    this.maxParts = 300;
-    this.moteCount = 160;
+    this.maxParts = 360;
+    this.moteCount = 150;
     this.partPos = new Float32Array(this.maxParts * 3);
     this.partCol = new Float32Array(this.maxParts * 4);
     this.partAlpha = new Float32Array(this.maxParts);
@@ -850,9 +982,9 @@ export class ForestGameRenderer {
       this.partPos[i*3] = (r1 - 0.5) * 24;
       this.partPos[i*3+1] = 0.15 + r2 * 2.2;
       this.partPos[i*3+2] = -18 + r3 * 28;
-      this.partCol[i*4] = 0.72; this.partCol[i*4+1] = 0.84; this.partCol[i*4+2] = 0.98;
+      this.partCol[i*4] = 0.58; this.partCol[i*4+1] = 0.72; this.partCol[i*4+2] = 0.90;
       this.partCol[i*4+3] = 0.05 + r2 * 0.08;
-      this.partAlpha[i] = 0.22 + r3 * 0.30;
+      this.partAlpha[i] = 0.16 + r3 * 0.24;
     }
 
     this.partVAO = gl.createVertexArray();
@@ -892,6 +1024,129 @@ export class ForestGameRenderer {
     gl.bindVertexArray(null);
   }
 
+  _initTrails() {
+    const gl = this.gl;
+    this.trails = { player: [], rival: [] };
+    this.maxTrailVerts = 1024;
+    this.trPos = new Float32Array(this.maxTrailVerts * 3);
+    this.trUV = new Float32Array(this.maxTrailVerts * 2);
+    this.trColA = new Float32Array(this.maxTrailVerts * 3);
+    this.trColB = new Float32Array(this.maxTrailVerts * 3);
+    this.trAlp = new Float32Array(this.maxTrailVerts);
+
+    this.trailVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.trailVAO);
+    const mk = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+      return b;
+    };
+    this.trPosBuf = mk(this.trPos, 0, 3);
+    this.trUVBuf = mk(this.trUV, 1, 2);
+    this.trColABuf = mk(this.trColA, 2, 3);
+    this.trColBBuf = mk(this.trColB, 3, 3);
+    this.trAlpBuf = mk(this.trAlp, 4, 1);
+    gl.bindVertexArray(null);
+  }
+
+  _initLightning() {
+    const gl = this.gl;
+    this.bolts = [];
+    this.maxBoltSegs = 256;
+    this.ltPos = new Float32Array(this.maxBoltSegs * 6);
+    this.ltCol = new Float32Array(this.maxBoltSegs * 6);
+    this.ltAlp = new Float32Array(this.maxBoltSegs * 2);
+    this.ltVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.ltVAO);
+    const mk = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+      return b;
+    };
+    this.ltPosBuf = mk(this.ltPos, 0, 3);
+    this.ltColBuf = mk(this.ltCol, 1, 3);
+    this.ltAlpBuf = mk(this.ltAlp, 2, 1);
+    gl.bindVertexArray(null);
+  }
+
+  _initRings() {
+    const gl = this.gl;
+    this.rings = [];
+    this.maxRingVerts = 16 * 24 * 6;
+    this.rgPos = new Float32Array(this.maxRingVerts * 3);
+    this.rgCol = new Float32Array(this.maxRingVerts * 3);
+    this.rgAlp = new Float32Array(this.maxRingVerts);
+    this.rgVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.rgVAO);
+    const mk = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+      return b;
+    };
+    this.rgPosBuf = mk(this.rgPos, 0, 3);
+    this.rgColBuf = mk(this.rgCol, 1, 3);
+    this.rgAlpBuf = mk(this.rgAlp, 2, 1);
+    gl.bindVertexArray(null);
+  }
+
+  pushTrail(who, base, tip, colA, colB, maxAge = 0.22, intensity = 1.8) {
+    const list = this.trails[who];
+    if (!list) return;
+    list.push({
+      base: [base[0], base[1], base[2]],
+      tip: [tip[0], tip[1], tip[2]],
+      colA: [colA[0], colA[1], colA[2]],
+      colB: [colB[0], colB[1], colB[2]],
+      age: 0,
+      maxAge,
+      intensity,
+      brk: false,
+    });
+    if (list.length > 72) list.shift();
+  }
+
+  breakTrail(who) {
+    const list = this.trails[who];
+    if (list && list.length > 0) list[list.length - 1].brk = true;
+  }
+
+  spawnLightning(p0, p1, color = [1.0, 0.78, 0.24], life = 0.20, jag = 0.28) {
+    const steps = 7;
+    const pts = [[p0[0], p0[1], p0[2]]];
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const j = jag * Math.sin(t * Math.PI);
+      pts.push([
+        p0[0] + (p1[0] - p0[0]) * t + (Math.random() - 0.5) * j * 2,
+        p0[1] + (p1[1] - p0[1]) * t + (Math.random() - 0.5) * j * 2,
+        p0[2] + (p1[2] - p0[2]) * t + (Math.random() - 0.5) * j * 2,
+      ]);
+    }
+    pts.push([p1[0], p1[1], p1[2]]);
+    for (let i = 0; i < steps; i++) {
+      this.bolts.push({ a: pts[i], b: pts[i + 1], col: color, age: 0, life });
+    }
+    if (this.bolts.length > this.maxBoltSegs) this.bolts.splice(0, this.bolts.length - this.maxBoltSegs);
+  }
+
+  spawnRing(pos, normal, r0, r1, color = [0.28, 0.90, 1.0], life = 0.28) {
+    const n = v3.norm(normal || [0, 1, 0]);
+    const ref = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = v3.norm(v3.cross(n, ref));
+    const v = v3.norm(v3.cross(n, u));
+    this.rings.push({ pos: v3.clone(pos), u, v, r0, r1, col: color, age: 0, life });
+    if (this.rings.length > 16) this.rings.shift();
+  }
+
   spawnBurst(x, y, z, count, color = [0.76, 0.86, 1.0], speed = 1.9, size = 0.085) {
     for (let i = 0; i < count; i++) {
       const idx = this.partCursor;
@@ -907,12 +1162,37 @@ export class ForestGameRenderer {
       this.partCol[idx*4] = color[0]; this.partCol[idx*4+1] = color[1]; this.partCol[idx*4+2] = color[2];
       this.partCol[idx*4+3] = size * (0.7 + Math.random() * 0.6);
       this.partLife[idx] = 0.42 + Math.random() * 0.36;
-      this.partAlpha[idx] = 0.85;
+      this.partAlpha[idx] = 0.90;
+    }
+  }
+
+  updateVFX(dt) {
+    for (const key of ['player', 'rival']) {
+      const list = this.trails[key];
+      let i = 0;
+      while (i < list.length) {
+        list[i].age += dt;
+        if (list[i].age >= list[i].maxAge) list.splice(i, 1);
+        else i++;
+      }
+    }
+    let bi = 0;
+    while (bi < this.bolts.length) {
+      this.bolts[bi].age += dt;
+      if (this.bolts[bi].age >= this.bolts[bi].life) this.bolts.splice(bi, 1);
+      else bi++;
+    }
+    let ri = 0;
+    while (ri < this.rings.length) {
+      this.rings[ri].age += dt;
+      if (this.rings[ri].age >= this.rings[ri].life) this.rings.splice(ri, 1);
+      else ri++;
     }
   }
 
   updateParticles(dt, playerPos) {
     this.time += dt;
+    this.updateVFX(dt);
     for (let i = 0; i < this.moteCount; i++) {
       this.partPos[i*3] += Math.sin(this.time * 0.4 + i) * 0.10 * dt;
       this.partPos[i*3+1] += (0.03 + Math.cos(this.time * 0.55 + i * 1.7) * 0.04) * dt;
@@ -921,13 +1201,12 @@ export class ForestGameRenderer {
     for (let i = this.moteCount; i < this.maxParts; i++) {
       if (this.partLife[i] <= 0) { this.partAlpha[i] = 0; continue; }
       this.partLife[i] -= dt;
-      this.partVel[i*3+1] -= 3.2 * dt;
+      this.partVel[i*3+1] -= 3.8 * dt;
       this.partPos[i*3] += this.partVel[i*3] * dt;
       this.partPos[i*3+1] += this.partVel[i*3+1] * dt;
       this.partPos[i*3+2] += this.partVel[i*3+2] * dt;
-      this.partAlpha[i] = Math.max(0, this.partLife[i] * 1.15);
+      this.partAlpha[i] = Math.max(0, this.partLife[i] * 1.25);
     }
-    // Update slanted falling night rain wrapping inside an 18x12x18m volume around player
     const px = playerPos[0], py = playerPos[1], pz = playerPos[2];
     for (let i = 0; i < this.maxRain; i++) {
       const s0 = this.rainSeeds[i*3], s1 = this.rainSeeds[i*3+1], s2 = this.rainSeeds[i*3+2];
@@ -960,10 +1239,10 @@ export class ForestGameRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  _renderPlayerShadow(px, py, pz) {
+  _renderPlayerShadow(px, py, pz, extraFigs) {
     const gl = this.gl;
     const eye = [px + this.lightDir[0] * 12, py + this.lightDir[1] * 12, pz + this.lightDir[2] * 12];
-    this.playerLightVP = m4.multiply(m4.ortho(-3.6, 3.6, -3.6, 3.6, 2, 26), m4.lookAt(eye, [px, py + 0.8, pz], [0, 1, 0]));
+    this.playerLightVP = m4.multiply(m4.ortho(-4.8, 4.8, -4.8, 4.8, 2, 26), m4.lookAt(eye, [px, py + 0.8, pz], [0, 1, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.playerShadow.fbo);
     gl.viewport(0, 0, this.playerShadow.size, this.playerShadow.size);
     gl.clearColor(1, 1, 1, 1);
@@ -972,15 +1251,94 @@ export class ForestGameRenderer {
     gl.useProgram(this.shadowProg);
     const uMVP = gl.getUniformLocation(this.shadowProg, 'uMVP');
     gl.uniform1i(gl.getUniformLocation(this.shadowProg, 'uMatId'), 0);
-    for (const n of this.fig.nodes) {
-      const g = this.meshCache.get(n.mesh);
-      if (!g) continue;
-      gl.uniformMatrix4fv(uMVP, false, m4.multiply(this.playerLightVP, n.worldMatrix));
-      gl.bindVertexArray(g.vao);
-      gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
-    }
+    const drawFigShadow = (fig) => {
+      for (const n of fig.nodes) {
+        const g = this.meshCache.get(n.mesh);
+        if (!g) continue;
+        gl.uniformMatrix4fv(uMVP, false, m4.multiply(this.playerLightVP, n.worldMatrix));
+        gl.bindVertexArray(g.vao);
+        gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+      }
+    };
+    drawFigShadow(this.fig);
+    if (extraFigs) for (const ef of extraFigs) if (ef.fig && ef.visible !== false) drawFigShadow(ef.fig);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  _buildTrailBuffer() {
+    let v = 0;
+    const pushV = (p, u, vv, cA, cB, a) => {
+      if (v >= this.maxTrailVerts) return;
+      this.trPos[v*3] = p[0]; this.trPos[v*3+1] = p[1]; this.trPos[v*3+2] = p[2];
+      this.trUV[v*2] = u; this.trUV[v*2+1] = vv;
+      this.trColA[v*3] = cA[0]; this.trColA[v*3+1] = cA[1]; this.trColA[v*3+2] = cA[2];
+      this.trColB[v*3] = cB[0]; this.trColB[v*3+1] = cB[1]; this.trColB[v*3+2] = cB[2];
+      this.trAlp[v] = a;
+      v++;
+    };
+    for (const key of ['player', 'rival']) {
+      const list = this.trails[key];
+      for (let i = 0; i < list.length - 1; i++) {
+        const s0 = list[i], s1 = list[i + 1];
+        if (s0.brk) continue;
+        const u0 = s0.age / s0.maxAge;
+        const u1 = s1.age / s1.maxAge;
+        pushV(s0.base, u0, 0, s0.colA, s0.colB, s0.intensity);
+        pushV(s0.tip,  u0, 1, s0.colA, s0.colB, s0.intensity);
+        pushV(s1.tip,  u1, 1, s1.colA, s1.colB, s1.intensity);
+        pushV(s0.base, u0, 0, s0.colA, s0.colB, s0.intensity);
+        pushV(s1.tip,  u1, 1, s1.colA, s1.colB, s1.intensity);
+        pushV(s1.base, u1, 0, s1.colA, s1.colB, s1.intensity);
+      }
+    }
+    return v;
+  }
+
+  _buildLightningBuffer() {
+    let v = 0;
+    for (const b of this.bolts) {
+      if (v + 2 > this.maxBoltSegs * 2) break;
+      const a = Math.max(0, 1 - b.age / b.life);
+      this.ltPos[v*3] = b.a[0]; this.ltPos[v*3+1] = b.a[1]; this.ltPos[v*3+2] = b.a[2];
+      this.ltCol[v*3] = b.col[0]; this.ltCol[v*3+1] = b.col[1]; this.ltCol[v*3+2] = b.col[2];
+      this.ltAlp[v] = a; v++;
+      this.ltPos[v*3] = b.b[0]; this.ltPos[v*3+1] = b.b[1]; this.ltPos[v*3+2] = b.b[2];
+      this.ltCol[v*3] = b.col[0]; this.ltCol[v*3+1] = b.col[1]; this.ltCol[v*3+2] = b.col[2];
+      this.ltAlp[v] = a; v++;
+    }
+    return v;
+  }
+
+  _buildRingBuffer() {
+    let v = 0;
+    const segs = 24;
+    for (const rg of this.rings) {
+      const t = rg.age / rg.life;
+      if (t >= 1) continue;
+      const ease = 1 - Math.pow(1 - t, 3);
+      const rMid = rg.r0 + (rg.r1 - rg.r0) * ease;
+      const w = (0.035 + 0.065 * (1 - t)) * Math.max(0.45, rMid * 0.14);
+      const rIn = Math.max(0.02, rMid - w), rOut = rMid + w;
+      const a = Math.pow(1 - t, 1.5);
+      for (let i = 0; i < segs; i++) {
+        if (v + 6 > this.maxRingVerts) break;
+        const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const pt = (r, c, s) => [
+          rg.pos[0] + (rg.u[0]*c + rg.v[0]*s) * r,
+          rg.pos[1] + (rg.u[1]*c + rg.v[1]*s) * r,
+          rg.pos[2] + (rg.u[2]*c + rg.v[2]*s) * r,
+        ];
+        const i0 = pt(rIn, c0, s0), o0 = pt(rOut, c0, s0), o1 = pt(rOut, c1, s1), i1 = pt(rIn, c1, s1);
+        for (const p of [i0, o0, o1, i0, o1, i1]) {
+          this.rgPos[v*3] = p[0]; this.rgPos[v*3+1] = p[1]; this.rgPos[v*3+2] = p[2];
+          this.rgCol[v*3] = rg.col[0]; this.rgCol[v*3+1] = rg.col[1]; this.rgCol[v*3+2] = rg.col[2];
+          this.rgAlp[v] = a; v++;
+        }
+      }
+    }
+    return v;
   }
 
   _blurPass(srcRT, dstRT, dx, dy) {
@@ -994,10 +1352,14 @@ export class ForestGameRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  render(camPos, camTarget, fovDeg, playerPos) {
+  render(camPos, camTarget, fovDeg, playerPos, extraFigs = [], fxState = null) {
     const gl = this.gl;
     const qual = QUALITY_PRESETS[this.qualityKey] || QUALITY_PRESETS.ultra;
-    this._renderPlayerShadow(playerPos[0], playerPos[1], playerPos[2]);
+    const fxPos = (fxState && fxState.lightPos) ? fxState.lightPos : [playerPos[0], playerPos[1] + 1.4, playerPos[2]];
+    const fxCol = (fxState && fxState.lightCol) ? fxState.lightCol : [0, 0, 0];
+    const impactFlash = (fxState && fxState.impactFlash) ? fxState.impactFlash : 0;
+
+    this._renderPlayerShadow(playerPos[0], playerPos[1], playerPos[2], extraFigs);
 
     const near = 0.14, far = 95;
     const vp = m4.multiply(m4.perspective(fovDeg * DEG2RAD, this.width / this.height, near, far), m4.lookAt(camPos, camTarget, [0, 1, 0]));
@@ -1008,7 +1370,7 @@ export class ForestGameRenderer {
     gl.clearColor(NIGHT.fogCol[0], NIGHT.fogCol[1], NIGHT.fogCol[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    // Pitch-black midnight sky dome + giant silver full moon
+    // 1. Pitch-black Mugen sky dome
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.useProgram(this.skyProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.skyProg, 'uInvVP'), false, invVP);
@@ -1018,7 +1380,7 @@ export class ForestGameRenderer {
     gl.bindVertexArray(this.quadVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Forest geometry
+    // 2. Dark forest geometry
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.forestProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.forestProg, 'uVP'), false, vp);
@@ -1034,6 +1396,8 @@ export class ForestGameRenderer {
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFogCol'), NIGHT.fogCol);
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uGlowCol'), NIGHT.glowCol);
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uAmbCol'), NIGHT.ambCol);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFxPos'), fxPos);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFxCol'), fxCol);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.staticShadow.tex);
     gl.uniform1i(gl.getUniformLocation(this.forestProg, 'uStaticShadow'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.playerShadow.tex);
@@ -1048,7 +1412,7 @@ export class ForestGameRenderer {
       gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
     }
 
-    // Articulated unarmed Body-kun
+    // 3. Player Body-kun + Witch-Hat Rival
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.useProgram(this.charProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.charProg, 'uVP'), false, vp);
@@ -1059,27 +1423,96 @@ export class ForestGameRenderer {
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFogCol'), NIGHT.fogCol);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uGlowCol'), NIGHT.glowCol);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uAmbCol'), NIGHT.ambCol);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFxPos'), fxPos);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFxCol'), fxCol);
     gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogDens'), NIGHT.fogDens);
     gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogStart'), NIGHT.fogStart);
-    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uMatColor'), this._matCols);
-    gl.uniform1fv(gl.getUniformLocation(this.charProg, 'uMatRough'), this._matRough);
-    gl.uniform1fv(gl.getUniformLocation(this.charProg, 'uMatMetal'), this._matMetal);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.staticShadow.tex);
     gl.uniform1i(gl.getUniformLocation(this.charProg, 'uStaticShadow'), 0);
 
     const uModel = gl.getUniformLocation(this.charProg, 'uModel');
     const uNrm = gl.getUniformLocation(this.charProg, 'uNormalMat');
-    for (const n of this.fig.nodes) {
-      const g = this.meshCache.get(n.mesh);
-      if (!g) continue;
-      gl.uniformMatrix4fv(uModel, false, n.worldMatrix);
-      gl.uniformMatrix3fv(uNrm, false, m4.normalMatrix3(n.worldMatrix));
-      gl.bindVertexArray(g.vao);
-      gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+    const uMatC = gl.getUniformLocation(this.charProg, 'uMatColor');
+    const uMatR = gl.getUniformLocation(this.charProg, 'uMatRough');
+    const uMatM = gl.getUniformLocation(this.charProg, 'uMatMetal');
+    const uRimC = gl.getUniformLocation(this.charProg, 'uRimCol');
+    const uAuraC = gl.getUniformLocation(this.charProg, 'uAuraCol');
+    const uAuraA = gl.getUniformLocation(this.charProg, 'uAuraAmt');
+
+    const drawFig = (fig, cols, roughs, metals, rimCol, auraCol, auraAmt) => {
+      gl.uniform3fv(uMatC, cols);
+      gl.uniform1fv(uMatR, roughs);
+      gl.uniform1fv(uMatM, metals);
+      gl.uniform3fv(uRimC, rimCol);
+      gl.uniform3fv(uAuraC, auraCol);
+      gl.uniform1f(uAuraA, auraAmt);
+      for (const n of fig.nodes) {
+        const g = this.meshCache.get(n.mesh);
+        if (!g) continue;
+        gl.uniformMatrix4fv(uModel, false, n.worldMatrix);
+        gl.uniformMatrix3fv(uNrm, false, m4.normalMatrix3(n.worldMatrix));
+        gl.bindVertexArray(g.vao);
+        gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+      }
+    };
+
+    const pRim = (fxState && fxState.playerRim) || NIGHT.glowCol;
+    const pAura = (fxState && fxState.playerAuraCol) || [1.0, 0.72, 0.16];
+    const pAuraA = (fxState && fxState.playerAuraAmt) || 0.0;
+    drawFig(this.fig, this._matCols, this._matRough, this._matMetal, pRim, pAura, pAuraA);
+
+    for (const ef of extraFigs) {
+      if (!ef.fig || ef.visible === false) continue;
+      drawFig(
+        ef.fig,
+        ef.isRival ? this._rivalCols : this._matCols,
+        ef.isRival ? this._rivalRough : this._matRough,
+        ef.isRival ? this._rivalMetal : this._matMetal,
+        ef.rimCol || [0.72, 0.84, 1.02],
+        ef.auraCol || [0.95, 0.18, 0.34],
+        ef.auraAmt || 0.0
+      );
     }
 
-    // Slanted falling silver night rain streaks
+    // 4. HDR Additive Combat VFX (3D Blade Trails, Shockwave Rings, Lightning, Rain, Sparks!)
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+
+    const trailVCount = this._buildTrailBuffer();
+    if (trailVCount > 0) {
+      gl.useProgram(this.trailProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.trailProg, 'uVP'), false, vp);
+      gl.uniform1f(gl.getUniformLocation(this.trailProg, 'uTime'), this.time);
+      gl.bindVertexArray(this.trailVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trPos.subarray(0, trailVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trUVBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trUV.subarray(0, trailVCount * 2));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trColABuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trColA.subarray(0, trailVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trColBBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trColB.subarray(0, trailVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trAlp.subarray(0, trailVCount));
+      gl.drawArrays(gl.TRIANGLES, 0, trailVCount);
+    }
+
+    const ringVCount = this._buildRingBuffer();
+    if (ringVCount > 0) {
+      gl.useProgram(this.ringProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.ringProg, 'uVP'), false, vp);
+      gl.bindVertexArray(this.rgVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rgPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rgPos.subarray(0, ringVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rgColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rgCol.subarray(0, ringVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rgAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rgAlp.subarray(0, ringVCount));
+      gl.drawArrays(gl.TRIANGLES, 0, ringVCount);
+    }
+
+    const ltVCount = this._buildLightningBuffer();
+    if (ltVCount > 0) {
+      gl.useProgram(this.vfxLineProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.vfxLineProg, 'uVP'), false, vp);
+      gl.bindVertexArray(this.ltVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ltPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ltPos.subarray(0, ltVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ltColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ltCol.subarray(0, ltVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ltAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ltAlp.subarray(0, ltVCount));
+      gl.drawArrays(gl.LINES, 0, ltVCount);
+    }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, this.rainBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rainVerts);
     gl.useProgram(this.rainProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.rainProg, 'uVP'), false, vp);
@@ -1087,7 +1520,6 @@ export class ForestGameRenderer {
     gl.bindVertexArray(this.rainVAO);
     gl.drawArrays(gl.LINES, 0, Math.min(this.maxRain, qual.rainCount) * 2);
 
-    // Low mist wisps & dynamic jump/footstep particles
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partPos);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partCol);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partAlpha);
@@ -1098,7 +1530,7 @@ export class ForestGameRenderer {
     gl.drawArrays(gl.POINTS, 0, this.maxParts);
     gl.depthMask(true); gl.disable(gl.BLEND);
 
-    // 2-Level Wide Separable HDR Bloom
+    // 5. 2-Level Wide Separable HDR Bloom
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.quadVAO);
     if (qual.bloom) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloom1A.fbo);
@@ -1114,7 +1546,7 @@ export class ForestGameRenderer {
       this._blurPass(this.bloom2B, this.bloom2A, 0.0, 2.2 / this.bloom2A.h);
     }
 
-    // Final composite with SSAO, wide bloom, ACES tone mapping, chromatic aberration & night film grain
+    // 6. Final composite
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     gl.useProgram(this.compProg);
@@ -1135,6 +1567,7 @@ export class ForestGameRenderer {
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uTime'), this.time);
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uNear'), near);
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uFar'), far);
+    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uImpactFlash'), impactFlash);
     gl.uniform2f(gl.getUniformLocation(this.compProg, 'uInvRes'), 1 / this.width, 1 / this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

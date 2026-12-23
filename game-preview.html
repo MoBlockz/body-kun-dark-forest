@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Body-kun // Midnight Woods — Pitch-Black HDR WebGL2 Game</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MugeN // Body-kun Midnight Sword PvP</title>
 <style>
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0;
     font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
@@ -15,25 +15,155 @@
   .viewport {
     position: relative; width: 100%; height: 500px;
     border-radius: var(--radius, 10px); overflow: hidden;
-    border: 1px solid var(--border, #1e2633); background: #020305;
+    border: 1px solid var(--border, #1e2633); background: #010205;
+    touch-action: none; user-select: none; -webkit-user-select: none;
   }
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
   #gameCanvas:active { cursor: grabbing; }
+
   .hud-top {
-    position: absolute; top: 10px; left: 10px; right: 10px;
-    display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 6px; pointer-events: none; z-index: 10;
   }
+  .hud-left { display: flex; flex-direction: column; gap: 4px; }
+  .logo-row { display: flex; align-items: baseline; gap: 6px; }
+  .mugen-logo {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 900; font-style: italic; font-size: 19px; line-height: 1;
+    background: linear-gradient(180deg, #fff6c2 0%, #f5b921 48%, #9e5a08 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 7px rgba(48, 175, 255, 0.72)) drop-shadow(0 2px 3px rgba(0,0,0,0.95));
+  }
+  .mugen-jp { font-size: 9px; color: #b9d7ff; letter-spacing: 0.12em; opacity: 0.85; }
+  .state-chip {
+    font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.06em;
+    padding: 1px 5px; border-radius: 4px;
+    background: rgba(6, 10, 18, 0.80); border: 1px solid rgba(110, 195, 255, 0.34); color: #cde9ff;
+  }
+  .bars {
+    display: flex; flex-direction: column; gap: 2.5px; width: 128px;
+    background: rgba(2, 4, 8, 0.68); border: 1px solid rgba(255,255,255,0.12);
+    padding: 4px 5px; border-radius: 6px; backdrop-filter: blur(5px);
+  }
+  .meter { height: 6px; background: rgba(255,255,255,0.10); border-radius: 3px; overflow: hidden; }
+  .meter.sm { height: 3.5px; }
+  .fill { height: 100%; transition: width 0.08s linear; }
+  #pHpFill { background: linear-gradient(90deg, #16a34a, #4ade80); width: 100%; }
+  #pGuardFill { background: linear-gradient(90deg, #d97706, #fbbf24); width: 100%; }
+  #pParryFill { background: linear-gradient(90deg, #0284c7, #38bdf8); width: 100%; }
+
+  #rivalHud {
+    display: flex; flex-direction: column; align-items: center; gap: 2.5px;
+    background: rgba(8, 2, 5, 0.70); border: 1px solid rgba(244, 63, 94, 0.34);
+    padding: 4px 7px; border-radius: 6px; backdrop-filter: blur(5px);
+    min-width: 112px;
+  }
+  .r-name { font-size: 8.5px; font-weight: 700; letter-spacing: 0.12em; color: #fecdd3; }
+  #rivalHud .meter { width: 100%; height: 5px; }
+  #rHpFill { background: linear-gradient(90deg, #9f1239, #fb7185); width: 100%; }
+
+  .stat-row { display: flex; gap: 4px; }
   .badge {
-    background: rgba(3,6,11,0.70); border: 1px solid rgba(185,208,238,0.20);
-    backdrop-filter: blur(6px); padding: 4px 9px; border-radius: 7px;
-    font-size: 11px; color: #e6eef8; display: flex; align-items: center; gap: 8px;
+    background: rgba(2, 4, 8, 0.74); border: 1px solid rgba(185, 208, 238, 0.22);
+    backdrop-filter: blur(5px); padding: 3px 6px; border-radius: 6px;
+    font-family: ui-monospace, monospace; font-size: 9.5px; color: #e2eeff;
   }
-  .badge strong { letter-spacing: 0.06em; }
+  .badge.streak { border-color: rgba(245, 185, 33, 0.45); color: #fde68a; }
+
+  #callout {
+    position: absolute; top: 20%; left: 50%; transform: translateX(-50%) scale(0.92);
+    font-weight: 900; font-style: italic; font-size: 18px; letter-spacing: 0.12em;
+    opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.16s, transform 0.16s;
+    white-space: nowrap;
+  }
+  #callout.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  #callout.tone-gold { color: #fde047; text-shadow: 0 0 14px rgba(245,158,11,0.85), 0 2px 3px #000; }
+  #callout.tone-cyan { color: #7dd3fc; text-shadow: 0 0 14px rgba(56,189,248,0.85), 0 2px 3px #000; }
+  #callout.tone-red  { color: #fda4af; text-shadow: 0 0 14px rgba(244,63,94,0.85), 0 2px 3px #000; }
+  #callout.tone-silver { color: #e2e8f0; }
+
+  .hotbar-wrap {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 3px; z-index: 12; pointer-events: auto;
+  }
+  .awk-bar {
+    height: 5px; width: 100%; background: rgba(255,255,255,0.12); border-radius: 3px;
+    overflow: hidden; border: 1px solid rgba(245, 195, 62, 0.36);
+  }
+  #pAwkFill { height: 100%; width: 42%; background: linear-gradient(90deg, #0ea5e9, #fbbf24, #fef08a); }
+  .hotbar { display: flex; gap: 4px; }
+  .slot {
+    position: relative; width: 54px; height: 34px;
+    background: rgba(3, 6, 12, 0.82); border: 1px solid rgba(185, 208, 238, 0.26);
+    border-radius: 6px; cursor: pointer; color: #e6eef8;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 8px; font-weight: 700; letter-spacing: 0.05em; touch-action: none;
+  }
+  .slot .key { position: absolute; top: 1.5px; left: 3px; font-family: ui-monospace, monospace; font-size: 7.5px; opacity: 0.65; }
+  .slot .cd {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, monospace; font-size: 11px; color: #fff;
+    background: rgba(0,0,0,0.68); border-radius: 5px; opacity: 0; pointer-events: none;
+  }
+  .slot.cooling .cd { opacity: 1; }
+  .slot.awk { border-color: rgba(245, 185, 33, 0.56); color: #fde68a; }
+  .slot.awk.ready { background: linear-gradient(135deg, rgba(161,98,7,0.72), rgba(14,116,144,0.72)); }
+
   .hud-hint {
-    position: absolute; bottom: 8px; left: 10px; font-size: 10.5px; color: #dce7f5;
-    background: rgba(3,6,11,0.68); backdrop-filter: blur(6px);
-    padding: 3px 8px; border-radius: 6px; pointer-events: none;
+    position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%);
+    font-size: 9.5px; color: #c7d6ea; white-space: nowrap;
+    background: rgba(2,4,8,0.66); padding: 2px 7px; border-radius: 5px; pointer-events: none;
   }
+  body.touch-active .hud-hint { display: none; }
+
+  /* Mobile controls embedded strictly above hotbar (zero overlap!) */
+  #mobileControls { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 14; }
+  #mobileControls.visible { display: block; }
+  #joyZone {
+    position: absolute; bottom: 56px; left: 8px;
+    width: 108px; height: 108px; pointer-events: auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joyBase {
+    position: relative; width: 88px; height: 88px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(10,16,28,0.34), rgba(2,4,8,0.68));
+    border: 1.5px solid rgba(205, 224, 250, 0.30);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joyBase.active { border-color: rgba(251, 191, 36, 0.72); }
+  #joyKnob {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, rgba(235,244,255,0.90), rgba(78,104,142,0.74));
+    border: 1px solid rgba(255,255,255,0.65); pointer-events: none;
+  }
+  #actionArc {
+    position: absolute; bottom: 56px; right: 6px;
+    width: 158px; height: 144px; pointer-events: none;
+  }
+  .tbtn {
+    position: absolute; pointer-events: auto; touch-action: none;
+    border-radius: 50%; appearance: none;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(3, 6, 14, 0.70); color: #e6eef8;
+    font-weight: 800; font-size: 8px; letter-spacing: 0.05em;
+    border: 1.5px solid rgba(205, 224, 250, 0.34);
+  }
+  #btnM1 { right: 2px; bottom: 4px; width: 54px; height: 54px; font-size: 9.5px; border-color: rgba(251,191,36,0.80); color: #fef08a; }
+  #btnBlock { right: 62px; bottom: 4px; width: 42px; height: 42px; border-color: rgba(56,189,248,0.72); color: #bae6fd; }
+  #btnDash { right: 110px; bottom: 14px; width: 38px; height: 38px; border-color: rgba(125,211,252,0.55); }
+  #btnJump { right: 6px; bottom: 64px; width: 42px; height: 42px; }
+  #btnChase { right: 54px; bottom: 52px; width: 38px; height: 38px; border-color: rgba(251,191,36,0.52); color: #fde68a; }
+  .tchip {
+    position: absolute; pointer-events: auto; touch-action: none;
+    border-radius: 12px; padding: 3px 7px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.06em;
+    background: rgba(3, 6, 14, 0.76); border: 1px solid rgba(185,208,238,0.32); color: #d8e6f8;
+  }
+  .tchip.active { background: rgba(245, 195, 62, 0.90); color: #090602; }
+  #btnSheathe { right: 4px; bottom: 114px; }
+  #btnLock { right: 64px; bottom: 100px; }
+  #btnSprint { right: 114px; bottom: 62px; }
+
   .controls {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 6px; padding: 6px 8px; border-radius: var(--radius, 8px);
@@ -42,7 +172,7 @@
   .ctrl-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   button.pill {
     appearance: none; border: 1px solid var(--border, #cdd2d9); background: transparent;
-    color: var(--foreground, #23272e); font-size: 11px; font-weight: 500;
+    color: var(--foreground, #23272e); font-size: 10.5px; font-weight: 600;
     padding: 3px 8px; border-radius: 6px; cursor: pointer; line-height: 1.4;
   }
   button.pill:hover { background: var(--secondary, #e9ecf0); }
@@ -55,6 +185,16 @@
     padding: 8px 10px; border-radius: 6px; font-size: 11px; white-space: pre-wrap;
     font-family: var(--font-mono, monospace);
   }
+
+  @media (max-width: 480px) {
+    .viewport { height: 460px; }
+    .mugen-logo { font-size: 16px; }
+    .bars { width: 96px; padding: 3px 4px; }
+    #rivalHud { min-width: 88px; padding: 3px 5px; }
+    .r-name { font-size: 7.5px; }
+    .badge { font-size: 8.5px; padding: 2px 5px; }
+    .slot { width: 44px; height: 32px; font-size: 7px; }
+  }
 </style>
 </head>
 <body>
@@ -62,16 +202,68 @@
   <div id="errBox"></div>
   <div class="viewport">
     <canvas id="gameCanvas" width="712" height="500"></canvas>
+
     <div class="hud-top">
-      <div class="badge"><strong>BODY-KUN // MIDNIGHT WOODS</strong><span id="hudState">IDLE</span></div>
-      <div class="badge"><span id="hudFps">-- FPS</span></div>
+      <div class="hud-left">
+        <div class="logo-row">
+          <span class="mugen-logo">MugeN</span>
+          <span class="mugen-jp">無限</span>
+          <span class="state-chip" id="hudState">READY</span>
+        </div>
+        <div class="bars">
+          <div class="meter"><div class="fill" id="pHpFill"></div></div>
+          <div class="meter sm"><div class="fill" id="pGuardFill"></div></div>
+          <div class="meter sm"><div class="fill" id="pParryFill"></div></div>
+        </div>
+      </div>
+
+      <div id="rivalHud">
+        <span class="r-name">WITCH DUELIST</span>
+        <div class="meter"><div class="fill" id="rHpFill"></div></div>
+      </div>
+
+      <div class="stat-row">
+        <div class="badge streak" id="hudStreak">KO 0</div>
+        <div class="badge" id="hudFps">-- FPS</div>
+      </div>
     </div>
-    <div class="hud-hint">Click + WASD move · Shift sprint · Space jump / double-jump · Drag look · B gray/black · R reset</div>
+
+    <div id="callout"></div>
+    <div class="hud-hint">LMB Slash · F/RMB Block &amp; Parry · E Sheathe · Q Dash · C Chase · 1-3 Skills · G 無限 · Space Jump×2</div>
+
+    <div class="hotbar-wrap">
+      <div class="awk-bar"><div id="pAwkFill"></div></div>
+      <div class="hotbar">
+        <div class="slot" id="sk1"><span class="key">1</span><span>IAIDO</span><span class="cd"></span></div>
+        <div class="slot" id="sk2"><span class="key">2</span><span>CLEAVE</span><span class="cd"></span></div>
+        <div class="slot" id="sk3"><span class="key">3</span><span>FLURRY</span><span class="cd"></span></div>
+        <div class="slot awk" id="skG"><span class="key">G</span><span>無限</span></div>
+      </div>
+    </div>
+
+    <div id="mobileControls">
+      <div id="joyZone">
+        <div id="joyBase"><div id="joyKnob"></div></div>
+      </div>
+      <div id="actionArc">
+        <button class="tbtn" id="btnM1">SLASH</button>
+        <button class="tbtn" id="btnBlock">GUARD</button>
+        <button class="tbtn" id="btnDash">DASH</button>
+        <button class="tbtn" id="btnJump"><span id="jumpSub">JUMP</span></button>
+        <button class="tbtn" id="btnChase">CHASE</button>
+        <button class="tchip" id="btnSheathe">SHEATH</button>
+        <button class="tchip" id="btnLock">LOCK</button>
+        <button class="tchip" id="btnSprint">RUN</button>
+      </div>
+    </div>
   </div>
+
   <div class="controls">
     <div class="ctrl-group">
       <button class="pill active" data-finish="gray">Gray</button>
       <button class="pill" data-finish="black">Black</button>
+      <button class="pill active" id="btnPvp">PvP</button>
+      <button class="pill" id="btnTouch">Touch</button>
       <button class="pill" id="btnReset">Reset</button>
     </div>
     <div class="ctrl-group">
@@ -2831,6 +3023,461 @@ function createBodyKun(poseName = 'reference') {
 }
 
 
+// === weapons.js ===
+// Procedural curved Katana, lacquered left-hip Saya scabbard, and eerie Witch-Hat Rival gear.
+// Kept separate from src/body_kun.js so preview.html and GLB exports remain clean and reusable.
+
+
+// Extra material slots 3..7 appended after Body-kun's 0..2 materials in renderer charProg
+const EXTRA_MATERIALS = [
+  { id: 3, name: 'Katana_Steel',    baseColor: [0.68, 0.73, 0.82], roughness: 0.14, metallic: 0.94 },
+  { id: 4, name: 'Katana_Lacquer',  baseColor: [0.018, 0.020, 0.028], roughness: 0.28, metallic: 0.12 },
+  { id: 5, name: 'Katana_Gold',     baseColor: [0.76, 0.56, 0.16], roughness: 0.24, metallic: 0.90 },
+  { id: 6, name: 'Rival_Porcelain', baseColor: [0.64, 0.68, 0.74], roughness: 0.42, metallic: 0.02 },
+  { id: 7, name: 'Rival_Obsidian',  baseColor: [0.010, 0.012, 0.018], roughness: 0.68, metallic: 0.04 },
+];
+
+function soriY(z) {
+  const t = clamp((z - 0.08) / 0.88, 0, 1);
+  return 0.032 * t * t;
+}
+
+// Curved single-edged katana (local grip origin [0,0,0], extending along +Z)
+function buildKatana() {
+  const mb = new MeshBuilder('katana');
+
+  // 1. Wrapped tsuka hilt (z = -0.205 .. +0.062)
+  loftShell(mb, {
+    rings: 22,
+    segs: 20,
+    center: (v) => {
+      const z = lerp(-0.205, 0.062, v);
+      return [0, -0.008 * Math.pow(1 - v, 2.0), z];
+    },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: (th, v) => {
+      const wrap = 1.0 + 0.085 * Math.abs(Math.sin(v * PI * 11.0 + Math.cos(th) * 1.4));
+      return [0.0112 * wrap, 0.0168 * wrap];
+    },
+    matId: 4,
+    aoFunc: (_p, _n, _th, v) => 0.72 + 0.26 * Math.abs(Math.sin(v * PI * 11.0)),
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Gold kashira pommel cap & fuchi collar
+  addCapsule(mb, [0, -0.009, -0.214], [0, -0.008, -0.194], 0.0125, 0.0145, 16, 4, 5, 0.90, [0.85, 1.18]);
+  addCapsule(mb, [0, 0, 0.046], [0, 0, 0.063], 0.0148, 0.0155, 16, 3, 5, 0.92, [0.82, 1.24]);
+
+  // 2. Oval tsuba handguard (gold rim)
+  loftShell(mb, {
+    rings: 6,
+    segs: 28,
+    center: (v) => [0, 0, lerp(0.062, 0.072, v)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: (_th, v) => {
+      const bev = Math.sin(clamp(v, 0.08, 0.92) * PI);
+      const s = 0.86 + 0.14 * bev;
+      return [0.036 * s, 0.044 * s];
+    },
+    matId: 5,
+    aoFunc: () => 0.94,
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Brass habaki blade collar
+  loftShell(mb, {
+    rings: 6,
+    segs: 14,
+    center: (v) => [0, soriY(lerp(0.072, 0.098, v)), lerp(0.072, 0.098, v)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: (th, v) => {
+      const taper = lerp(1.0, 0.90, v);
+      const st = Math.sin(th);
+      const wX = st > 0 ? 0.0058 : 0.0072;
+      return [wX * taper, 0.020 * taper];
+    },
+    matId: 5,
+    aoFunc: () => 0.92,
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // 3. Curved razor steel nagasa blade (z = 0.095 .. 0.96, single-edged diamond/shinogi-zukuri profile)
+  const rings = 28;
+  const segs = 12;
+  const grid = [];
+  for (let r = 0; r < rings; r++) {
+    const t = r / (rings - 1);
+    const z = lerp(0.095, 0.96, t);
+    const y0 = soriY(z);
+    // Sharp kissaki taper in final 12%
+    const tipT = smoothstep(0.84, 1.0, t);
+    const halfH = lerp(0.0175, 0.0115, t) * (1 - tipT * 0.96);
+    const halfT = lerp(0.0044, 0.0024, t) * (1 - tipT * 0.95);
+    const edgeDrop = lerp(0.0, 0.010, tipT * tipT);
+    const row = [];
+    for (let s = 0; s < segs; s++) {
+      const th = (s / segs) * TAU;
+      const cx = Math.cos(th);
+      const cy = Math.sin(th);
+      // Spine at -Y (slightly thicker), razor cutting edge at +Y (pinched flat!)
+      let px = cx * halfT;
+      let py = cy * halfH + edgeDrop;
+      if (cy > 0.15) {
+        const edgePinch = Math.pow(cy, 1.4);
+        px *= lerp(1.0, 0.08, edgePinch);
+      } else if (cy < -0.25) {
+        px *= 0.85;
+      }
+      // Subtle shinogi ridge line
+      if (Math.abs(cy + 0.15) < 0.22) px *= 1.18;
+      if (r === rings - 1) {
+        row.push([0, y0 + halfH * 0.62, z]);
+      } else {
+        row.push([px, y0 + py, z]);
+      }
+    }
+    grid.push(row);
+  }
+  const idxG = [];
+  for (let r = 0; r < rings; r++) {
+    const t = r / (rings - 1);
+    const r0 = Math.max(0, r - 1), r1 = Math.min(rings - 1, r + 1);
+    const rowI = [];
+    for (let s = 0; s < segs; s++) {
+      const sL = (s - 1 + segs) % segs, sR = (s + 1) % segs;
+      const p = grid[r][s];
+      let n = v3.cross(v3.sub(grid[r][sR], grid[r][sL]), v3.sub(grid[r1][s], grid[r0][s]));
+      const c = [0, soriY(lerp(0.095, 0.96, t)), lerp(0.095, 0.96, t)];
+      if (v3.lenSq(n) < 1e-12) n = v3.sub(p, c);
+      n = v3.norm(n);
+      if (r === rings - 1) n = [0, 0.25, 0.96];
+      else if (v3.dot(n, v3.sub(p, c)) < 0) n = v3.scale(n, -1);
+      // Brighter specular edge AO near cutting edge
+      const ao = p[1] > c[1] ? 1.0 : 0.86;
+      rowI.push(mb.addVertex(p[0], p[1], p[2], n[0], n[1], n[2], ao, 3));
+    }
+    idxG.push(rowI);
+  }
+  for (let r = 0; r < rings - 1; r++) {
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      mb.addQuad(idxG[r][s], idxG[r][s1], idxG[r + 1][s1], idxG[r + 1][s], 3);
+    }
+  }
+  return mb;
+}
+
+// Matching obsidian lacquered saya scabbard with gold mouth, sageo band, and kojiri end-cap
+function buildSaya() {
+  const mb = new MeshBuilder('saya');
+  loftShell(mb, {
+    rings: 24,
+    segs: 18,
+    center: (v) => {
+      const z = lerp(0.068, 0.985, v);
+      return [0, soriY(z), z];
+    },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: (_th, v) => {
+      const taper = lerp(1.0, 0.82, v);
+      return [0.0145 * taper, 0.0255 * taper];
+    },
+    matId: 4,
+    aoFunc: (_p, _n, _th, v) => lerp(0.84, 0.95, v),
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Gold koiguchi mouth band
+  loftShell(mb, {
+    rings: 5,
+    segs: 18,
+    center: (v) => { const z = lerp(0.066, 0.095, v); return [0, soriY(z), z]; },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: () => [0.0162, 0.0272],
+    matId: 5,
+    aoFunc: () => 0.94,
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Gold sageo cord wrap band
+  loftShell(mb, {
+    rings: 6,
+    segs: 18,
+    center: (v) => { const z = lerp(0.22, 0.295, v); return [0, soriY(z), z]; },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: (_th, v) => {
+      const rib = 1.0 + 0.06 * Math.sin(v * PI * 6.0);
+      return [0.0164 * rib, 0.0274 * rib];
+    },
+    matId: 5,
+    aoFunc: () => 0.90,
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Gold kojiri tail end-cap
+  loftShell(mb, {
+    rings: 5,
+    segs: 18,
+    center: (v) => { const z = lerp(0.945, 0.992, v); return [0, soriY(z), z]; },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] }),
+    radius: (_th, v) => {
+      const s = lerp(0.84, 0.42, v * v);
+      return [0.0155 * s, 0.0262 * s];
+    },
+    matId: 5,
+    aoFunc: () => 0.95,
+    bottomPole: true,
+    topPole: true,
+  });
+
+  return mb;
+}
+
+// Eerie pale-faced Witch-Hat Rival headgear inspired by the user's Mugen reference image
+function buildWitchHat() {
+  const mb = new MeshBuilder('witch_hat');
+
+  // 1. Wide flat-flared dark obsidian brim (y = 0.140..0.156)
+  loftShell(mb, {
+    rings: 8,
+    segs: 32,
+    center: (v) => [0, lerp(0.146, 0.162, v * v), -0.004],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const ripple = 1.0 + 0.045 * Math.sin(th * 3.0 + 0.5) * v;
+      const r = evalCurve([[0.0, 0.095], [0.35, 0.255], [0.55, 0.262], [0.85, 0.19], [1.0, 0.092]], v);
+      return [r * ripple, r * ripple * 1.04];
+    },
+    matId: 7,
+    aoFunc: (_p, _n, _th, v) => 0.52 + 0.36 * v,
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // 2. Tall slightly crooked pointed witch cone (y = 0.156 .. 0.52)
+  loftShell(mb, {
+    rings: 18,
+    segs: 24,
+    center: (v) => [
+      0.032 * v * v,
+      lerp(0.156, 0.52, v) - 0.035 * Math.pow(Math.max(0, v - 0.7), 2.0),
+      -0.008 - 0.068 * Math.pow(v, 2.2),
+    ],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (_th, v) => {
+      const r = Math.max(0.004, 0.106 * Math.pow(1.0 - v, 0.92));
+      return [r, r * 1.04];
+    },
+    matId: 7,
+    aoFunc: (_p, _n, _th, v) => lerp(0.55, 0.96, v),
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Subtle gold hat band around cone base
+  loftShell(mb, {
+    rings: 4,
+    segs: 24,
+    center: (v) => [0, lerp(0.158, 0.178, v), -0.008],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: () => [0.108, 0.112],
+    matId: 5,
+    aoFunc: () => 0.92,
+    bottomPole: false,
+    topPole: false,
+  });
+
+  // 3. Eerie pale porcelain face mask shell + stark hollow black eyes & chilling grin
+  loftShell(mb, {
+    rings: 14,
+    segs: 20,
+    center: (v) => [0, lerp(0.015, 0.165, v), 0.022],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const st = Math.sin(th);
+      if (st < -0.15) return [0.002, 0.002];
+      const rx = evalCurve([[0, 0.025], [0.22, 0.056], [0.55, 0.072], [0.85, 0.068], [1, 0.032]], v);
+      const rz = evalCurve([[0, 0.024], [0.25, 0.054], [0.58, 0.066], [0.88, 0.058], [1, 0.024]], v);
+      return [rx, rz];
+    },
+    matId: 6,
+    aoFunc: (_p, _n, _th, v) => lerp(0.75, 1.0, smoothstep(0.05, 0.45, v)),
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Stark hollow obsidian eye ovals flush on porcelain face
+  for (const sgn of [-1, 1]) {
+    addCleanSphere(mb, [sgn * 0.029, 0.095, 0.080], 0.0165, 14, 10, 2, 0.08, [0.92, 1.24, 0.42]);
+  }
+  // Eerie dark gaping smile / grin arc
+  addCleanSphere(mb, [0, 0.048, 0.077], 0.014, 14, 10, 2, 0.08, [1.55, 0.62, 0.35]);
+  // Tiny subtle porcelain fangs hint inside top of grin
+  addCleanSphere(mb, [-0.010, 0.054, 0.082], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
+  addCleanSphere(mb, [0.010, 0.054, 0.082], 0.0032, 8, 6, 6, 0.95, [0.8, 1.3, 0.6]);
+
+  // 4. Pale straight witch-hair bangs & side curtains framing face
+  const bangAngles = [-0.62, -0.32, -0.08, 0.14, 0.38, 0.64];
+  for (let i = 0; i < bangAngles.length; i++) {
+    const a = bangAngles[i];
+    const topP = [Math.sin(a) * 0.072, 0.160, Math.cos(a) * 0.072 + 0.012];
+    const botY = Math.abs(a) > 0.45 ? 0.032 : 0.112 + (i % 2) * 0.010;
+    const botP = [Math.sin(a) * 0.080, botY, Math.cos(a) * 0.082 + 0.016];
+    addCapsule(mb, topP, botP, 0.015, 0.0045, 10, 3, 6, 0.92, [1.15, 0.48]);
+  }
+  // Long pale side locks draping past shoulders
+  for (const sgn of [-1, 1]) {
+    addCapsule(mb, [sgn * 0.078, 0.146, 0.018], [sgn * 0.105, -0.045, 0.032], 0.020, 0.0055, 10, 3, 6, 0.88, [0.85, 1.35]);
+    addCapsule(mb, [sgn * 0.082, 0.142, -0.025], [sgn * 0.112, -0.065, -0.015], 0.022, 0.006, 10, 3, 6, 0.78, [0.85, 1.35]);
+    // Pointed pale elf ears projecting cleanly past hat brim shadow
+    addCapsule(mb, [sgn * 0.066, 0.095, -0.004], [sgn * 0.148, 0.086, -0.014], 0.015, 0.003, 10, 3, 6, 0.92, [1.0, 0.52]);
+  }
+  // Back pale hair curtain
+  loftShell(mb, {
+    rings: 8,
+    segs: 16,
+    center: (v) => [0, lerp(-0.04, 0.155, v), -0.030],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      if (Math.sin(th) > 0.12) return [0.002, 0.002];
+      const r = lerp(0.115, 0.082, v);
+      return [r, r * 0.92];
+    },
+    matId: 6,
+    aoFunc: (_p, _n, _th, v) => lerp(0.62, 0.92, v),
+    bottomPole: true,
+    topPole: true,
+  });
+
+  return mb;
+}
+
+// Shadowy flared dark shoulder mantle/cape for the Witch-Hat Rival silhouette
+function buildRivalCape() {
+  const mb = new MeshBuilder('rival_cape');
+  loftShell(mb, {
+    rings: 12,
+    segs: 24,
+    center: (v) => [0, lerp(-0.46, 0.21, v), lerp(-0.08, -0.004, v)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const flare = evalCurve([[0.0, 0.34], [0.45, 0.27], [0.78, 0.20], [0.95, 0.12], [1.0, 0.088]], v);
+      const frontCut = Math.sin(th) > 0.38 ? 0.62 : 1.0;
+      return [flare * 1.12, flare * 0.68 * frontCut];
+    },
+    matId: 7,
+    aoFunc: (_p, _n, _th, v) => lerp(0.32, 0.85, v),
+    bottomPole: false,
+    topPole: false,
+  });
+  // Crisp diamond chest motif line (subtle pale trim nodding to Mugen witch design!)
+  addBox(mb, [0, 0.08, 0.118], [0.16, 0.006, 0.006], 6, 0.72);
+  addBox(mb, [0, 0.01, 0.120], [0.14, 0.006, 0.006], 6, 0.62);
+  return mb;
+}
+
+let _weaponMeshes = null;
+function getWeaponMeshes() {
+  if (_weaponMeshes) return _weaponMeshes;
+  _weaponMeshes = {
+    katana: buildKatana(),
+    saya: buildSaya(),
+    witch_hat: buildWitchHat(),
+    rival_cape: buildRivalCape(),
+  };
+  return _weaponMeshes;
+}
+
+function evalCurve(pts, t) {
+  if (t <= pts[0][0]) return pts[0][1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (t <= pts[i + 1][0]) {
+      const u = (t - pts[i][0]) / Math.max(1e-6, pts[i + 1][0] - pts[i][0]);
+      return lerp(pts[i][1], pts[i + 1][1], u * u * (3 - 2 * u));
+    }
+  }
+  return pts[pts.length - 1][1];
+}
+
+// Attach Katana + left-hip Saya scabbard (and optional Witch-Hat Rival gear) to a Body-kun rig
+function attachSwordRig(fig, { isRival = false, startSheathed = false } = {}) {
+  const wm = getWeaponMeshes();
+  fig.meshes.katana = wm.katana;
+  fig.meshes.saya = wm.saya;
+
+  const pushNode = (name, parent, pos, rot, mesh) => {
+    const node = {
+      name,
+      parent,
+      pos: v3.clone(pos),
+      rot: v3.clone(rot),
+      mesh,
+      localMatrix: null,
+      worldMatrix: null,
+      children: [],
+    };
+    fig.nodes.push(node);
+    fig.nodeMap[name] = node;
+    if (parent && fig.nodeMap[parent]) fig.nodeMap[parent].children.push(node);
+    return node;
+  };
+
+  // Left-hip scabbard (pelvis +X side, angled sleekly downward-backward along left flank)
+  pushNode('saya', 'pelvis', [0.125, -0.020, 0.025], [22 * DEG2RAD, 156 * DEG2RAD, -6 * DEG2RAD], wm.saya);
+  // Katana placed AFTER both 'saya' and 'hand_R' in fig.nodes so updateWorld() always sees its parent!
+  const katana = pushNode('katana', startSheathed ? 'saya' : 'hand_R', [0.014, -0.056, 0.008], [0, 0, 0], wm.katana);
+
+  if (isRival) {
+    fig.meshes.witch_hat = wm.witch_hat;
+    fig.meshes.rival_cape = wm.rival_cape;
+    pushNode('witch_hat', 'head', [0, 0, 0], [0, 0, 0], wm.witch_hat);
+    pushNode('rival_cape', 'chest', [0, 0.04, 0], [0, 0, 0], wm.rival_cape);
+  }
+
+  fig.setSheathed = (sheathed, slideOut = 0) => {
+    fig.isSheathed = !!sheathed;
+    if (sheathed) {
+      katana.parent = 'saya';
+      katana.pos[0] = 0; katana.pos[1] = 0; katana.pos[2] = -slideOut;
+      katana.rot[0] = 0; katana.rot[1] = 0; katana.rot[2] = 0;
+      if (fig.nodeMap.hand_R && fig.meshes.hand_R_open) {
+        fig.nodeMap.hand_R.mesh = fig.meshes.hand_R_open;
+      }
+    } else {
+      katana.parent = 'hand_R';
+      katana.pos[0] = 0.014; katana.pos[1] = -0.056; katana.pos[2] = 0.008;
+      katana.rot[0] = 0; katana.rot[1] = 0; katana.rot[2] = 0;
+      if (fig.nodeMap.hand_R && fig.meshes.hand_R_fist) {
+        fig.nodeMap.hand_R.mesh = fig.meshes.hand_R_fist;
+      }
+    }
+  };
+
+  fig.setSheathed(startSheathed, 0);
+  fig.updateWorld();
+  return fig;
+}
+
+// Returns world-space base (habaki) and tip (kissaki) of the fighter's katana for 3D trails & hit checks
+function getBladeWorld(fig) {
+  const k = fig && fig.nodeMap && fig.nodeMap.katana;
+  if (!k || !k.worldMatrix) {
+    return { base: [0, 1, 0], tip: [0, 1, 0.9] };
+  }
+  const m = k.worldMatrix;
+  return {
+    base: v3.transformPoint(m, [0, 0.003, 0.10]),
+    tip: v3.transformPoint(m, [0, 0.032, 0.96]),
+  };
+}
+
+
 // === forest.js ===
 // Photorealistic procedural 3D Dark Misty Forest matching BOTH reference photos:
 // - Image 1: Massive crusty lichen-barked conifer trunks, ultra-dense horizontal dead brittle
@@ -3534,13 +4181,21 @@ function createDarkForest() {
 
 
 // === animator.js ===
-// Real-time 32-joint unarmed procedural animator for S.H.Figuarts Male Body-kun.
-// ZERO sword — pure martial-arts poised idle, energetic sprint, and soaring "Jump Good" parkour.
+// Real-time 32-joint sword PvP procedural animator for S.H.Figuarts Male Body-kun & Witch-Hat Rival.
+// Supports locomotion, soaring Jump/Double-Jump, Sheathed/Iaido draw, 4-hit slash combo sequences,
+// 3 anime sword skills (Iaido Flash, Crescent Cleave, Tempest Flurry), Blocking, Perfect Parry,
+// Telegraph windup, Flash-Step Dash, Stagger, and Awakening power release!
 
 function setR(node, rxDeg, ryDeg, rzDeg) {
   node.rot[0] = rxDeg * DEG2RAD;
   node.rot[1] = ryDeg * DEG2RAD;
   node.rot[2] = rzDeg * DEG2RAD;
+}
+
+function addR(node, rxDeg, ryDeg, rzDeg) {
+  node.rot[0] += rxDeg * DEG2RAD;
+  node.rot[1] += ryDeg * DEG2RAD;
+  node.rot[2] += rzDeg * DEG2RAD;
 }
 class BodyKunAnimator {
   constructor(fig) {
@@ -3577,7 +4232,7 @@ class BodyKunAnimator {
     this.landSquash = Math.max(0, this.landSquash - dt * 4.8);
     this.doubleJumpSpin = Math.max(0, this.doubleJumpSpin - dt * 2.4);
 
-    const strideFreq = lerp(1.8, 12.2, Math.pow(moveNorm, 0.85));
+    const strideFreq = lerp(1.8, 12.6, Math.pow(moveNorm, 0.85));
     if (p.grounded && moveNorm > 0.04) {
       this.phase += dt * strideFreq;
       const curSin = Math.sin(this.phase);
@@ -3594,10 +4249,22 @@ class BodyKunAnimator {
     const ph = this.phase;
     const s = Math.sin(ph);
     const c = Math.cos(ph);
-    const breath = Math.sin(this.breathT * 2.0);
+    const breath = Math.sin(this.breathT * 2.1);
+
+    const cm = p.combat || null;
+    const sheathed = cm ? !!cm.sheathed : false;
+    const action = cm ? cm.action : null;
+    const at = cm ? clamp(cm.actionT || 0, 0, 1) : 0;
+    const drawT = cm ? clamp(cm.drawT || 0, 0, 1) : 0;
+    const blocking = cm ? !!cm.blocking : false;
+    const parryFlash = cm ? clamp(cm.parryFlash || 0, 0, 1) : 0;
+    const staggerT = cm ? clamp(cm.staggerT || 0, 0, 1) : 0;
+    const dashT = cm ? clamp(cm.dashT || 0, 0, 1) : 0;
+    const telegraphT = cm ? clamp(cm.telegraphT || 0, 0, 1) : 0;
+    const awakenT = cm ? clamp(cm.awakenT || 0, 0, 1) : 0;
 
     const bounce = mv * lerp(0.024, 0.062, run) * Math.abs(c);
-    const squash = this.landSquash * 0.145;
+    const squash = this.landSquash * 0.145 + (action === 'iaido' && at < 0.28 ? 0.085 : 0);
     const idlePelvisY = 0.782 + breath * 0.006;
     const airTuckY = air * clamp(this.smoothVy * 0.015, -0.02, 0.045);
     const pelvisY = idlePelvisY - bounce * 0.65 - squash + airTuckY;
@@ -3606,41 +4273,211 @@ class BodyKunAnimator {
     nm.pelvis.pos[1] = p.worldY + pelvisY;
     nm.pelvis.pos[2] = p.worldZ;
 
-    // Dramatic sprint forward lean + agile aerial somersault tuck on double-jump!
+    // Base locomotion torso attitude
     const flipX = this.doubleJumpSpin > 0 ? Math.sin(this.doubleJumpSpin * Math.PI) * 320 : 0;
-    const leanX = mv * lerp(8, 24, run) + squash * 92 + air * (flipX > 0.1 ? flipX : clamp(-this.smoothVy * 2.4, -18, 15));
-    const twistY = mv * s * lerp(8, 16, run) * (1 - air);
-    const rollZ = mv * s * lerp(1.6, 3.8, run) * (1 - air);
+    let leanX = mv * lerp(8, 25, run) + squash * 90 + air * (flipX > 0.1 ? flipX : clamp(-this.smoothVy * 2.4, -18, 15));
+    let twistY = mv * s * lerp(8, 16, run) * (1 - air);
+    let rollZ = mv * s * lerp(1.6, 3.8, run) * (1 - air);
+    let extraSpinY = 0;
+
+    if (dashT > 0) leanX += 26 * dashT;
+    if (staggerT > 0) { leanX -= 22 * staggerT; rollZ += Math.sin(staggerT * 14) * 6; }
+
+    // Default drawn/sheathed sword arm & torso targets
+    let abRx = 2 + breath * 1.2 + mv * 5 + squash * 32, abRy = -twistY * 0.58, abRz = -rollZ * 0.5;
+    let chRx = 2 + breath * 1.8 + mv * 6 + squash * 20, chRy = -twistY * 0.75, chRz = -rollZ * 0.4;
+    let shR = [lerp(5 - s * mv * lerp(24, 48, run) + breath * 1.1, -38, air), 8, -18 - mv * 5 - air * 24];
+    let elR = [lerp(-lerp(16, 72, run * mv), -58, air), 0, 0];
+    let wrR = [-4, 0, 6];
+    let shL = [lerp(5 + s * mv * lerp(24, 48, run) + breath * 1.1, -38, air), -8, 18 + mv * 5 + air * 24];
+    let elL = [lerp(-lerp(16, 72, run * mv), -58, air), 0, 0];
+    let wrL = [-4, 0, -6];
+
+    if (sheathed && !action && !blocking) {
+      // Poised samurai hand resting near left-hip saya scabbard!
+      shL = [lerp(20, 12, mv), -26, 26];
+      elL = [-68, 0, 0];
+      wrL = [8, -14, 18];
+      shR = [lerp(8, -14, mv), -10, -16 - mv * 10];
+      elR = [lerp(-24, -46, mv), 0, 0];
+      wrR = [-6, 0, 10];
+    } else if (!sheathed && !action && !blocking && !telegraphT && !staggerT) {
+      // Athletic Mugen drawn katana guard carry (blade catches cold moonlight clearly!)
+      twistY += lerp(-16, -24, mv);
+      shR = [lerp(28, 38, mv) + breath * 1.5, -24, -36 - mv * 12];
+      elR = [lerp(-36, -26, mv), 0, 0];
+      wrR = [-18, -16, -8];
+      shL = [lerp(-24, -18, mv) + breath * 1.2, 22, 26];
+      elL = [lerp(-58, -68, mv), 0, 0];
+      wrL = [6, 12, -10];
+    }
+
+    if (drawT > 0 && !action) {
+      const e = Math.sin(drawT * Math.PI);
+      twistY += 32 * e;
+      shR = [lerp(shR[0], -28, e), lerp(shR[1], 56, e), lerp(shR[2], 32, e)];
+      elR = [lerp(elR[0], -76, e), 0, 0];
+      wrR = [-12, 22, -20];
+      shL = [26, -34, 24];
+      elL = [-72, 0, 0];
+    }
+
+    if (telegraphT > 0) {
+      // Dramatic high-right windup telegraph so player can read & Perfect Parry!
+      const e = smoothstep(0.0, 0.55, telegraphT);
+      twistY = lerp(twistY, 44, e);
+      chRy = lerp(chRy, 26, e);
+      shR = [lerp(shR[0], -146, e), lerp(shR[1], -28, e), lerp(shR[2], -36, e)];
+      elR = [lerp(elR[0], -42, e), 0, 0];
+      wrR = [-22, 16, 14];
+      shL = [-46, 26, 24];
+      elL = [-58, 0, 0];
+    }
+
+    if (action) {
+      // Crisp fast anime easing (quick windup, blistering snap, short follow-through)
+      const e = smoothstep(0.12, 0.62, at);
+      if (action === 'm1_1') {
+        // Rising diagonal right -> left cut
+        twistY = lerp(38, -46, e);
+        abRy = lerp(18, -22, e); chRy = lerp(24, -26, e);
+        shR = [lerp(36, -98, e), lerp(-28, 62, e), lerp(-48, 28, e)];
+        elR = [lerp(-22, -46, e), 0, 0];
+        wrR = [lerp(-18, 22, e), lerp(-18, 26, e), lerp(-22, 18, e)];
+        shL = [lerp(-18, 34, e), -14, 34]; elL = [-58, 0, 0];
+      } else if (action === 'm1_2') {
+        // Sweeping horizontal backhand left -> right
+        twistY = lerp(-44, 52, e);
+        abRy = lerp(-20, 24, e); chRy = lerp(-26, 28, e);
+        shR = [lerp(-60, -34, e), lerp(68, -72, e), lerp(36, -64, e)];
+        elR = [lerp(-44, -18, e), 0, 0];
+        wrR = [lerp(18, -14, e), lerp(24, -30, e), lerp(26, -34, e)];
+        shL = [lerp(28, -26, e), 18, 38]; elL = [-62, 0, 0];
+      } else if (action === 'm1_3') {
+        // Spinning 360° overhead crescent cleave!
+        extraSpinY = at * 360;
+        leanX += lerp(-12, 22, e);
+        shR = [lerp(-162, 28, e), lerp(8, 32, e), lerp(-16, 14, e)];
+        elR = [lerp(-34, -18, e), 0, 0];
+        wrR = [lerp(-24, 18, e), 0, 8];
+        shL = [lerp(-118, 24, e), 14, 28]; elL = [-46, 0, 0];
+      } else if (action === 'm1_4') {
+        // Thunder finisher cross-slash lunge!
+        leanX += lerp(8, 30, e);
+        twistY = lerp(52, -62, e);
+        chRy = lerp(28, -32, e);
+        shR = [lerp(-124, 24, e), lerp(-42, 68, e), lerp(-54, 42, e)];
+        elR = [lerp(-24, -10, e), 0, 0];
+        wrR = [lerp(-16, 28, e), lerp(-22, 30, e), lerp(-24, 26, e)];
+        shL = [-32, -24, 46]; elL = [-48, 0, 0];
+      } else if (action === 'iaido') {
+        // Skill 1: Crouch-sheath -> supersonic horizontal flash draw!
+        if (at < 0.28) {
+          const w = at / 0.28;
+          leanX += 24 * w;
+          twistY = -36 * w;
+          shR = [16, 54, 16]; elR = [-86, 0, 0];
+          shL = [28, -38, 20]; elL = [-76, 0, 0];
+        } else {
+          const f = smoothstep(0.28, 0.56, at);
+          leanX += 28;
+          twistY = lerp(-46, 68, f);
+          chRy = lerp(-24, 34, f);
+          shR = [lerp(-40, -28, f), lerp(68, -76, f), lerp(28, -68, f)];
+          elR = [lerp(-58, -8, f), 0, 0];
+          wrR = [10, -26, -24];
+          shL = [22, -28, 42]; elL = [-68, 0, 0];
+        }
+      } else if (action === 'crescent') {
+        // Skill 2: Rising upper cleave -> plunging overhead slam!
+        if (at < 0.44) {
+          const u = smoothstep(0.0, 0.40, at);
+          leanX += lerp(20, -14, u);
+          shR = [lerp(42, -162, u), lerp(0, 14, u), lerp(-18, -10, u)];
+          elR = [-22, 0, 0];
+          shL = [lerp(20, -128, u), 0, 26]; elL = [-36, 0, 0];
+        } else {
+          const d = smoothstep(0.44, 0.72, at);
+          leanX += lerp(-14, 32, d);
+          shR = [lerp(-162, 34, d), lerp(14, 18, d), lerp(-10, 10, d)];
+          elR = [lerp(-22, -12, d), 0, 0];
+          shL = [lerp(-128, 28, d), 0, 26]; elL = [-44, 0, 0];
+        }
+      } else if (action === 'flurry') {
+        // Skill 3: Blistering 5-cut alternating katana storm!
+        const cyc = Math.sin(at * Math.PI * 5.0);
+        const cyc2 = Math.cos(at * Math.PI * 5.0);
+        leanX += 20;
+        twistY = cyc * 42;
+        chRy = cyc * 28;
+        shR = [-54 + cyc2 * 38, cyc * 64, cyc * 48];
+        elR = [-34 - Math.abs(cyc) * 24, 0, 0];
+        wrR = [cyc2 * 22, cyc * 28, cyc * 24];
+        shL = [-34, -22, 36]; elL = [-68, 0, 0];
+      }
+    }
+
+    if (blocking && !action) {
+      // Diagonal defensive kendo guard braced across chest!
+      leanX += 6; twistY = -18; chRy = -14;
+      shR = [-68, 52, 24];
+      elR = [-86, 0, 0];
+      wrR = [16, -34, 48];
+      shL = [-58, -40, -18];
+      elL = [-88, 0, 0];
+      wrL = [12, 22, -18];
+    }
+
+    if (parryFlash > 0) {
+      // Outward deflection flourish!
+      shR = [lerp(shR[0], -104, parryFlash), lerp(shR[1], -58, parryFlash), lerp(shR[2], -54, parryFlash)];
+      elR = [-24, 0, 0];
+      twistY += 28 * parryFlash;
+    }
+
+    if (staggerT > 0) {
+      shR = [28, -42, -52 * (0.5 + staggerT * 0.5)];
+      elR = [-24, 0, 0];
+      shL = [18, 38, 56 * (0.5 + staggerT * 0.5)];
+      elL = [-30, 0, 0];
+    }
+
+    if (awakenT > 0) {
+      leanX = -16 * Math.sin(awakenT * Math.PI);
+      shR = [-44, -48, -68]; elR = [-54, 0, 0];
+      shL = [-44, 48, 68]; elL = [-54, 0, 0];
+    }
 
     nm.pelvis.rot[0] = leanX * DEG2RAD;
-    nm.pelvis.rot[1] = p.facingYaw + twistY * DEG2RAD;
+    nm.pelvis.rot[1] = p.facingYaw + (twistY + extraSpinY) * DEG2RAD;
     nm.pelvis.rot[2] = rollZ * DEG2RAD;
 
-    setR(nm.abdomen, 2 + breath * 1.2 + mv * 5 + squash * 36, -twistY * 0.58, -rollZ * 0.5);
-    setR(nm.chest, 2 + breath * 1.8 + mv * 6 + squash * 24, -twistY * 0.75, -rollZ * 0.4);
+    setR(nm.abdomen, abRx, abRy, abRz);
+    setR(nm.chest, chRx, chRy, chRz);
 
     const gazeY = clamp(p.lookYawDiff * 57.2958, -32, 32);
     setR(nm.neck_lower, -leanX * 0.22 + 3, gazeY * 0.45, 0);
     setR(nm.neck_upper, -leanX * 0.18 + 2, gazeY * 0.30, 0);
-    setR(nm.head, -leanX * 0.14 + 3 + breath * 0.7, gazeY * 0.35, -mv * s * 1.5);
+    setR(nm.head, -leanX * 0.14 + 3 + breath * 0.7 - (awakenT > 0 ? 18 : 0), gazeY * 0.35, -mv * s * 1.5);
 
-    // Legs: athletic knee drive + soaring "Jump Good" tuck + toe-cap push-off
+    // Legs: athletic knee drive + soaring Jump tuck + wide sword stance during attacks!
+    const stanceSpread = action ? 14 : blocking ? 12 : 0;
     const hipSwing = mv * lerp(28, 56, run);
-    const hipRA = lerp(s * hipSwing, -36 + clamp(this.smoothVy * 4.5, -20, 26), air);
-    const hipLA = lerp(-s * hipSwing, 22 + clamp(-this.smoothVy * 3.5, -18, 22), air);
+    const hipRA = lerp(s * hipSwing, -36 + clamp(this.smoothVy * 4.5, -20, 26), air) + stanceSpread * 0.6;
+    const hipLA = lerp(-s * hipSwing, 22 + clamp(-this.smoothVy * 3.5, -18, 22), air) - stanceSpread * 0.6;
 
     const kneeR = lerp(
-      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : 3,
+      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : (action || blocking ? 16 : 3),
       62 + this.doubleJumpSpin * 46,
       air
     ) + squash * 160;
     const kneeL = lerp(
-      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : 3,
+      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : (action || blocking ? 14 : 3),
       30 + this.doubleJumpSpin * 56,
       air
     ) + squash * 160;
 
-    setR(nm.hip_R, -hipRA - squash * 85, -3, -6 - mv * 2);
+    setR(nm.hip_R, -hipRA - squash * 85, -3, -6 - mv * 2 - stanceSpread * 0.25);
     setR(nm.thigh_R, 0, 2, 0);
     setR(nm.knee_R, kneeR, 0, 0);
     setR(nm.shin_R, 0, 0, 0);
@@ -3648,7 +4485,7 @@ class BodyKunAnimator {
     setR(nm.foot_R, 0, 0, 0);
     setR(nm.toe_R, mv * Math.max(0, -s) * -32 * (1 - air), 0, 0);
 
-    setR(nm.hip_L, -hipLA - squash * 85, 4, 7 + mv * 2);
+    setR(nm.hip_L, -hipLA - squash * 85, 4, 7 + mv * 2 + stanceSpread * 0.25);
     setR(nm.thigh_L, 0, -2, 0);
     setR(nm.knee_L, kneeL, 0, 0);
     setR(nm.shin_L, 0, 0, 0);
@@ -3656,22 +4493,25 @@ class BodyKunAnimator {
     setR(nm.foot_L, 0, 0, 0);
     setR(nm.toe_L, mv * Math.max(0, s) * -32 * (1 - air), 0, 0);
 
-    // Symmetric athletic unarmed pumping arms
-    const armSwing = mv * lerp(28, 56, run);
-    const armBent = lerp(16, 82, run * mv);
-    setR(nm.shoulder_R, lerp(5 - s * armSwing + breath * 1.1, -38, air), 8, -18 - mv * 5 - air * 26);
+    setR(nm.shoulder_R, shR[0], shR[1], shR[2]);
     setR(nm.upper_arm_R, 0, -8, 0);
-    setR(nm.elbow_R, lerp(-armBent - Math.max(0, -s) * 20 * mv, -58, air), 0, 0);
+    setR(nm.elbow_R, elR[0], elR[1], elR[2]);
     setR(nm.forearm_R, 0, 10, 0);
-    setR(nm.wrist_R, -4, 0, 6);
+    setR(nm.wrist_R, wrR[0], wrR[1], wrR[2]);
     setR(nm.hand_R, 0, -8, 4);
 
-    setR(nm.shoulder_L, lerp(5 + s * armSwing + breath * 1.1, -38, air), -8, 18 + mv * 5 + air * 26);
+    setR(nm.shoulder_L, shL[0], shL[1], shL[2]);
     setR(nm.upper_arm_L, 0, 8, 0);
-    setR(nm.elbow_L, lerp(-armBent - Math.max(0, s) * 20 * mv, -58, air), 0, 0);
+    setR(nm.elbow_L, elL[0], elL[1], elL[2]);
     setR(nm.forearm_L, 0, -10, 0);
-    setR(nm.wrist_L, -4, 0, -6);
+    setR(nm.wrist_L, wrL[0], wrL[1], wrL[2]);
     setR(nm.hand_L, 0, 8, -4);
+
+    // Extra subtle sword rotation inside hand so edge slices cleanly during arcs
+    if (nm.katana && !sheathed) {
+      if (action === 'm1_1' || action === 'm1_4') addR(nm.wrist_R, 8, 0, -12);
+      if (blocking) addR(nm.wrist_R, 14, -18, 22);
+    }
 
     this.fig.updateWorld();
   }
@@ -3679,32 +4519,31 @@ class BodyKunAnimator {
 
 
 // === renderer.js ===
-// Samurai Jack Pitch-Black Midnight HDR WebGL2 Renderer:
-// - ALWAYS pitch-black night: zero daytime/dawn modes
-// - Giant luminous silver full moon with craters & corona peering through black crooked branches
-// - Stark chiaroscuro dual shadows (2048x2048 alpha-cutout static + 1024x1024 dynamic player)
-// - Razor-sharp silver Fresnel moonlight rim lighting on Body-kun, wet bark, twigs, rocks & ferns
-// - Animated concentric raindrop puddle ripples & slanted falling silver night rain streaks
-// - 16-step Interleaved Gradient Noise volumetric silver moonbeams
-// - Readable depth texture + 8-tap rotated-spiral contact SSAO (with safe fallback)
-// - 2-level wide separable HDR bloom + ACES filmic grading + subtle chromatic aberration & film grain
+// MugeN (無限) Pitch-Black Midnight HDR WebGL2 Renderer:
+// - Oppressive ink-black darkness & murky night fog matching Roblox Mugen horror-anime aesthetics
+// - Stark pale silver-blue moonlit Fresnel rim carving Body-kun, Witch-Hat Rival & wet bark from void
+// - Blazing HDR 3D GPU katana slash ribbon trails (gold-amber -> electric-cyan / crimson-silver)
+// - Crackling 3D lightning bolts, expanding shockwave rings & dynamic combat point lighting
+// - Dual shadow maps (2048x2048 static alpha-cutout + 1024x1024 dynamic fighters)
+// - Animated raindrop puddle ripples (soft organic edges), slanted silver rain, 16-step moonbeams
+// - Depth-texture 8-tap SSAO, 2-level wide HDR bloom, impact flash/chromatic aberration & film grain
 const QUALITY_PRESETS = {
-  ultra: { name: 'Ultra', raySteps: 16, dprCap: 2.0, bloom: true, ssao: true, rainCount: 380 },
-  high:  { name: 'High',  raySteps: 10, dprCap: 1.5, bloom: true, ssao: true, rainCount: 260 },
-  perf:  { name: 'Perf',  raySteps: 5,  dprCap: 1.0, bloom: false, ssao: false, rainCount: 140 },
+  ultra: { name: 'Ultra', raySteps: 14, dprCap: 2.0, bloom: true, ssao: true, rainCount: 380 },
+  high:  { name: 'High',  raySteps: 9,  dprCap: 1.5, bloom: true, ssao: true, rainCount: 260 },
+  perf:  { name: 'Perf',  raySteps: 4,  dprCap: 1.0, bloom: false, ssao: false, rainCount: 140 },
 };
 
-// Fixed pitch-black midnight palette (Samurai Jack high-contrast silver-on-ink)
+// Oppressive pitch-black Mugen horror-anime night palette (true ink-black shadows + blazing HDR VFX)
 const NIGHT = {
-  fogCol:   [0.0018, 0.0028, 0.0048],
-  skyBot:   [0.0020, 0.0032, 0.0060],
-  skyTop:   [0.0045, 0.0080, 0.0170],
-  glowCol:  [0.86, 0.94, 1.06],
-  keyCol:   [4.8, 5.4, 6.4],
-  ambCol:   [0.011, 0.017, 0.030],
-  fogDens:  0.088,
-  fogStart: 3.4,
-  exposure: 1.06,
+  fogCol:   [0.0002, 0.0004, 0.0009],
+  skyBot:   [0.0004, 0.0007, 0.0016],
+  skyTop:   [0.0012, 0.0024, 0.0060],
+  glowCol:  [0.72, 0.84, 1.04],
+  keyCol:   [1.35, 1.55, 1.98],
+  ambCol:   [0.0011, 0.0019, 0.0044],
+  fogDens:  0.145,
+  fogStart: 2.2,
+  exposure: 0.96,
   bloomAmt: 0.44,
 };
 
@@ -3783,7 +4622,6 @@ class ForestGameRenderer {
     this.time = 0;
     this.hasDepthTex = false;
 
-    // Giant Samurai Jack full moon slightly lower so it sits squarely inside the canopy archway on opening frame!
     this.lightDir = v3.norm([0.16, 0.24, -0.95]);
     this.staticLightVP = m4.multiply(
       m4.ortho(-19, 19, -15, 21, 2, 58),
@@ -3796,12 +4634,24 @@ class ForestGameRenderer {
     this.bloom1A = null; this.bloom1B = null;
     this.bloom2A = null; this.bloom2B = null;
 
+    this.meshCache = new Map();
+    this._matCols = new Float32Array(24);
+    this._matRough = new Float32Array(8);
+    this._matMetal = new Float32Array(8);
+    this._rivalCols = new Float32Array(24);
+    this._rivalRough = new Float32Array(8);
+    this._rivalMetal = new Float32Array(8);
+
     this._initPrograms();
     this._initShadows();
     this._uploadForest();
-    this._uploadBodyKun();
+    this._initPalettes();
+    this.uploadFigure(this.fig);
     this._initParticles();
     this._initRain();
+    this._initTrails();
+    this._initLightning();
+    this._initRings();
     this._renderStaticShadowMap();
 
     this.quadVAO = gl.createVertexArray();
@@ -3953,7 +4803,7 @@ class ForestGameRenderer {
       }
     `);
 
-    // 2. Pitch-black midnight sky dome + stars + GIANT Samurai Jack silver full moon with lunar craters!
+    // 2. Oppressive pitch-black Mugen sky dome + brooding cloud wisps + pale haunting full moon
     this.skyProg = this._prog(`#version 300 es
       out vec2 vNDC;
       void main() {
@@ -3965,7 +4815,7 @@ class ForestGameRenderer {
       in vec2 vNDC;
       uniform mat4 uInvVP;
       uniform vec3 uCamPos, uLightDir;
-      uniform float uTime, uFogDens, uFogStart;
+      uniform float uTime;
       out vec4 fragColor;
 
       float h31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
@@ -3982,36 +4832,37 @@ class ForestGameRenderer {
         vec3 rd = normalize(far.xyz / far.w - uCamPos);
         vec3 L = normalize(uLightDir);
         float h = clamp(rd.y, 0.0, 1.0);
-        // Pitch-black midnight void!
-        vec3 col = mix(vec3(0.0018, 0.0028, 0.0055), vec3(0.0040, 0.0072, 0.0155), smoothstep(0.0, 0.72, h));
+        // Ultra-dark Mugen midnight void with subtle brooding storm-cloud texture
+        vec3 col = mix(vec3(0.0004, 0.0007, 0.0016), vec3(0.0012, 0.0024, 0.0060), smoothstep(0.0, 0.72, h));
+        float cloud = n3(rd * 5.2 + vec3(uTime * 0.015, 0.0, 0.0)) * 0.65 + n3(rd * 11.4 - vec3(0.0, uTime * 0.01, 0.0)) * 0.35;
+        col += vec3(0.0025, 0.004, 0.008) * smoothstep(0.48, 0.88, cloud) * smoothstep(0.02, 0.45, h);
 
-        // Faint crisp twinkling stars high in midnight sky
         if (rd.y > 0.08) {
           vec3 sp = floor(rd * 260.0);
           float sr = h31(sp);
-          if (sr > 0.9965) {
+          if (sr > 0.9972) {
             float tw = 0.65 + 0.35 * sin(uTime * 2.2 + sr * 120.0);
-            col += vec3(0.55, 0.66, 0.85) * pow((sr - 0.9965) / 0.0035, 2.0) * tw * 1.4;
+            col += vec3(0.42, 0.52, 0.72) * pow((sr - 0.9972) / 0.0028, 2.0) * tw * 0.9;
           }
         }
 
-        // Subtle giant luminous full moon disc (Samurai Jack stark silhouette backdrop!)
+        // Haunting pale full moon veiled behind dark storm clouds
         float mu = max(dot(rd, L), 0.0);
-        col += vec3(0.22, 0.28, 0.36) * pow(mu, 12.0) * 1.15;
-        col += vec3(0.85, 0.94, 1.08) * pow(mu, 90.0) * 1.6;
+        float veil = 0.45 + 0.45 * cloud;
+        col += vec3(0.055, 0.08, 0.12) * pow(mu, 16.0) * veil;
+        col += vec3(0.28, 0.34, 0.44) * pow(mu, 96.0) * veil;
 
         float discEdge = smoothstep(0.9912, 0.9926, mu);
         if (discEdge > 0.001) {
-          // Subtle lunar maria craters inside the crisp full moon disc
           float maria = n3(rd * 26.0) * 0.6 + n3(rd * 58.0) * 0.4;
-          vec3 moonCol = mix(vec3(2.4, 2.8, 3.4), vec3(5.6, 6.2, 7.2), smoothstep(0.28, 0.72, maria));
+          vec3 moonCol = mix(vec3(0.85, 1.05, 1.35), vec3(2.3, 2.6, 3.2), smoothstep(0.28, 0.72, maria)) * veil;
           col = mix(col, moonCol, discEdge);
         }
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 3. Rain-slick high-contrast Samurai Jack forest shader (HDR + puddle ripples + 16-step volumetric moonbeams)
+    // 3. Oppressive Mugen dark forest shader (puddle ripples + dynamic combat glow + volumetric shafts)
     this.forestProg = this._prog(`#version 300 es
       precision highp float; precision highp int;
       layout(location=0) in vec3 aPos;
@@ -4047,6 +4898,7 @@ class ForestGameRenderer {
       uniform int uMatId, uRaySteps;
       uniform float uTime, uFogDens, uFogStart;
       uniform vec3 uCamPos, uLightDir, uFogCol, uGlowCol, uKeyCol, uAmbCol;
+      uniform vec3 uFxPos, uFxCol;
       uniform mat4 uStaticLightVP;
       uniform sampler2D uStaticShadow, uPlayerShadow;
       out vec4 fragColor;
@@ -4077,7 +4929,6 @@ class ForestGameRenderer {
         if (len > 0.45) tang *= 0.45 / len;
         return normalize(N - tang * strength);
       }
-      // Animated concentric raindrop ripples across wet muddy trail puddles!
       vec3 rainRipples(vec2 p, float t) {
         vec2 n = vec2(0.0);
         for (int i = 0; i < 2; i++) {
@@ -4117,31 +4968,29 @@ class ForestGameRenderer {
         vec3 L = normalize(uLightDir);
         float dist = length(uCamPos - vWP);
 
-        vec3 albedo = vec3(0.015);
+        vec3 albedo = vec3(0.012);
         float rough = 0.65, sss = 0.0;
         vec3 np = vWP;
 
         if (uMatId == 0) {
-          // High-relief wet scaly conifer bark + crisp silver-sage crustose lichen flecks
           float fissure = smoothstep(0.22, 0.78, fbm(vec3(np.x * 14.0, np.y * 2.2, np.z * 14.0)));
           float fine = n3(vec3(np.x * 38.0, np.y * 12.0, np.z * 38.0));
-          float lichen = smoothstep(0.54, 0.70, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
+          float lichen = smoothstep(0.56, 0.72, fbm(vec3(np.x * 7.8, np.y * 6.0, np.z * 7.8))) * smoothstep(0.32, 0.76, fine);
           float moss = smoothstep(1.9, 0.08, np.y) * smoothstep(0.42, 0.72, fbm(np * 3.6));
-          albedo = mix(vec3(0.008, 0.008, 0.009), vec3(0.036, 0.034, 0.036), fissure);
-          albedo = mix(albedo, vec3(0.24, 0.27, 0.26), lichen * 0.90);
-          albedo = mix(albedo, vec3(0.016, 0.044, 0.022), moss * 0.70);
+          albedo = mix(vec3(0.006, 0.006, 0.008), vec3(0.026, 0.026, 0.030), fissure);
+          albedo = mix(albedo, vec3(0.16, 0.19, 0.20), lichen * 0.85);
+          albedo = mix(albedo, vec3(0.010, 0.028, 0.016), moss * 0.68);
           N = perturbNormal(N, np, vec3(14.0, 2.6, 14.0), 0.014, 1.05);
           rough = mix(0.56, 0.34, fissure * 0.4 + lichen * 0.35);
         } else if (uMatId == 1) {
-          // Wet muddy trail + glossy puddles with animated concentric raindrop ripples!
           float trailMask = vUV.x;
           float leaf = fbm(np * 4.8);
           float mossN = fbm(np * 2.5 + 4.1);
           float puddle = smoothstep(0.50, 0.66, fbm(np * 0.85 + 9.2)) * (1.0 - smoothstep(0.06, 0.44, trailMask));
-          vec3 mud = mix(vec3(0.009, 0.007, 0.007), vec3(0.034, 0.022, 0.016), smoothstep(0.42, 0.78, leaf));
-          vec3 moss = mix(vec3(0.008, 0.026, 0.014), vec3(0.022, 0.068, 0.028), smoothstep(0.28, 0.78, mossN));
+          vec3 mud = mix(vec3(0.006, 0.005, 0.006), vec3(0.022, 0.016, 0.014), smoothstep(0.42, 0.78, leaf));
+          vec3 moss = mix(vec3(0.006, 0.018, 0.010), vec3(0.015, 0.044, 0.020), smoothstep(0.28, 0.78, mossN));
           albedo = mix(mud, moss, smoothstep(0.18, 0.72, trailMask + (leaf - 0.5) * 0.30));
-          albedo = mix(albedo, vec3(0.010, 0.014, 0.020), puddle * 0.55);
+          albedo = mix(albedo, vec3(0.006, 0.009, 0.014), puddle * 0.55);
           rough = mix(mix(0.40, 0.78, trailMask), 0.08, puddle);
           if (puddle > 0.08) {
             vec3 ripN = rainRipples(np.xz, uTime);
@@ -4151,25 +5000,25 @@ class ForestGameRenderer {
           float rockN = fbm(np * 3.6);
           float speck = n3(np * 24.0);
           float mossCap = smoothstep(0.32, 0.72, N.y + (rockN - 0.5) * 0.42);
-          vec3 basalt = mix(vec3(0.014, 0.016, 0.020), vec3(0.048, 0.052, 0.058), smoothstep(0.25, 0.78, rockN));
-          vec3 moss = mix(vec3(0.014, 0.042, 0.020), vec3(0.040, 0.086, 0.034), speck);
+          vec3 basalt = mix(vec3(0.010, 0.012, 0.016), vec3(0.036, 0.040, 0.046), smoothstep(0.25, 0.78, rockN));
+          vec3 moss = mix(vec3(0.010, 0.028, 0.014), vec3(0.026, 0.056, 0.024), speck);
           albedo = mix(basalt, moss, mossCap * 0.85);
           N = perturbNormal(N, np, vec3(4.5), 0.025, 0.55);
           rough = mix(0.38, 0.76, mossCap);
         } else if (uMatId == 3) {
           float du = abs(vUV.x - 0.5) * 2.0;
-          albedo = mix(vec3(0.010, 0.010, 0.010), mix(vec3(0.012, 0.028, 0.016), vec3(0.054, 0.056, 0.032), smoothstep(0.25, 0.9, du)), smoothstep(0.04, 0.14, du));
-          rough = 0.48; sss = 0.78;
+          albedo = mix(vec3(0.007, 0.008, 0.009), mix(vec3(0.009, 0.020, 0.013), vec3(0.038, 0.040, 0.025), smoothstep(0.25, 0.9, du)), smoothstep(0.04, 0.14, du));
+          rough = 0.48; sss = 0.68;
         } else if (uMatId == 4) {
-          albedo = mix(vec3(0.009, 0.024, 0.014), vec3(0.028, 0.062, 0.030), fbm(np * 4.2));
-          rough = 0.46; sss = 0.82;
+          albedo = mix(vec3(0.006, 0.016, 0.010), vec3(0.018, 0.042, 0.022), fbm(np * 4.2));
+          rough = 0.46; sss = 0.72;
         } else if (uMatId == 5) {
           float tip = smoothstep(0.18, 0.95, vUV.y);
-          albedo = mix(vec3(0.009, 0.036, 0.018), vec3(0.028, 0.105, 0.042), tip);
-          rough = 0.42; sss = 0.90;
+          albedo = mix(vec3(0.006, 0.022, 0.012), vec3(0.018, 0.068, 0.028), tip);
+          rough = 0.42; sss = 0.82;
         } else {
           float bf = fbm(vec3(np.x * 10.0, np.y * 4.0, np.z * 10.0));
-          albedo = mix(vec3(0.005, 0.006, 0.008), vec3(0.018, 0.020, 0.024), bf);
+          albedo = mix(vec3(0.003, 0.004, 0.006), vec3(0.014, 0.016, 0.020), bf);
           rough = mix(0.48, 0.28, smoothstep(0.45, 0.78, bf));
         }
 
@@ -4180,56 +5029,66 @@ class ForestGameRenderer {
         float NoL = max(dot(N, L), 0.0);
         float NoV = max(dot(N, V), 0.0);
         vec3 H = normalize(V + L);
-        float spec = pow(max(dot(N, H), 0.0), mix(110.0, 12.0, rough)) * (1.0 - rough) * mix(0.65, 2.8, step(rough, 0.20));
+        float spec = pow(max(dot(N, H), 0.0), mix(110.0, 12.0, rough)) * (1.0 - rough) * mix(0.55, 2.2, step(rough, 0.20));
         float backLit = pow(max(dot(V, -L), 0.0), 3.0) * sss;
 
-        // Soft cool rain-slick specular & razor-sharp Samurai Jack rim outline (readable in total midnight!)
         float hemi = N.y * 0.5 + 0.5;
-        vec3 envAmb = uAmbCol * mix(0.42, 1.85, hemi);
-        float ao = mix(0.18, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 envAmb = uAmbCol * mix(0.32, 1.55, hemi);
+        float ao = mix(0.14, 1.0, clamp(vAO, 0.0, 1.0));
 
         vec3 col = albedo * envAmb * ao;
         col += (albedo * NoL + vec3(spec) * NoL) * uKeyCol * sh;
-        col += albedo * vec3(0.78, 1.10, 0.96) * backLit * (0.28 + 0.72 * sh) * 1.5;
+        col += albedo * vec3(0.68, 0.94, 0.88) * backLit * (0.20 + 0.80 * sh) * 1.1;
 
-        // Gleaming wet puddle reflection of the luminous full moon!
-        if (uMatId == 1 && rough < 0.20) {
-          float fres = pow(1.0 - NoV, 3.6);
-          float moonGlint = pow(max(dot(reflect(-V, N), L), 0.0), 56.0) * 5.8;
-          col += uGlowCol * (fres * 0.72 + moonGlint * (0.35 + 0.65 * sh));
+        // Soft organic glossy black puddle reflections catching the moon & ripples
+        if (uMatId == 1) {
+          float puddleMask = smoothstep(0.32, 0.08, rough);
+          if (puddleMask > 0.005) {
+            float fres = pow(1.0 - NoV, 4.2);
+            float moonGlint = pow(max(dot(reflect(-V, N), L), 0.0), 72.0) * 1.4;
+            col += uGlowCol * puddleMask * (fres * 0.13 + moonGlint * (0.30 + 0.70 * sh));
+          }
         }
 
-        // Razor-sharp Samurai Jack silver Fresnel rim outline carving every dark trunk & twig out of the black night!
-        float rim = pow(1.0 - NoV, 2.8) * (0.28 + 0.72 * max(dot(V, -L) * 0.5 + 0.5, 0.0));
-        col += uGlowCol * rim * (1.0 - rough * 0.42) * 0.30 * ao;
+        // Dynamic sword combat point light illuminating wet mud, bark & puddles!
+        vec3 fxVec = uFxPos - vWP;
+        float fxDist2 = dot(fxVec, fxVec);
+        float fxAtt = 1.0 / (1.0 + fxDist2 * 0.24);
+        vec3 fxL = fxVec * inversesqrt(max(fxDist2, 1e-4));
+        float fxNoL = max(dot(N, fxL), 0.0);
+        vec3 fxH = normalize(V + fxL);
+        float fxSpec = pow(max(dot(N, fxH), 0.0), mix(90.0, 14.0, rough)) * (1.0 - rough);
+        col += (albedo * fxNoL * 1.8 + vec3(fxSpec) * 1.05) * uFxCol * fxAtt;
 
-        // Pitch-black midnight distance swallow (distant trees vanish into total ink black!)
+        // Subtle ink-black silhouette rim on bark & ferns (no grey wash!)
+        float rim = pow(1.0 - NoV, 3.6) * (0.18 + 0.82 * max(dot(V, -L) * 0.5 + 0.5, 0.0));
+        col += uGlowCol * rim * (1.0 - rough * 0.45) * 0.085 * ao;
+
         float fogDist = max(0.0, dist - uFogStart);
-        float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.985);
+        float fogAmt = clamp(1.0 - exp(-fogDist * uFogDens), 0.0, 0.995);
         col = mix(col, uFogCol, fogAmt);
 
-        // 16-step smooth IGN volumetric silver moonbeams slicing through the pitch-black trees!
         if (uRaySteps > 0) {
-          float marchDist = min(dist, 24.0);
+          float marchDist = min(dist, 20.0);
           float jitter = ign(gl_FragCoord.xy);
           vec3 stepV = (-V) * (marchDist / float(uRaySteps));
           vec3 p = uCamPos + stepV * jitter;
           float acc = 0.0;
           for (int i = 0; i < 16; i++) {
             if (i >= uRaySteps) break;
-            float mistN = 0.65 + 0.35 * n3(p * 0.38 + vec3(uTime * 0.10, 0.0, uTime * 0.06));
-            acc += shadowTap(p) * exp(-max(0.0, p.y - 1.2) * 0.10) * mistN;
+            float mistN = 0.72 + 0.28 * n3(p * 0.34 + vec3(uTime * 0.08, 0.0, uTime * 0.05));
+            acc += shadowTap(p) * exp(-max(0.0, p.y - 1.2) * 0.14) * mistN;
             p += stepV;
           }
           float mu = max(dot(-V, L), 0.0);
-          float phase = 0.18 + 0.82 * pow(mu, 3.6);
-          col += uGlowCol * (acc / float(uRaySteps)) * (marchDist / 24.0) * phase * 0.52;
+          float phase = 0.10 + 0.90 * pow(mu, 4.8);
+          col += uGlowCol * (acc / float(uRaySteps)) * (marchDist / 20.0) * phase * 0.10;
         }
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // 4. Samurai Jack moonlit Body-kun GGX PBR shader (3 unarmed materials, razor-sharp silver rim!)
+    // 4. Dual-fighter GGX PBR shader (8 materials: Body-kun + Katana + Saya + Rival Witch Gear)
     this.charProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in vec3 aNorm;
@@ -4254,9 +5113,10 @@ class ForestGameRenderer {
       in float vAO, vMatId;
       in vec4 vSC;
       uniform vec3 uCamPos, uLightDir, uKeyCol, uFogCol, uGlowCol, uAmbCol;
-      uniform float uFogDens, uFogStart;
-      uniform vec3 uMatColor[3];
-      uniform float uMatRough[3], uMatMetal[3];
+      uniform vec3 uFxPos, uFxCol, uRimCol, uAuraCol;
+      uniform float uFogDens, uFogStart, uAuraAmt;
+      uniform vec3 uMatColor[8];
+      uniform float uMatRough[8], uMatMetal[8];
       uniform sampler2D uStaticShadow;
       out vec4 fragColor;
 
@@ -4274,7 +5134,7 @@ class ForestGameRenderer {
       vec3 F_S(float c, vec3 F0) { return F0 + (1.0 - F0) * pow(1.0 - c, 5.0); }
 
       void main() {
-        int mid = clamp(int(floor(vMatId + 0.5)), 0, 2);
+        int mid = clamp(int(floor(vMatId + 0.5)), 0, 7);
         vec3 albedo = uMatColor[mid];
         float rough = uMatRough[mid], metal = uMatMetal[mid];
         vec3 N = normalize(vN);
@@ -4289,29 +5149,128 @@ class ForestGameRenderer {
         vec3 spec = (D_GGX(NoH, max(rough*rough, 0.04)) * G_Smith(NoV, NoL, rough) * F) / max(4.0 * NoV * NoL, 0.001);
         vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
 
-        // Dramatic moonlit sculptural key + cool subtle bounce + iconic Samurai Jack razor-sharp silver rim!
         float hemi = N.y * 0.5 + 0.5;
-        vec3 env = mix(uAmbCol * 1.4, uAmbCol * 4.2, hemi);
-        float ao = mix(0.22, 1.0, clamp(vAO, 0.0, 1.0));
+        vec3 env = mix(uAmbCol * 1.2, uAmbCol * 3.8, hemi);
+        float ao = mix(0.20, 1.0, clamp(vAO, 0.0, 1.0));
         vec3 col = (kD * albedo * env + (kD * albedo / 3.14159 + spec) * NoL * uKeyCol * mix(0.18, 1.0, sh)) * ao;
 
-        // Subtle cool side silhouette bounce so muscular planes stay crisp inside pitch-black night
-        vec3 fillDir = normalize(vec3(-0.65, 0.35, 0.65));
-        float fNoL = max((dot(N, fillDir) + 0.15) / 1.15, 0.0);
-        col += kD * albedo * vec3(0.12, 0.17, 0.26) * fNoL * ao;
+        // Cold Mugen anime key-bounce so face/mask/blades pop cleanly inside ink-black night
+        vec3 fillDir = normalize(vec3(-0.62, 0.36, 0.68));
+        float fNoL = max((dot(N, fillDir) + 0.16) / 1.16, 0.0);
+        col += kD * albedo * vec3(0.09, 0.13, 0.22) * fNoL * ao;
 
-        // Bold crisp silver moonlight rim edge (iconic Samurai Jack hero silhouette!)
-        float rim = pow(1.0 - NoV, 2.75);
-        col += uGlowCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.35) * 0.92 * ao;
+        // Dynamic sword combat point light (gold-amber / electric-cyan flashes!)
+        vec3 fxVec = uFxPos - vWP;
+        float fxDist2 = dot(fxVec, fxVec);
+        float fxAtt = 1.0 / (1.0 + fxDist2 * 0.30);
+        vec3 fxL = fxVec * inversesqrt(max(fxDist2, 1e-4));
+        float fxNoL = max(dot(N, fxL), 0.0);
+        vec3 fxH = normalize(V + fxL);
+        vec3 fxSpec = D_GGX(max(dot(N, fxH), 0.0), max(rough * rough, 0.04)) * F * 0.32;
+        col += (kD * albedo * fxNoL + fxSpec) * uFxCol * fxAtt;
+
+        // Extra crisp razor sheen on Katana Steel blade!
+        if (mid == 3) {
+          float edgeGleam = pow(1.0 - NoV, 1.8) * 1.4 + pow(max(dot(reflect(-V, N), L), 0.0), 42.0) * 3.2;
+          col += vec3(0.84, 0.92, 1.05) * edgeGleam * 0.55;
+        }
+        // Stark eerie pale visibility lift for porcelain Rival face/bangs & sharp Mugen key rim
+        if (mid == 6) {
+          col += albedo * vec3(0.20, 0.25, 0.34) * max(dot(N, fillDir) * 0.5 + 0.5, 0.0);
+        }
+
+        // Sharp pale moonlight rim + combat telegraph/awakening Fresnel aura!
+        float rim = pow(1.0 - NoV, 2.55);
+        col += uRimCol * rim * (0.48 + 0.72 * max(dot(N, L) * 0.5 + 0.5, 0.0)) * (1.0 - rough * 0.28) * 1.15 * ao;
+        if (uAuraAmt > 0.005) {
+          col += uAuraCol * pow(1.0 - NoV, 2.1) * uAuraAmt * 1.85;
+        }
 
         float dist = length(uCamPos - vWP);
-        float fogAmt = clamp(1.0 - exp(-max(0.0, dist - uFogStart) * (uFogDens * 0.70)), 0.0, 0.92);
+        float fogAmt = clamp(1.0 - exp(-max(0.0, dist - uFogStart) * (uFogDens * 0.62)), 0.0, 0.90);
         col = mix(col, uFogCol, fogAmt);
         fragColor = vec4(col, 1.0);
       }
     `);
 
-    // Pitch-black rain streaks & bold silver rim light
+    // 5. Real-time 3D HDR GPU Katana Slash Ribbon Trail shader!
+    this.trailProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec2 aUV;
+      layout(location=2) in vec3 aColA;
+      layout(location=3) in vec3 aColB;
+      layout(location=4) in float aAlpha;
+      uniform mat4 uVP;
+      out vec2 vUV;
+      out vec3 vColA, vColB;
+      out float vAlpha;
+      void main() {
+        vUV = aUV; vColA = aColA; vColB = aColB; vAlpha = aAlpha;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in vec2 vUV;
+      in vec3 vColA, vColB;
+      in float vAlpha;
+      uniform float uTime;
+      out vec4 fragColor;
+      void main() {
+        float ageFade = clamp(1.0 - vUV.x, 0.0, 1.0);
+        float tipMask = smoothstep(0.0, 0.26, vUV.y) * smoothstep(1.0, 0.88, vUV.y);
+        float coreEdge = pow(vUV.y, 4.2);
+        float streak = 0.68 + 0.32 * sin(vUV.x * 24.0 - uTime * 28.0 + vUV.y * 11.0);
+        vec3 baseCol = mix(vColA, vColB, vUV.y);
+        vec3 col = mix(baseCol, vec3(1.18, 1.24, 1.42), coreEdge * 0.42) * streak;
+        float a = ageFade * ageFade * (0.14 + 0.56 * tipMask + coreEdge * 0.50) * clamp(vAlpha, 0.0, 1.35);
+        if (a < 0.01) discard;
+        fragColor = vec4(col * a * 0.78, a);
+      }
+    `);
+
+    // 6. 3D Crackling Lightning Bolts shader
+    this.vfxLineProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aCol;
+      layout(location=2) in float aAlpha;
+      uniform mat4 uVP;
+      out vec3 vCol; out float vAlpha;
+      void main() {
+        vCol = aCol; vAlpha = aAlpha;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in vec3 vCol; in float vAlpha;
+      out vec4 fragColor;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        fragColor = vec4(vCol * vAlpha * 3.4, vAlpha);
+      }
+    `);
+
+    // 7. Expanding 3D Shockwave Ring shader
+    this.ringProg = this._prog(`#version 300 es
+      layout(location=0) in vec3 aPos;
+      layout(location=1) in vec3 aCol;
+      layout(location=2) in float aAlpha;
+      uniform mat4 uVP;
+      out vec3 vCol; out float vAlpha;
+      void main() {
+        vCol = aCol; vAlpha = aAlpha;
+        gl_Position = uVP * vec4(aPos, 1.0);
+      }
+    `, `#version 300 es
+      precision highp float;
+      in vec3 vCol; in float vAlpha;
+      out vec4 fragColor;
+      void main() {
+        if (vAlpha < 0.01) discard;
+        fragColor = vec4(vCol * vAlpha * 1.15, vAlpha);
+      }
+    `);
+
+    // 8. Slanted falling silver night rain streaks
     this.rainProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in float aTip;
@@ -4328,13 +5287,13 @@ class ForestGameRenderer {
       in float vTip; in float vDist;
       out vec4 fragColor;
       void main() {
-        float fade = 1.0 - smoothstep(2.0, 15.0, vDist);
-        float a = mix(0.08, 0.68, vTip) * fade;
-        fragColor = vec4(vec3(0.78, 0.88, 1.0) * a * 1.8, a);
+        float fade = 1.0 - smoothstep(2.0, 14.0, vDist);
+        float a = mix(0.06, 0.56, vTip) * fade;
+        fragColor = vec4(vec3(0.72, 0.84, 1.0) * a * 1.5, a);
       }
     `);
 
-    // 6. Ground-mist wisps & dynamic jump/landing splash particles
+    // 9. Ground mist wisps & high-velocity steel spark particles
     this.partProg = this._prog(`#version 300 es
       layout(location=0) in vec3 aPos;
       layout(location=1) in vec4 aColSize;
@@ -4356,11 +5315,11 @@ class ForestGameRenderer {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         float soft = pow(max(0.0, 1.0 - d), 2.4);
         if (soft < 0.02) discard;
-        fragColor = vec4(vCol * soft * vAlpha, soft * vAlpha);
+        fragColor = vec4(vCol * soft * vAlpha * 1.6, soft * vAlpha);
       }
     `);
 
-    // 7. 2-Level Wide Separable HDR Bloom + 8-Tap Contact SSAO + ACES Night Composite
+    // 10. 2-Level Wide Separable HDR Bloom + 8-Tap Contact SSAO + ACES + Anime Impact Flash
     const postVS = `#version 300 es
       out vec2 vUV;
       void main() {
@@ -4374,7 +5333,7 @@ class ForestGameRenderer {
       void main() {
         vec3 c = texture(uTex, vUV).rgb;
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        fragColor = vec4(c * smoothstep(0.62, 1.55, lum), 1.0);
+        fragColor = vec4(c * smoothstep(0.50, 1.35, lum), 1.0);
       }
     `);
     this.blurProg = this._prog(postVS, `#version 300 es
@@ -4394,7 +5353,7 @@ class ForestGameRenderer {
       precision highp float;
       in vec2 vUV;
       uniform sampler2D uScene, uBloom1, uBloom2, uDepth;
-      uniform float uBloomAmt, uExposure, uTime, uNear, uFar;
+      uniform float uBloomAmt, uExposure, uTime, uNear, uFar, uImpactFlash;
       uniform int uUseSSAO;
       uniform vec2 uInvRes;
       out vec4 fragColor;
@@ -4405,7 +5364,7 @@ class ForestGameRenderer {
       }
       float computeSSAO(vec2 uv) {
         float d0 = linDepth(texture(uDepth, uv).r);
-        if (d0 > 26.0) return 1.0;
+        if (d0 > 24.0) return 1.0;
         float occ = 0.0;
         float ang = fract(sin(dot(uv * 512.0, vec2(12.9898, 78.233))) * 43758.5453) * 6.28318;
         float rad = clamp(0.45 / max(0.8, d0), 0.004, 0.022);
@@ -4416,14 +5375,13 @@ class ForestGameRenderer {
           float diff = d0 - ds;
           if (diff > 0.03 && diff < 0.72) occ += 1.0;
         }
-        return 1.0 - (occ / 8.0) * 0.42;
+        return 1.0 - (occ / 8.0) * 0.48;
       }
       vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
 
       void main() {
-        // Subtle radial lens chromatic aberration
         vec2 q = vUV - 0.5;
-        vec2 ca = q * 0.0018;
+        vec2 ca = q * (0.0018 + uImpactFlash * 0.0085);
         vec3 scene = vec3(
           texture(uScene, vUV + ca).r,
           texture(uScene, vUV).g,
@@ -4431,12 +5389,15 @@ class ForestGameRenderer {
         );
         if (uUseSSAO == 1) scene *= computeSSAO(vUV);
 
-        vec3 bloom = texture(uBloom1, vUV).rgb * 0.60 + texture(uBloom2, vUV).rgb * 0.75;
+        vec3 bloom = texture(uBloom1, vUV).rgb * 0.65 + texture(uBloom2, vUV).rgb * 0.85;
         vec3 col = aces((scene + bloom * uBloomAmt) * uExposure);
-        // Deep Samurai Jack cinema vignette + fine ISO midnight film grain
-        float vig = 1.0 - smoothstep(0.28, 0.84, dot(q, q) * 1.72) * 0.44;
+        // Subtle cool-desaturated anime horror grading + heavy Mugen dark edge vignette
+        float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(vec3(lum) * vec3(0.92, 0.96, 1.05), col, 0.88);
+        col = mix(col, vec3(0.85, 0.94, 1.0) * 1.15, clamp(uImpactFlash, 0.0, 1.0) * 0.28);
+        float vig = 1.0 - smoothstep(0.22, 0.78, dot(q, q) * 1.95) * 0.58;
         col *= vig;
-        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016;
+        float grain = (fract(sin(dot(vUV * 640.0 + uTime * 1.1, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
         fragColor = vec4(clamp(pow(max(col, 0.0), vec3(1.0 / 2.2)) + grain, 0.0, 1.0), 1.0);
       }
     `);
@@ -4464,9 +5425,8 @@ class ForestGameRenderer {
     });
   }
 
-  _uploadBodyKun() {
+  uploadFigure(fig) {
     const gl = this.gl;
-    this.meshCache = new Map();
     const upload = (mb) => {
       if (!mb || this.meshCache.has(mb)) return;
       const vao = gl.createVertexArray();
@@ -4486,20 +5446,31 @@ class ForestGameRenderer {
       gl.bindVertexArray(null);
       this.meshCache.set(mb, { vao, count: mb.indices.length, idxType: u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT });
     };
-    for (const n of this.fig.nodes) upload(n.mesh);
-    if (this.fig.meshes) Object.values(this.fig.meshes).forEach(upload);
-    this._matCols = new Float32Array(9);
-    this._matRough = new Float32Array(3);
-    this._matMetal = new Float32Array(3);
+    for (const n of fig.nodes) upload(n.mesh);
+    if (fig.meshes) Object.values(fig.meshes).forEach(upload);
+  }
+
+  _initPalettes() {
+    // Slots 3..7 shared across Player & Rival (steel, lacquer, gold, porcelain, obsidian)
+    for (const m of EXTRA_MATERIALS) {
+      this._matCols[m.id*3] = m.baseColor[0]; this._matCols[m.id*3+1] = m.baseColor[1]; this._matCols[m.id*3+2] = m.baseColor[2];
+      this._matRough[m.id] = m.roughness; this._matMetal[m.id] = m.metallic;
+      this._rivalCols[m.id*3] = m.baseColor[0]; this._rivalCols[m.id*3+1] = m.baseColor[1]; this._rivalCols[m.id*3+2] = m.baseColor[2];
+      this._rivalRough[m.id] = m.roughness; this._rivalMetal[m.id] = m.metallic;
+    }
+    // Rival body slots 0..2: obsidian shadow figure
+    this._rivalCols.set([0.015,0.017,0.024, 0.010,0.012,0.018, 0.004,0.005,0.008], 0);
+    this._rivalRough.set([0.46, 0.40, 0.85], 0);
+    this._rivalMetal.set([0.06, 0.08, 0.00], 0);
     this.setFinish('gray');
   }
 
   setFinish(finish) {
     this.finish = finish;
     if (finish === 'black') {
-      this._matCols.set([0.022,0.024,0.030, 0.014,0.016,0.022, 0.006,0.007,0.010]);
-      this._matRough.set([0.32, 0.28, 0.72]);
-      this._matMetal.set([0.08, 0.08, 0.00]);
+      this._matCols.set([0.022,0.024,0.030, 0.014,0.016,0.022, 0.006,0.007,0.010], 0);
+      this._matRough.set([0.32, 0.28, 0.72], 0);
+      this._matMetal.set([0.08, 0.08, 0.00], 0);
     } else {
       MATERIALS.forEach((m, i) => {
         this._matCols[i*3] = m.baseColor[0]; this._matCols[i*3+1] = m.baseColor[1]; this._matCols[i*3+2] = m.baseColor[2];
@@ -4510,8 +5481,8 @@ class ForestGameRenderer {
 
   _initParticles() {
     const gl = this.gl;
-    this.maxParts = 300;
-    this.moteCount = 160;
+    this.maxParts = 360;
+    this.moteCount = 150;
     this.partPos = new Float32Array(this.maxParts * 3);
     this.partCol = new Float32Array(this.maxParts * 4);
     this.partAlpha = new Float32Array(this.maxParts);
@@ -4526,9 +5497,9 @@ class ForestGameRenderer {
       this.partPos[i*3] = (r1 - 0.5) * 24;
       this.partPos[i*3+1] = 0.15 + r2 * 2.2;
       this.partPos[i*3+2] = -18 + r3 * 28;
-      this.partCol[i*4] = 0.72; this.partCol[i*4+1] = 0.84; this.partCol[i*4+2] = 0.98;
+      this.partCol[i*4] = 0.58; this.partCol[i*4+1] = 0.72; this.partCol[i*4+2] = 0.90;
       this.partCol[i*4+3] = 0.05 + r2 * 0.08;
-      this.partAlpha[i] = 0.22 + r3 * 0.30;
+      this.partAlpha[i] = 0.16 + r3 * 0.24;
     }
 
     this.partVAO = gl.createVertexArray();
@@ -4568,6 +5539,129 @@ class ForestGameRenderer {
     gl.bindVertexArray(null);
   }
 
+  _initTrails() {
+    const gl = this.gl;
+    this.trails = { player: [], rival: [] };
+    this.maxTrailVerts = 1024;
+    this.trPos = new Float32Array(this.maxTrailVerts * 3);
+    this.trUV = new Float32Array(this.maxTrailVerts * 2);
+    this.trColA = new Float32Array(this.maxTrailVerts * 3);
+    this.trColB = new Float32Array(this.maxTrailVerts * 3);
+    this.trAlp = new Float32Array(this.maxTrailVerts);
+
+    this.trailVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.trailVAO);
+    const mk = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+      return b;
+    };
+    this.trPosBuf = mk(this.trPos, 0, 3);
+    this.trUVBuf = mk(this.trUV, 1, 2);
+    this.trColABuf = mk(this.trColA, 2, 3);
+    this.trColBBuf = mk(this.trColB, 3, 3);
+    this.trAlpBuf = mk(this.trAlp, 4, 1);
+    gl.bindVertexArray(null);
+  }
+
+  _initLightning() {
+    const gl = this.gl;
+    this.bolts = [];
+    this.maxBoltSegs = 256;
+    this.ltPos = new Float32Array(this.maxBoltSegs * 6);
+    this.ltCol = new Float32Array(this.maxBoltSegs * 6);
+    this.ltAlp = new Float32Array(this.maxBoltSegs * 2);
+    this.ltVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.ltVAO);
+    const mk = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+      return b;
+    };
+    this.ltPosBuf = mk(this.ltPos, 0, 3);
+    this.ltColBuf = mk(this.ltCol, 1, 3);
+    this.ltAlpBuf = mk(this.ltAlp, 2, 1);
+    gl.bindVertexArray(null);
+  }
+
+  _initRings() {
+    const gl = this.gl;
+    this.rings = [];
+    this.maxRingVerts = 16 * 24 * 6;
+    this.rgPos = new Float32Array(this.maxRingVerts * 3);
+    this.rgCol = new Float32Array(this.maxRingVerts * 3);
+    this.rgAlp = new Float32Array(this.maxRingVerts);
+    this.rgVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.rgVAO);
+    const mk = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+      return b;
+    };
+    this.rgPosBuf = mk(this.rgPos, 0, 3);
+    this.rgColBuf = mk(this.rgCol, 1, 3);
+    this.rgAlpBuf = mk(this.rgAlp, 2, 1);
+    gl.bindVertexArray(null);
+  }
+
+  pushTrail(who, base, tip, colA, colB, maxAge = 0.22, intensity = 1.8) {
+    const list = this.trails[who];
+    if (!list) return;
+    list.push({
+      base: [base[0], base[1], base[2]],
+      tip: [tip[0], tip[1], tip[2]],
+      colA: [colA[0], colA[1], colA[2]],
+      colB: [colB[0], colB[1], colB[2]],
+      age: 0,
+      maxAge,
+      intensity,
+      brk: false,
+    });
+    if (list.length > 72) list.shift();
+  }
+
+  breakTrail(who) {
+    const list = this.trails[who];
+    if (list && list.length > 0) list[list.length - 1].brk = true;
+  }
+
+  spawnLightning(p0, p1, color = [1.0, 0.78, 0.24], life = 0.20, jag = 0.28) {
+    const steps = 7;
+    const pts = [[p0[0], p0[1], p0[2]]];
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const j = jag * Math.sin(t * Math.PI);
+      pts.push([
+        p0[0] + (p1[0] - p0[0]) * t + (Math.random() - 0.5) * j * 2,
+        p0[1] + (p1[1] - p0[1]) * t + (Math.random() - 0.5) * j * 2,
+        p0[2] + (p1[2] - p0[2]) * t + (Math.random() - 0.5) * j * 2,
+      ]);
+    }
+    pts.push([p1[0], p1[1], p1[2]]);
+    for (let i = 0; i < steps; i++) {
+      this.bolts.push({ a: pts[i], b: pts[i + 1], col: color, age: 0, life });
+    }
+    if (this.bolts.length > this.maxBoltSegs) this.bolts.splice(0, this.bolts.length - this.maxBoltSegs);
+  }
+
+  spawnRing(pos, normal, r0, r1, color = [0.28, 0.90, 1.0], life = 0.28) {
+    const n = v3.norm(normal || [0, 1, 0]);
+    const ref = Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = v3.norm(v3.cross(n, ref));
+    const v = v3.norm(v3.cross(n, u));
+    this.rings.push({ pos: v3.clone(pos), u, v, r0, r1, col: color, age: 0, life });
+    if (this.rings.length > 16) this.rings.shift();
+  }
+
   spawnBurst(x, y, z, count, color = [0.76, 0.86, 1.0], speed = 1.9, size = 0.085) {
     for (let i = 0; i < count; i++) {
       const idx = this.partCursor;
@@ -4583,12 +5677,37 @@ class ForestGameRenderer {
       this.partCol[idx*4] = color[0]; this.partCol[idx*4+1] = color[1]; this.partCol[idx*4+2] = color[2];
       this.partCol[idx*4+3] = size * (0.7 + Math.random() * 0.6);
       this.partLife[idx] = 0.42 + Math.random() * 0.36;
-      this.partAlpha[idx] = 0.85;
+      this.partAlpha[idx] = 0.90;
+    }
+  }
+
+  updateVFX(dt) {
+    for (const key of ['player', 'rival']) {
+      const list = this.trails[key];
+      let i = 0;
+      while (i < list.length) {
+        list[i].age += dt;
+        if (list[i].age >= list[i].maxAge) list.splice(i, 1);
+        else i++;
+      }
+    }
+    let bi = 0;
+    while (bi < this.bolts.length) {
+      this.bolts[bi].age += dt;
+      if (this.bolts[bi].age >= this.bolts[bi].life) this.bolts.splice(bi, 1);
+      else bi++;
+    }
+    let ri = 0;
+    while (ri < this.rings.length) {
+      this.rings[ri].age += dt;
+      if (this.rings[ri].age >= this.rings[ri].life) this.rings.splice(ri, 1);
+      else ri++;
     }
   }
 
   updateParticles(dt, playerPos) {
     this.time += dt;
+    this.updateVFX(dt);
     for (let i = 0; i < this.moteCount; i++) {
       this.partPos[i*3] += Math.sin(this.time * 0.4 + i) * 0.10 * dt;
       this.partPos[i*3+1] += (0.03 + Math.cos(this.time * 0.55 + i * 1.7) * 0.04) * dt;
@@ -4597,13 +5716,12 @@ class ForestGameRenderer {
     for (let i = this.moteCount; i < this.maxParts; i++) {
       if (this.partLife[i] <= 0) { this.partAlpha[i] = 0; continue; }
       this.partLife[i] -= dt;
-      this.partVel[i*3+1] -= 3.2 * dt;
+      this.partVel[i*3+1] -= 3.8 * dt;
       this.partPos[i*3] += this.partVel[i*3] * dt;
       this.partPos[i*3+1] += this.partVel[i*3+1] * dt;
       this.partPos[i*3+2] += this.partVel[i*3+2] * dt;
-      this.partAlpha[i] = Math.max(0, this.partLife[i] * 1.15);
+      this.partAlpha[i] = Math.max(0, this.partLife[i] * 1.25);
     }
-    // Update slanted falling night rain wrapping inside an 18x12x18m volume around player
     const px = playerPos[0], py = playerPos[1], pz = playerPos[2];
     for (let i = 0; i < this.maxRain; i++) {
       const s0 = this.rainSeeds[i*3], s1 = this.rainSeeds[i*3+1], s2 = this.rainSeeds[i*3+2];
@@ -4636,10 +5754,10 @@ class ForestGameRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  _renderPlayerShadow(px, py, pz) {
+  _renderPlayerShadow(px, py, pz, extraFigs) {
     const gl = this.gl;
     const eye = [px + this.lightDir[0] * 12, py + this.lightDir[1] * 12, pz + this.lightDir[2] * 12];
-    this.playerLightVP = m4.multiply(m4.ortho(-3.6, 3.6, -3.6, 3.6, 2, 26), m4.lookAt(eye, [px, py + 0.8, pz], [0, 1, 0]));
+    this.playerLightVP = m4.multiply(m4.ortho(-4.8, 4.8, -4.8, 4.8, 2, 26), m4.lookAt(eye, [px, py + 0.8, pz], [0, 1, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.playerShadow.fbo);
     gl.viewport(0, 0, this.playerShadow.size, this.playerShadow.size);
     gl.clearColor(1, 1, 1, 1);
@@ -4648,15 +5766,94 @@ class ForestGameRenderer {
     gl.useProgram(this.shadowProg);
     const uMVP = gl.getUniformLocation(this.shadowProg, 'uMVP');
     gl.uniform1i(gl.getUniformLocation(this.shadowProg, 'uMatId'), 0);
-    for (const n of this.fig.nodes) {
-      const g = this.meshCache.get(n.mesh);
-      if (!g) continue;
-      gl.uniformMatrix4fv(uMVP, false, m4.multiply(this.playerLightVP, n.worldMatrix));
-      gl.bindVertexArray(g.vao);
-      gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
-    }
+    const drawFigShadow = (fig) => {
+      for (const n of fig.nodes) {
+        const g = this.meshCache.get(n.mesh);
+        if (!g) continue;
+        gl.uniformMatrix4fv(uMVP, false, m4.multiply(this.playerLightVP, n.worldMatrix));
+        gl.bindVertexArray(g.vao);
+        gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+      }
+    };
+    drawFigShadow(this.fig);
+    if (extraFigs) for (const ef of extraFigs) if (ef.fig && ef.visible !== false) drawFigShadow(ef.fig);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  _buildTrailBuffer() {
+    let v = 0;
+    const pushV = (p, u, vv, cA, cB, a) => {
+      if (v >= this.maxTrailVerts) return;
+      this.trPos[v*3] = p[0]; this.trPos[v*3+1] = p[1]; this.trPos[v*3+2] = p[2];
+      this.trUV[v*2] = u; this.trUV[v*2+1] = vv;
+      this.trColA[v*3] = cA[0]; this.trColA[v*3+1] = cA[1]; this.trColA[v*3+2] = cA[2];
+      this.trColB[v*3] = cB[0]; this.trColB[v*3+1] = cB[1]; this.trColB[v*3+2] = cB[2];
+      this.trAlp[v] = a;
+      v++;
+    };
+    for (const key of ['player', 'rival']) {
+      const list = this.trails[key];
+      for (let i = 0; i < list.length - 1; i++) {
+        const s0 = list[i], s1 = list[i + 1];
+        if (s0.brk) continue;
+        const u0 = s0.age / s0.maxAge;
+        const u1 = s1.age / s1.maxAge;
+        pushV(s0.base, u0, 0, s0.colA, s0.colB, s0.intensity);
+        pushV(s0.tip,  u0, 1, s0.colA, s0.colB, s0.intensity);
+        pushV(s1.tip,  u1, 1, s1.colA, s1.colB, s1.intensity);
+        pushV(s0.base, u0, 0, s0.colA, s0.colB, s0.intensity);
+        pushV(s1.tip,  u1, 1, s1.colA, s1.colB, s1.intensity);
+        pushV(s1.base, u1, 0, s1.colA, s1.colB, s1.intensity);
+      }
+    }
+    return v;
+  }
+
+  _buildLightningBuffer() {
+    let v = 0;
+    for (const b of this.bolts) {
+      if (v + 2 > this.maxBoltSegs * 2) break;
+      const a = Math.max(0, 1 - b.age / b.life);
+      this.ltPos[v*3] = b.a[0]; this.ltPos[v*3+1] = b.a[1]; this.ltPos[v*3+2] = b.a[2];
+      this.ltCol[v*3] = b.col[0]; this.ltCol[v*3+1] = b.col[1]; this.ltCol[v*3+2] = b.col[2];
+      this.ltAlp[v] = a; v++;
+      this.ltPos[v*3] = b.b[0]; this.ltPos[v*3+1] = b.b[1]; this.ltPos[v*3+2] = b.b[2];
+      this.ltCol[v*3] = b.col[0]; this.ltCol[v*3+1] = b.col[1]; this.ltCol[v*3+2] = b.col[2];
+      this.ltAlp[v] = a; v++;
+    }
+    return v;
+  }
+
+  _buildRingBuffer() {
+    let v = 0;
+    const segs = 24;
+    for (const rg of this.rings) {
+      const t = rg.age / rg.life;
+      if (t >= 1) continue;
+      const ease = 1 - Math.pow(1 - t, 3);
+      const rMid = rg.r0 + (rg.r1 - rg.r0) * ease;
+      const w = (0.035 + 0.065 * (1 - t)) * Math.max(0.45, rMid * 0.14);
+      const rIn = Math.max(0.02, rMid - w), rOut = rMid + w;
+      const a = Math.pow(1 - t, 1.5);
+      for (let i = 0; i < segs; i++) {
+        if (v + 6 > this.maxRingVerts) break;
+        const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        const pt = (r, c, s) => [
+          rg.pos[0] + (rg.u[0]*c + rg.v[0]*s) * r,
+          rg.pos[1] + (rg.u[1]*c + rg.v[1]*s) * r,
+          rg.pos[2] + (rg.u[2]*c + rg.v[2]*s) * r,
+        ];
+        const i0 = pt(rIn, c0, s0), o0 = pt(rOut, c0, s0), o1 = pt(rOut, c1, s1), i1 = pt(rIn, c1, s1);
+        for (const p of [i0, o0, o1, i0, o1, i1]) {
+          this.rgPos[v*3] = p[0]; this.rgPos[v*3+1] = p[1]; this.rgPos[v*3+2] = p[2];
+          this.rgCol[v*3] = rg.col[0]; this.rgCol[v*3+1] = rg.col[1]; this.rgCol[v*3+2] = rg.col[2];
+          this.rgAlp[v] = a; v++;
+        }
+      }
+    }
+    return v;
   }
 
   _blurPass(srcRT, dstRT, dx, dy) {
@@ -4670,10 +5867,14 @@ class ForestGameRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  render(camPos, camTarget, fovDeg, playerPos) {
+  render(camPos, camTarget, fovDeg, playerPos, extraFigs = [], fxState = null) {
     const gl = this.gl;
     const qual = QUALITY_PRESETS[this.qualityKey] || QUALITY_PRESETS.ultra;
-    this._renderPlayerShadow(playerPos[0], playerPos[1], playerPos[2]);
+    const fxPos = (fxState && fxState.lightPos) ? fxState.lightPos : [playerPos[0], playerPos[1] + 1.4, playerPos[2]];
+    const fxCol = (fxState && fxState.lightCol) ? fxState.lightCol : [0, 0, 0];
+    const impactFlash = (fxState && fxState.impactFlash) ? fxState.impactFlash : 0;
+
+    this._renderPlayerShadow(playerPos[0], playerPos[1], playerPos[2], extraFigs);
 
     const near = 0.14, far = 95;
     const vp = m4.multiply(m4.perspective(fovDeg * DEG2RAD, this.width / this.height, near, far), m4.lookAt(camPos, camTarget, [0, 1, 0]));
@@ -4684,7 +5885,7 @@ class ForestGameRenderer {
     gl.clearColor(NIGHT.fogCol[0], NIGHT.fogCol[1], NIGHT.fogCol[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    // Pitch-black midnight sky dome + giant silver full moon
+    // 1. Pitch-black Mugen sky dome
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.useProgram(this.skyProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.skyProg, 'uInvVP'), false, invVP);
@@ -4694,7 +5895,7 @@ class ForestGameRenderer {
     gl.bindVertexArray(this.quadVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // Forest geometry
+    // 2. Dark forest geometry
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(this.forestProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.forestProg, 'uVP'), false, vp);
@@ -4710,6 +5911,8 @@ class ForestGameRenderer {
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFogCol'), NIGHT.fogCol);
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uGlowCol'), NIGHT.glowCol);
     gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uAmbCol'), NIGHT.ambCol);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFxPos'), fxPos);
+    gl.uniform3fv(gl.getUniformLocation(this.forestProg, 'uFxCol'), fxCol);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.staticShadow.tex);
     gl.uniform1i(gl.getUniformLocation(this.forestProg, 'uStaticShadow'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.playerShadow.tex);
@@ -4724,7 +5927,7 @@ class ForestGameRenderer {
       gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
     }
 
-    // Articulated unarmed Body-kun
+    // 3. Player Body-kun + Witch-Hat Rival
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.useProgram(this.charProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.charProg, 'uVP'), false, vp);
@@ -4735,27 +5938,96 @@ class ForestGameRenderer {
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFogCol'), NIGHT.fogCol);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uGlowCol'), NIGHT.glowCol);
     gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uAmbCol'), NIGHT.ambCol);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFxPos'), fxPos);
+    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uFxCol'), fxCol);
     gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogDens'), NIGHT.fogDens);
     gl.uniform1f(gl.getUniformLocation(this.charProg, 'uFogStart'), NIGHT.fogStart);
-    gl.uniform3fv(gl.getUniformLocation(this.charProg, 'uMatColor'), this._matCols);
-    gl.uniform1fv(gl.getUniformLocation(this.charProg, 'uMatRough'), this._matRough);
-    gl.uniform1fv(gl.getUniformLocation(this.charProg, 'uMatMetal'), this._matMetal);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.staticShadow.tex);
     gl.uniform1i(gl.getUniformLocation(this.charProg, 'uStaticShadow'), 0);
 
     const uModel = gl.getUniformLocation(this.charProg, 'uModel');
     const uNrm = gl.getUniformLocation(this.charProg, 'uNormalMat');
-    for (const n of this.fig.nodes) {
-      const g = this.meshCache.get(n.mesh);
-      if (!g) continue;
-      gl.uniformMatrix4fv(uModel, false, n.worldMatrix);
-      gl.uniformMatrix3fv(uNrm, false, m4.normalMatrix3(n.worldMatrix));
-      gl.bindVertexArray(g.vao);
-      gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+    const uMatC = gl.getUniformLocation(this.charProg, 'uMatColor');
+    const uMatR = gl.getUniformLocation(this.charProg, 'uMatRough');
+    const uMatM = gl.getUniformLocation(this.charProg, 'uMatMetal');
+    const uRimC = gl.getUniformLocation(this.charProg, 'uRimCol');
+    const uAuraC = gl.getUniformLocation(this.charProg, 'uAuraCol');
+    const uAuraA = gl.getUniformLocation(this.charProg, 'uAuraAmt');
+
+    const drawFig = (fig, cols, roughs, metals, rimCol, auraCol, auraAmt) => {
+      gl.uniform3fv(uMatC, cols);
+      gl.uniform1fv(uMatR, roughs);
+      gl.uniform1fv(uMatM, metals);
+      gl.uniform3fv(uRimC, rimCol);
+      gl.uniform3fv(uAuraC, auraCol);
+      gl.uniform1f(uAuraA, auraAmt);
+      for (const n of fig.nodes) {
+        const g = this.meshCache.get(n.mesh);
+        if (!g) continue;
+        gl.uniformMatrix4fv(uModel, false, n.worldMatrix);
+        gl.uniformMatrix3fv(uNrm, false, m4.normalMatrix3(n.worldMatrix));
+        gl.bindVertexArray(g.vao);
+        gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+      }
+    };
+
+    const pRim = (fxState && fxState.playerRim) || NIGHT.glowCol;
+    const pAura = (fxState && fxState.playerAuraCol) || [1.0, 0.72, 0.16];
+    const pAuraA = (fxState && fxState.playerAuraAmt) || 0.0;
+    drawFig(this.fig, this._matCols, this._matRough, this._matMetal, pRim, pAura, pAuraA);
+
+    for (const ef of extraFigs) {
+      if (!ef.fig || ef.visible === false) continue;
+      drawFig(
+        ef.fig,
+        ef.isRival ? this._rivalCols : this._matCols,
+        ef.isRival ? this._rivalRough : this._matRough,
+        ef.isRival ? this._rivalMetal : this._matMetal,
+        ef.rimCol || [0.72, 0.84, 1.02],
+        ef.auraCol || [0.95, 0.18, 0.34],
+        ef.auraAmt || 0.0
+      );
     }
 
-    // Slanted falling silver night rain streaks
+    // 4. HDR Additive Combat VFX (3D Blade Trails, Shockwave Rings, Lightning, Rain, Sparks!)
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+
+    const trailVCount = this._buildTrailBuffer();
+    if (trailVCount > 0) {
+      gl.useProgram(this.trailProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.trailProg, 'uVP'), false, vp);
+      gl.uniform1f(gl.getUniformLocation(this.trailProg, 'uTime'), this.time);
+      gl.bindVertexArray(this.trailVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trPos.subarray(0, trailVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trUVBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trUV.subarray(0, trailVCount * 2));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trColABuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trColA.subarray(0, trailVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trColBBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trColB.subarray(0, trailVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.trAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.trAlp.subarray(0, trailVCount));
+      gl.drawArrays(gl.TRIANGLES, 0, trailVCount);
+    }
+
+    const ringVCount = this._buildRingBuffer();
+    if (ringVCount > 0) {
+      gl.useProgram(this.ringProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.ringProg, 'uVP'), false, vp);
+      gl.bindVertexArray(this.rgVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rgPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rgPos.subarray(0, ringVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rgColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rgCol.subarray(0, ringVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.rgAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rgAlp.subarray(0, ringVCount));
+      gl.drawArrays(gl.TRIANGLES, 0, ringVCount);
+    }
+
+    const ltVCount = this._buildLightningBuffer();
+    if (ltVCount > 0) {
+      gl.useProgram(this.vfxLineProg);
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.vfxLineProg, 'uVP'), false, vp);
+      gl.bindVertexArray(this.ltVAO);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ltPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ltPos.subarray(0, ltVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ltColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ltCol.subarray(0, ltVCount * 3));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.ltAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ltAlp.subarray(0, ltVCount));
+      gl.drawArrays(gl.LINES, 0, ltVCount);
+    }
+
     gl.bindBuffer(gl.ARRAY_BUFFER, this.rainBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rainVerts);
     gl.useProgram(this.rainProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.rainProg, 'uVP'), false, vp);
@@ -4763,7 +6035,6 @@ class ForestGameRenderer {
     gl.bindVertexArray(this.rainVAO);
     gl.drawArrays(gl.LINES, 0, Math.min(this.maxRain, qual.rainCount) * 2);
 
-    // Low mist wisps & dynamic jump/footstep particles
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pPosBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partPos);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pColBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partCol);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pAlpBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.partAlpha);
@@ -4774,7 +6045,7 @@ class ForestGameRenderer {
     gl.drawArrays(gl.POINTS, 0, this.maxParts);
     gl.depthMask(true); gl.disable(gl.BLEND);
 
-    // 2-Level Wide Separable HDR Bloom
+    // 5. 2-Level Wide Separable HDR Bloom
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.quadVAO);
     if (qual.bloom) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloom1A.fbo);
@@ -4790,7 +6061,7 @@ class ForestGameRenderer {
       this._blurPass(this.bloom2B, this.bloom2A, 0.0, 2.2 / this.bloom2A.h);
     }
 
-    // Final composite with SSAO, wide bloom, ACES tone mapping, chromatic aberration & night film grain
+    // 6. Final composite
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.width, this.height);
     gl.useProgram(this.compProg);
@@ -4811,6 +6082,7 @@ class ForestGameRenderer {
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uTime'), this.time);
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uNear'), near);
     gl.uniform1f(gl.getUniformLocation(this.compProg, 'uFar'), far);
+    gl.uniform1f(gl.getUniformLocation(this.compProg, 'uImpactFlash'), impactFlash);
     gl.uniform2f(gl.getUniformLocation(this.compProg, 'uInvRes'), 1 / this.width, 1 / this.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
@@ -4819,8 +6091,9 @@ class ForestGameRenderer {
 
 
 // === audio.js ===
-// Procedural Web Audio API midnight rain + low wind + wet footsteps + soaring jump foley.
-// Zero external audio assets; unarmed (no sword).
+// Procedural Web Audio API: oppressive midnight rain & wind + wet footsteps + soaring jump foley
+// + katana metallic draw/sheathe, razor slashes, steel clashes, thunder Perfect Parry, dash & awakening.
+// Zero external audio assets.
 class ForestAudio {
   constructor() {
     this.ctx = null;
@@ -4838,7 +6111,7 @@ class ForestAudio {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.58 : 0.0;
+    this.master.gain.value = this.enabled ? 0.60 : 0.0;
     this.master.connect(this.ctx.destination);
 
     const len = this.ctx.sampleRate * 2;
@@ -4853,27 +6126,33 @@ class ForestAudio {
       data[i] = (b0 + b1 + b2 + w * 0.08) * 0.55;
     }
 
-    // Deep midnight wind
+    // Oppressive low midnight wind drone
     const wind = this.ctx.createBufferSource();
     wind.buffer = this.noiseBuf; wind.loop = true;
     const wbp = this.ctx.createBiquadFilter();
-    wbp.type = 'bandpass'; wbp.frequency.value = 260; wbp.Q.value = 0.85;
-    const wg = this.ctx.createGain(); wg.gain.value = 0.24;
+    wbp.type = 'bandpass'; wbp.frequency.value = 210; wbp.Q.value = 1.05;
+    const wg = this.ctx.createGain(); wg.gain.value = 0.25;
     wind.connect(wbp); wbp.connect(wg); wg.connect(this.master); wind.start();
 
-    // Gentle steady midnight rain patter
+    // Cold steady rain patter
     const rain = this.ctx.createBufferSource();
     rain.buffer = this.noiseBuf; rain.loop = true;
     const rhp = this.ctx.createBiquadFilter();
-    rhp.type = 'highpass'; rhp.frequency.value = 1600;
-    const rg = this.ctx.createGain(); rg.gain.value = 0.14;
+    rhp.type = 'highpass'; rhp.frequency.value = 1750;
+    const rg = this.ctx.createGain(); rg.gain.value = 0.12;
     rain.connect(rhp); rhp.connect(rg); rg.connect(this.master); rain.start();
+
+    // Subtle ominous Mugen sub-rumble
+    const sub = this.ctx.createOscillator();
+    sub.type = 'sine'; sub.frequency.value = 44;
+    const sg = this.ctx.createGain(); sg.gain.value = 0.04;
+    sub.connect(sg); sg.connect(this.master); sub.start();
   }
 
   toggle() {
     this.enabled = !this.enabled;
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.enabled ? 0.58 : 0.0, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(this.enabled ? 0.60 : 0.0, this.ctx.currentTime, 0.05);
     }
     return this.enabled;
   }
@@ -4888,7 +6167,7 @@ class ForestAudio {
     lp.frequency.setValueAtTime(sprint ? 680 : 460, now);
     lp.frequency.exponentialRampToValueAtTime(120, now + 0.09);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(sprint ? 0.36 : 0.22, now);
+    g.gain.setValueAtTime(sprint ? 0.34 : 0.20, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     src.connect(lp); lp.connect(g); g.connect(this.master);
     src.start(now, Math.random() * 1.2, 0.13);
@@ -4905,7 +6184,7 @@ class ForestAudio {
     bp.frequency.exponentialRampToValueAtTime(isDouble ? 1450 : 760, now + 0.20);
     bp.Q.value = 1.4;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(isDouble ? 0.40 : 0.30, now);
+    g.gain.setValueAtTime(isDouble ? 0.38 : 0.28, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     src.connect(bp); bp.connect(g); g.connect(this.master);
     src.start(now, Math.random(), 0.25);
@@ -4918,31 +6197,325 @@ class ForestAudio {
     osc.frequency.setValueAtTime(115, now);
     osc.frequency.exponentialRampToValueAtTime(36, now + 0.15);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.34 * strength, now);
+    g.gain.setValueAtTime(0.32 * strength, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
     osc.connect(g); g.connect(this.master);
     osc.start(now); osc.stop(now + 0.18);
     this.playStep(true);
   }
+
+  playDraw(isDrawing = true) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    if (isDrawing) {
+      // Metallic resonant steel "SHING!"
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1800, now);
+      bp.frequency.exponentialRampToValueAtTime(6200, now + 0.22);
+      bp.Q.value = 4.5;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.30, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(now, Math.random(), 0.30);
+
+      for (const f of [2680, 4120]) {
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f * 0.88, now);
+        osc.frequency.exponentialRampToValueAtTime(f, now + 0.16);
+        const og = this.ctx.createGain();
+        og.gain.setValueAtTime(0.065, now);
+        og.gain.exponentialRampToValueAtTime(0.0008, now + 0.32);
+        osc.connect(og); og.connect(this.master);
+        osc.start(now); osc.stop(now + 0.34);
+      }
+    } else {
+      // Crisp lacquered scabbard click "CLACK"
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.06);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + 0.09);
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.setValueAtTime(3400, now);
+      bp.frequency.exponentialRampToValueAtTime(1400, now + 0.14);
+      bp.Q.value = 3.0;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.18, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      src.connect(bp); bp.connect(ng); ng.connect(this.master);
+      src.start(now, Math.random(), 0.18);
+    }
+  }
+
+  playSlash(comboStep = 1, heavy = false) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const dur = heavy ? 0.24 : 0.15;
+    const pitch = 1.0 + (comboStep % 4) * 0.12;
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime((heavy ? 1850 : 2400) * pitch, now);
+    bp.frequency.exponentialRampToValueAtTime(heavy ? 380 : 620, now + dur);
+    bp.Q.value = heavy ? 1.8 : 2.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(heavy ? 0.48 : 0.34, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.start(now, Math.random(), dur + 0.02);
+
+    // Subtle razor steel whistle
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime((heavy ? 2400 : 3200) * pitch, now);
+    osc.frequency.exponentialRampToValueAtTime(heavy ? 900 : 1400, now + dur * 0.85);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(heavy ? 0.06 : 0.035, now);
+    og.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+    osc.connect(og); og.connect(this.master);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  }
+
+  playClash(isPerfectParry = false) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const partials = isPerfectParry ? [1380, 2320, 3740, 5180] : [1180, 2140, 3360];
+    const ringDur = isPerfectParry ? 0.62 : 0.32;
+    for (let i = 0; i < partials.length; i++) {
+      const osc = this.ctx.createOscillator();
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(partials[i] * (0.98 + Math.random() * 0.04), now);
+      osc.frequency.exponentialRampToValueAtTime(partials[i] * 0.94, now + ringDur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime((isPerfectParry ? 0.14 : 0.09) / (i * 0.45 + 1), now);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + ringDur);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + ringDur + 0.02);
+    }
+
+    // Metallic spark burst
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 3200;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(isPerfectParry ? 0.44 : 0.24, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    src.connect(hp); hp.connect(ng); ng.connect(this.master);
+    src.start(now, Math.random(), 0.15);
+
+    if (isPerfectParry) {
+      // Anime thunder sub-drop!
+      const sub = this.ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(160, now);
+      sub.frequency.exponentialRampToValueAtTime(34, now + 0.34);
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.55, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      sub.connect(sg); sg.connect(this.master);
+      sub.start(now); sub.stop(now + 0.38);
+    }
+  }
+
+  playBlock() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.09);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(g); g.connect(this.master);
+    osc.start(now); osc.stop(now + 0.12);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 2800; bp.Q.value = 2.0;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.18, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    src.connect(bp); bp.connect(ng); ng.connect(this.master);
+    src.start(now, Math.random(), 0.09);
+  }
+
+  playHit(heavy = false) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(heavy ? 140 : 120, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + (heavy ? 0.22 : 0.12));
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(heavy ? 0.50 : 0.34, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.24 : 0.14));
+    sub.connect(sg); sg.connect(this.master);
+    sub.start(now); sub.stop(now + 0.26);
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(heavy ? 1600 : 2100, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.12);
+    bp.Q.value = 1.4;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(heavy ? 0.42 : 0.28, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    src.connect(bp); bp.connect(ng); ng.connect(this.master);
+    src.start(now, Math.random(), 0.14);
+  }
+
+  playDash() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(4200, now);
+    bp.frequency.exponentialRampToValueAtTime(460, now + 0.16);
+    bp.Q.value = 2.0;
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.36, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    src.connect(bp); bp.connect(ng); ng.connect(this.master);
+    src.start(now, Math.random(), 0.19);
+
+    const zap = this.ctx.createOscillator();
+    zap.type = 'sawtooth';
+    zap.frequency.setValueAtTime(1100, now);
+    zap.frequency.exponentialRampToValueAtTime(180, now + 0.09);
+    const zg = this.ctx.createGain();
+    zg.gain.setValueAtTime(0.08, now);
+    zg.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+    zap.connect(zg); zg.connect(this.master);
+    zap.start(now); zap.stop(now + 0.11);
+  }
+
+  playAwaken() {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    // Thunderclap burst
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(3400, now);
+    lp.frequency.exponentialRampToValueAtTime(140, now + 0.95);
+    const ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.55, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+    src.connect(lp); lp.connect(ng); ng.connect(this.master);
+    src.start(now, 0, 1.02);
+
+    // Rising golden-electric power chord
+    for (const f of [110, 165, 220, 330]) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 0.72, now);
+      osc.frequency.exponentialRampToValueAtTime(f, now + 0.45);
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = 'lowpass'; flt.frequency.value = 1200;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.06, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + 1.05);
+      osc.connect(flt); flt.connect(g); g.connect(this.master);
+      osc.start(now); osc.stop(now + 1.1);
+    }
+  }
 }
 
 
 // === game.js ===
-// Unarmed Samurai-Jack-style pitch-black midnight forest game controller.
-// Features soaring "Jump Good" physics, double-jump, sprint, walkable mossy boulders/logs,
-// giant full moon backdrop framing, rain ripples, and crisp silver chiaroscuro lighting.
+// MugeN (無限) Pitch-Black Midnight Sword PvP Controller.
+// Fast-paced katana combat with sheathe/draw (Iaido), 4-hit combo sequences & 3D GPU blade trails,
+// Blocking & Perfect Parrying, Blade Clashes, Flash-Step Dash, Chase lunge, Target Lock-On,
+// 3 Sword Skills + Awakening, eerie Witch-Hat Rival AI, and full multi-touch mobile controls.
+
+
+
+
+
+
+
+const SLASH_META = {
+  m1_1:     { dur: 0.30, hit0: 0.26, hit1: 0.62, dmg: 11, range: 2.95, kb: 2.4, heavy: false, lunge: 4.4 },
+  m1_2:     { dur: 0.29, hit0: 0.24, hit1: 0.60, dmg: 12, range: 3.05, kb: 2.8, heavy: false, lunge: 4.8 },
+  m1_3:     { dur: 0.38, hit0: 0.30, hit1: 0.68, dmg: 15, range: 3.25, kb: 3.8, heavy: true,  lunge: 5.8 },
+  m1_4:     { dur: 0.42, hit0: 0.28, hit1: 0.66, dmg: 20, range: 3.55, kb: 8.4, heavy: true,  lunge: 7.4 },
+  iaido:    { dur: 0.46, hit0: 0.30, hit1: 0.62, dmg: 24, range: 4.65, kb: 7.2, heavy: true,  lunge: 15.0 },
+  crescent: { dur: 0.56, hit0: 0.22, hit1: 0.78, dmg: 26, range: 3.65, kb: 5.5, heavy: true,  lunge: 6.2, launch: 7.8 },
+  flurry:   { dur: 0.74, hit0: 0.10, hit1: 0.90, dmg: 7,  range: 3.35, kb: 1.9, heavy: false, lunge: 6.5, multi: 5 },
+};
+
+const SKILL_CD = [5.0, 6.5, 8.5];
+const P_TRAIL_A = [1.05, 0.68, 0.12];   // Blazing Mugen Gold
+const P_TRAIL_B = [0.22, 0.88, 1.15];   // Electric Lightning Cyan
+const P_AWK_A   = [1.35, 0.90, 0.20];
+const P_AWK_B   = [0.40, 1.05, 1.45];
+const R_TRAIL_A = [0.95, 0.14, 0.30];   // Rival Crimson
+const R_TRAIL_B = [0.82, 0.90, 1.05];   // Ghost Silver
 function bootGame(opts = {}) {
   const canvas = document.getElementById('gameCanvas');
   const errEl = document.getElementById('errBox');
   const hudState = document.getElementById('hudState');
   const hudFps = document.getElementById('hudFps');
+  const hudStreak = document.getElementById('hudStreak');
+  const calloutEl = document.getElementById('callout');
+  const pHpFill = document.getElementById('pHpFill');
+  const pGuardFill = document.getElementById('pGuardFill');
+  const pParryFill = document.getElementById('pParryFill');
+  const pAwkFill = document.getElementById('pAwkFill');
+  const rHpFill = document.getElementById('rHpFill');
+  const rHud = document.getElementById('rivalHud');
+  const joyZone = document.getElementById('joyZone');
+  const joyBase = document.getElementById('joyBase');
+  const joyKnob = document.getElementById('joyKnob');
+  const mobileControls = document.getElementById('mobileControls');
+  const btnJump = document.getElementById('btnJump');
+  const jumpSub = document.getElementById('jumpSub');
+  const btnSprint = document.getElementById('btnSprint');
+  const btnM1 = document.getElementById('btnM1');
+  const btnBlock = document.getElementById('btnBlock');
+  const btnDash = document.getElementById('btnDash');
+  const btnChase = document.getElementById('btnChase');
+  const btnSheathe = document.getElementById('btnSheathe');
+  const btnLock = document.getElementById('btnLock');
+  const btnTouch = document.getElementById('btnTouch');
+  const btnPvp = document.getElementById('btnPvp');
+  const btnGear = document.getElementById('btnGear');
+  const topSettings = document.getElementById('topSettings');
 
-  let renderer, forest, fig, animator, audio;
+  let renderer, forest, fig, rivalFig, animator, rivalAnim, audio;
   try {
     forest = createDarkForest();
-    fig = createBodyKun('reference'); // 32 unarmed parts — zero sword
+    fig = attachSwordRig(createBodyKun('reference'), { isRival: false, startSheathed: false });
+    rivalFig = attachSwordRig(createBodyKun('reference'), { isRival: true, startSheathed: false });
     animator = new BodyKunAnimator(fig);
+    rivalAnim = new BodyKunAnimator(rivalFig);
     renderer = new ForestGameRenderer(canvas, forest, fig);
+    renderer.uploadFigure(rivalFig);
     audio = new ForestAudio();
   } catch (e) {
     if (errEl) { errEl.textContent = e && e.stack ? e.stack : String(e); errEl.style.display = 'block'; }
@@ -4950,33 +6523,59 @@ function bootGame(opts = {}) {
     return;
   }
 
+  const isTouchDevice = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+    || 'ontouchstart' in window
+    || navigator.maxTouchPoints > 0;
+
   const spawnZ = 4.6;
   const spawnX = trailX(spawnZ);
   const player = {
-    x: spawnX,
-    y: groundHeight(spawnX, spawnZ),
-    z: spawnZ,
-    vx: 0, vy: 0, vz: 0,
-    facingYaw: Math.PI,
-    grounded: true,
-    coyote: 0.13,
-    jumpBuf: 0,
-    jumpsLeft: 2,
-    finish: 'gray',
+    x: spawnX, y: groundHeight(spawnX, spawnZ), z: spawnZ,
+    vx: 0, vy: 0, vz: 0, facingYaw: Math.PI,
+    grounded: true, coyote: 0.13, jumpBuf: 0, jumpsLeft: 2, finish: 'gray',
+    hp: 100, blockMeter: 100, parryMeter: 100, awaken: 42, awakenedT: 0, awakenAnimT: 0,
+    sheathed: false, drawT: 0,
+    action: null, actionElapsed: 0, actionDur: 0, hitTicksDone: 0,
+    comboStep: 0, comboWin: 0, m1Queued: false,
+    blocking: false, parryWin: 0, parryFlash: 0, staggerT: 0,
+    dashT: 0, dashCD: 0, chaseCD: 0, cds: [0, 0, 0],
+    lockOn: false, streak: 0,
+    prevBlade: null,
   };
 
-  // Slight upward heroic camera framing the giant silver full moon between crooked black canopy arches!
+  const rivalStartZ = spawnZ - 5.2;
+  const rivalStartX = trailX(rivalStartZ) + 0.35;
+  const rival = {
+    x: rivalStartX, y: groundHeight(rivalStartX, rivalStartZ), z: rivalStartZ,
+    vx: 0, vy: 0, vz: 0, facingYaw: 0,
+    grounded: true, visible: true, hp: 100, maxHp: 100,
+    sheathed: false, drawT: 0,
+    action: null, actionElapsed: 0, actionDur: 0, hitTicksDone: 0,
+    telegraphT: 0, telegraphDur: 0, queuedAction: null,
+    blocking: false, blockTimer: 0, parryFlash: 0, staggerT: 0,
+    dashT: 0, aiTimer: 1.0, strafeSign: 1, comboLeft: 0, respawnT: 0,
+    prevBlade: null,
+  };
+
   const cam = {
-    yaw: 0.08,
-    pitch: -0.05,
-    dist: 4.05,
-    fov: 48,
-    pos: [spawnX + 0.55, player.y + 1.48, spawnZ + 3.95],
-    target: [spawnX + 0.25, player.y + 1.55, spawnZ - 3.2],
+    yaw: 0.24, pitch: 0.04, dist: 3.85, fov: 49,
+    pos: [spawnX + 0.92, player.y + 1.48, spawnZ + 3.15],
+    target: [spawnX + 0.15, player.y + 1.24, spawnZ - 2.6],
   };
 
-  const keys = new Set();
-  let dragging = false, lastX = 0, lastY = 0;
+  let pvpActive = true;
+  let hitStopT = 0, shakeAmt = 0, impactFlash = 0;
+  let fxLightPos = [spawnX, player.y + 1.4, spawnZ - 1.2];
+  let fxLightCol = [0.65, 0.50, 0.20];
+  let calloutT = 0;
+  let touchHudOn = opts.forceTouchHud !== undefined ? !!opts.forceTouchHud : (isTouchDevice || window.innerWidth <= 640);
+
+  function showCallout(text, tone = 'gold', dur = 1.05) {
+    if (!calloutEl) return;
+    calloutEl.textContent = text;
+    calloutEl.className = `show tone-${tone}`;
+    calloutT = dur;
+  }
 
   function setFinish(fin) {
     player.finish = fin;
@@ -4989,10 +6588,224 @@ function bootGame(opts = {}) {
     resize();
     document.querySelectorAll('[data-qual]').forEach((b) => b.classList.toggle('active', b.dataset.qual === q));
   }
+  function setTouchHud(on) {
+    touchHudOn = !!on;
+    if (mobileControls) mobileControls.classList.toggle('visible', touchHudOn);
+    if (btnTouch) btnTouch.classList.toggle('active', touchHudOn);
+    document.body.classList.toggle('touch-active', touchHudOn);
+  }
+  function setPvp(on) {
+    pvpActive = !!on;
+    if (btnPvp) {
+      btnPvp.classList.toggle('active', pvpActive);
+      btnPvp.textContent = pvpActive ? 'PvP' : 'Calm';
+    }
+    if (!pvpActive) {
+      rival.telegraphT = 0; rival.action = null; rival.blocking = false;
+    }
+  }
+
+  function resetRival(dist = 5.4) {
+    const rz = clamp(player.z - dist, forest.colliders.bounds.minZ + 2, forest.colliders.bounds.maxZ - 2);
+    const rx = trailX(rz) + (Math.random() - 0.5) * 0.8;
+    rival.x = rx; rival.z = rz; rival.y = groundHeight(rx, rz);
+    rival.vx = 0; rival.vy = 0; rival.vz = 0; rival.grounded = true;
+    rival.hp = rival.maxHp; rival.visible = true; rival.respawnT = 0;
+    rival.action = null; rival.telegraphT = 0; rival.blocking = false; rival.staggerT = 0;
+    rival.aiTimer = 0.85; rival.comboLeft = 0; rival.prevBlade = null;
+    renderer.breakTrail('rival');
+    renderer.spawnRing([rx, rival.y + 0.9, rz], [0, 1, 0], 0.25, 2.2, [0.85, 0.16, 0.34], 0.42);
+    renderer.spawnBurst(rx, rival.y + 0.9, rz, 18, [0.88, 0.22, 0.42], 2.6, 0.09);
+  }
+
   function resetPlayer() {
     player.x = spawnX; player.z = spawnZ; player.y = groundHeight(spawnX, spawnZ);
     player.vx = 0; player.vy = 0; player.vz = 0; player.facingYaw = Math.PI;
-    player.grounded = true; player.jumpsLeft = 2; cam.yaw = 0.08; cam.pitch = -0.05;
+    player.grounded = true; player.jumpsLeft = 2;
+    player.hp = 100; player.blockMeter = 100; player.parryMeter = 100; player.awaken = 42; player.awakenedT = 0;
+    player.action = null; player.blocking = false; player.staggerT = 0; player.sheathed = false;
+    player.cds = [0, 0, 0]; player.dashCD = 0; player.chaseCD = 0; player.prevBlade = null;
+    fig.setSheathed(false, 0);
+    renderer.breakTrail('player');
+    cam.yaw = 0.24; cam.pitch = 0.04;
+    touchSprint = false;
+    if (btnSprint) btnSprint.classList.remove('active');
+    resetRival(5.2);
+  }
+
+  // ---- Combat Actions ----
+  function distToRival() { return Math.hypot(rival.x - player.x, rival.z - player.z); }
+  function faceToward(ent, tx, tz) { ent.facingYaw = Math.atan2(tx - ent.x, tz - ent.z); }
+
+  function toggleSheathe() {
+    if (player.action || player.staggerT > 0) return;
+    player.sheathed = !player.sheathed;
+    player.drawT = 0.30;
+    audio.playDraw(!player.sheathed);
+    renderer.breakTrail('player');
+    if (btnSheathe) btnSheathe.classList.toggle('active', player.sheathed);
+    if (!player.sheathed) {
+      showCallout('BLADE DRAWN', 'cyan', 0.65);
+      renderer.spawnRing([player.x, player.y + 1.15, player.z], [0, 1, 0], 0.18, 1.35, [0.35, 0.90, 1.0], 0.24);
+    } else {
+      showCallout('SHEATHED', 'silver', 0.65);
+    }
+  }
+
+  function startPlayerAction(actName) {
+    const meta = SLASH_META[actName];
+    if (!meta || player.staggerT > 0) return;
+    if (player.sheathed) {
+      player.sheathed = false;
+      player.drawT = 0.20;
+      fig.setSheathed(false, 0);
+      audio.playDraw(true);
+      if (btnSheathe) btnSheathe.classList.remove('active');
+    }
+    player.blocking = false;
+    player.action = actName;
+    player.actionElapsed = 0;
+    player.actionDur = meta.dur * (player.awakenedT > 0 ? 0.84 : 1.0);
+    player.hitTicksDone = 0;
+    player.m1Queued = false;
+    player.prevBlade = null;
+    renderer.breakTrail('player');
+
+    // Soft target magnetism when rival is within duel range
+    const d = distToRival();
+    if (rival.visible && d < 6.0) faceToward(player, rival.x, rival.z);
+    const sinF = Math.sin(player.facingYaw), cosF = Math.cos(player.facingYaw);
+    player.vx = sinF * meta.lunge;
+    player.vz = cosF * meta.lunge;
+    if (actName === 'iaido') {
+      renderer.spawnLightning([player.x, player.y + 1.1, player.z], [player.x + sinF * 3.8, player.y + 1.1, player.z + cosF * 3.8], P_TRAIL_A, 0.22, 0.35);
+      renderer.spawnRing([player.x, player.y + 1.0, player.z], [sinF, 0, cosF], 0.25, 1.9, P_TRAIL_B, 0.26);
+      audio.playDash();
+    } else if (actName === 'crescent') {
+      player.vy = Math.max(player.vy, 5.2);
+      player.grounded = false;
+    }
+    audio.playSlash(player.comboStep, meta.heavy);
+  }
+
+  function triggerM1() {
+    if (player.staggerT > 0) return;
+    if (player.action) {
+      if (player.action.startsWith('m1_') && player.actionElapsed / player.actionDur > 0.36) {
+        player.m1Queued = true;
+      }
+      return;
+    }
+    player.comboStep = player.comboWin > 0 ? (player.comboStep % 4) + 1 : 1;
+    player.comboWin = 0.85;
+    startPlayerAction(`m1_${player.comboStep}`);
+  }
+
+  function triggerSkill(idx) {
+    if (player.staggerT > 0 || player.cds[idx] > 0) return;
+    if (player.action && player.actionElapsed / player.actionDur < 0.55) return;
+    const names = ['iaido', 'crescent', 'flurry'];
+    const labels = ['IAIDO FLASH', 'CRESCENT CLEAVE', 'TEMPEST FLURRY'];
+    player.cds[idx] = SKILL_CD[idx] * (player.awakenedT > 0 ? 0.65 : 1.0);
+    showCallout(labels[idx], idx === 0 ? 'gold' : 'cyan', 0.85);
+    startPlayerAction(names[idx]);
+  }
+
+  function triggerAwaken() {
+    if (player.awaken < 100 && player.awakenedT <= 0) {
+      showCallout(`無限 ${Math.round(player.awaken)}%`, 'silver', 0.65);
+      return;
+    }
+    if (player.awakenedT > 0) return;
+    player.awaken = 100;
+    player.awakenedT = 12.0;
+    player.awakenAnimT = 0.55;
+    player.hp = Math.min(100, player.hp + 25);
+    impactFlash = 0.85; shakeAmt = 0.36; hitStopT = 0.08;
+    audio.playAwaken();
+    showCallout('AWAKENED 無限', 'gold', 1.45);
+    const p = [player.x, player.y + 1.15, player.z];
+    renderer.spawnRing(p, [0, 1, 0], 0.3, 4.8, P_AWK_A, 0.52);
+    renderer.spawnRing(p, [1, 0.4, 0], 0.3, 3.6, P_AWK_B, 0.44);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      renderer.spawnLightning(p, [p[0] + Math.cos(a) * 3.8, p[1] + 2.8, p[2] + Math.sin(a) * 3.8], i % 2 ? P_AWK_B : P_AWK_A, 0.34, 0.45);
+    }
+    fxLightPos = p; fxLightCol = [3.6, 2.5, 0.8];
+  }
+
+  function triggerDash() {
+    if (player.dashCD > 0 || player.staggerT > 0) return;
+    const p0 = [player.x, player.y + 1.0, player.z];
+    const dir = getDesiredMoveDir();
+    const dx = dir.len > 0.1 ? dir.mx : Math.sin(player.facingYaw);
+    const dz = dir.len > 0.1 ? dir.mz : Math.cos(player.facingYaw);
+    player.vx = dx * 19.5;
+    player.vz = dz * 19.5;
+    player.dashT = 0.20;
+    player.dashCD = 0.95;
+    player.action = null;
+    audio.playDash();
+    renderer.spawnLightning(p0, [p0[0] + dx * 3.4, p0[1], p0[2] + dz * 3.4], player.awakenedT > 0 ? P_AWK_A : P_TRAIL_B, 0.22, 0.32);
+    renderer.spawnBurst(p0[0], p0[1], p0[2], 12, P_TRAIL_B, 2.8, 0.08);
+    fxLightPos = p0; fxLightCol = [0.6, 2.2, 3.0];
+  }
+
+  function triggerChase() {
+    if (player.chaseCD > 0 || !rival.visible || player.staggerT > 0) return;
+    faceToward(player, rival.x, rival.z);
+    const d = distToRival();
+    if (d > 1.8) {
+      const p0 = [player.x, player.y + 1.1, player.z];
+      const jumpD = Math.min(d - 1.5, 7.5);
+      const nx = (rival.x - player.x) / d, nz = (rival.z - player.z) / d;
+      player.x += nx * jumpD; player.z += nz * jumpD;
+      player.y = groundHeight(player.x, player.z);
+      renderer.spawnLightning(p0, [player.x, player.y + 1.1, player.z], P_TRAIL_A, 0.24, 0.42);
+      renderer.spawnRing([player.x, player.y + 1.0, player.z], [nx, 0, nz], 0.2, 2.0, P_TRAIL_B, 0.24);
+      audio.playDash();
+    }
+    player.chaseCD = 3.2;
+    showCallout('CHASE!', 'cyan', 0.6);
+    triggerM1();
+  }
+
+  function pressBlock() {
+    if (player.staggerT > 0 || player.action) return;
+    if (player.sheathed) {
+      player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
+      if (btnSheathe) btnSheathe.classList.remove('active');
+    }
+    player.blocking = true;
+    if (player.parryMeter >= 20) {
+      player.parryWin = 0.24;
+      player.parryMeter = Math.max(0, player.parryMeter - 14);
+    }
+  }
+  function releaseBlock() { player.blocking = false; }
+
+  // ---- Input Handling (Keyboard + Mouse + Full Multi-Touch Per-pointerId) ----
+  const keys = new Set();
+  const blockPointers = new Set();
+  const m1Pointers = new Set();
+  const jumpPointers = new Set();
+  const lookPointers = new Map();
+  let joyPointerId = null, joyX = 0, joyY = 0;
+  let touchSprint = false;
+  let prevPinchDist = 0;
+  let mouseMovedDist = 0;
+
+  function getDesiredMoveDir() {
+    const fwdKey = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
+    const strKey = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    const fwdIn = clamp(fwdKey - joyY, -1, 1);
+    const strIn = clamp(strKey + joyX, -1, 1);
+    const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
+    let mx = -sinY * fwdIn + cosY * strIn;
+    let mz = -cosY * fwdIn - sinY * strIn;
+    const len = Math.hypot(mx, mz);
+    if (len > 0.001) { mx /= len; mz /= len; }
+    return { mx, mz, len: Math.min(1, Math.hypot(fwdIn, strIn)) };
   }
 
   window.addEventListener('keydown', (e) => {
@@ -5001,11 +6814,16 @@ function bootGame(opts = {}) {
     if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
     if (!keys.has(k)) {
       if (k === ' ') player.jumpBuf = 0.14;
+      if (k === 'e') toggleSheathe();
+      if (k === 'f') pressBlock();
+      if (k === 'q') triggerDash();
+      if (k === 'c') triggerChase();
+      if (k === 't') { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); }
+      if (k === '1') triggerSkill(0);
+      if (k === '2') triggerSkill(1);
+      if (k === '3') triggerSkill(2);
+      if (k === 'g') triggerAwaken();
       if (k === 'b') setFinish(player.finish === 'gray' ? 'black' : 'gray');
-      if (k === 'g') {
-        const order = ['ultra', 'high', 'perf'];
-        setQuality(order[(order.indexOf(renderer.qualityKey) + 1) % order.length]);
-      }
       if (k === 'm') {
         const on = audio.toggle();
         const bm = document.getElementById('btnAudio'); if (bm) bm.classList.toggle('active', on);
@@ -5014,46 +6832,186 @@ function bootGame(opts = {}) {
     }
     keys.add(k);
   });
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    keys.delete(k);
+    if (k === 'f' && blockPointers.size === 0) releaseBlock();
+  });
+
+  window.addEventListener('blur', () => {
+    keys.clear(); blockPointers.clear(); m1Pointers.clear(); jumpPointers.clear(); lookPointers.clear();
+    joyPointerId = null; joyX = 0; joyY = 0;
+    if (joyKnob) joyKnob.style.transform = 'translate3d(0px,0px,0)';
+    if (joyBase) joyBase.classList.remove('active', 'sprinting');
+    releaseBlock();
+  });
 
   const overlay = document.getElementById('startOverlay');
-  canvas.addEventListener('pointerdown', (e) => {
-    audio.unlock();
-    if (overlay) overlay.classList.add('hidden');
-    dragging = true; lastX = e.clientX; lastY = e.clientY;
-    try { canvas.setPointerCapture(e.pointerId); } catch {}
-  });
   if (overlay) {
-    overlay.addEventListener('click', () => {
+    const dismiss = (e) => {
       audio.unlock();
       overlay.classList.add('hidden');
-      if (!opts.noPointerLock && canvas.requestPointerLock) {
+      if (!opts.noPointerLock && !isTouchDevice && e.pointerType !== 'touch' && canvas.requestPointerLock) {
         try { canvas.requestPointerLock(); } catch {}
       }
-    });
+    };
+    overlay.addEventListener('click', dismiss);
   }
-  window.addEventListener('pointerup', () => { dragging = false; });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    audio.unlock();
+    if (overlay) overlay.classList.add('hidden');
+    if (document.pointerLockElement === canvas && e.pointerType === 'mouse') {
+      if (e.button === 0) triggerM1();
+      if (e.button === 2) pressBlock();
+      return;
+    }
+    if (e.pointerType === 'mouse' && e.button === 2) { pressBlock(); return; }
+    mouseMovedDist = 0;
+    lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (lookPointers.size === 2) {
+      const pts = [...lookPointers.values()];
+      prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    }
+  });
   window.addEventListener('pointermove', (e) => {
     if (document.pointerLockElement === canvas) {
       cam.yaw -= e.movementX * 0.0032;
       cam.pitch = clamp(cam.pitch + e.movementY * 0.0026, -0.38, 0.72);
-    } else if (dragging) {
-      const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
-      cam.yaw -= dx * 0.0065;
-      cam.pitch = clamp(cam.pitch + dy * 0.0052, -0.38, 0.72);
+    } else if (lookPointers.has(e.pointerId)) {
+      if (lookPointers.size === 1) {
+        const prev = lookPointers.get(e.pointerId);
+        const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        mouseMovedDist += Math.hypot(dx, dy);
+        prev.x = e.clientX; prev.y = e.clientY;
+        const sx = e.pointerType === 'touch' ? 0.0086 : 0.0065;
+        const sy = e.pointerType === 'touch' ? 0.0068 : 0.0052;
+        cam.yaw -= dx * sx;
+        cam.pitch = clamp(cam.pitch + dy * sy, -0.38, 0.72);
+      } else {
+        lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const pts = [...lookPointers.values()];
+        const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (prevPinchDist > 0) cam.dist = clamp(cam.dist - (curDist - prevPinchDist) * 0.015, 2.35, 8.2);
+        prevPinchDist = curDist;
+      }
     }
   });
+  const endLook = (e) => {
+    if (e.pointerType === 'mouse' && e.button === 2 && blockPointers.size === 0 && !keys.has('f')) releaseBlock();
+    if (e.pointerType === 'mouse' && e.button === 0 && lookPointers.has(e.pointerId) && mouseMovedDist < 6) triggerM1();
+    lookPointers.delete(e.pointerId);
+    if (lookPointers.size < 2) prevPinchDist = 0;
+  };
+  canvas.addEventListener('pointerup', endLook);
+  canvas.addEventListener('pointercancel', endLook);
+  window.addEventListener('pointerup', (e) => { if (lookPointers.has(e.pointerId)) endLook(e); });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     cam.dist = clamp(cam.dist + e.deltaY * 0.0035, 2.35, 8.2);
   }, { passive: false });
 
+  // Virtual Joystick (bottom-left)
+  function updateJoy(cx, cy) {
+    if (!joyBase || !joyKnob) return;
+    const rect = joyBase.getBoundingClientRect();
+    const maxR = rect.width * 0.39;
+    const dx = cx - (rect.left + rect.width * 0.5);
+    const dy = cy - (rect.top + rect.height * 0.5);
+    const dist = Math.hypot(dx, dy);
+    const clampedD = Math.min(dist, maxR);
+    const kx = dist > 0.01 ? (dx / dist) * clampedD : 0;
+    const ky = dist > 0.01 ? (dy / dist) * clampedD : 0;
+    joyKnob.style.transform = `translate3d(${kx.toFixed(1)}px, ${ky.toFixed(1)}px, 0)`;
+    const raw = Math.min(1, dist / Math.max(1, maxR));
+    if (raw < 0.10) { joyX = 0; joyY = 0; }
+    else {
+      const mag = (raw - 0.10) / 0.90;
+      joyX = (dx / dist) * mag;
+      joyY = (dy / dist) * mag;
+    }
+    joyBase.classList.toggle('sprinting', raw > 0.86 || touchSprint);
+  }
+  if (joyZone) {
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); audio.unlock();
+      if (overlay) overlay.classList.add('hidden');
+      if (joyPointerId === null) {
+        joyPointerId = e.pointerId;
+        try { joyZone.setPointerCapture(e.pointerId); } catch {}
+        if (joyBase) joyBase.classList.add('active');
+        updateJoy(e.clientX, e.clientY);
+      }
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (e.pointerId === joyPointerId) { e.preventDefault(); updateJoy(e.clientX, e.clientY); }
+    });
+    const endJoy = (e) => {
+      if (e.pointerId === joyPointerId) {
+        joyPointerId = null; joyX = 0; joyY = 0;
+        if (joyKnob) joyKnob.style.transform = 'translate3d(0px,0px,0)';
+        if (joyBase) joyBase.classList.remove('active', 'sprinting');
+      }
+    };
+    joyZone.addEventListener('pointerup', endJoy);
+    joyZone.addEventListener('pointercancel', endJoy);
+    joyZone.addEventListener('lostpointercapture', endJoy);
+  }
+
+  // Mobile Touch Buttons
+  const bindHold = (el, set, onDown, onUp) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); audio.unlock();
+      if (overlay) overlay.classList.add('hidden');
+      set.add(e.pointerId);
+      el.classList.add('pressed');
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      onDown();
+    });
+    const up = (e) => {
+      set.delete(e.pointerId);
+      if (set.size === 0) { el.classList.remove('pressed'); if (onUp) onUp(); }
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+  };
+  bindHold(btnJump, jumpPointers, () => { player.jumpBuf = 0.14; });
+  bindHold(btnM1, m1Pointers, () => { triggerM1(); });
+  bindHold(btnBlock, blockPointers, () => { pressBlock(); }, () => { if (!keys.has('f')) releaseBlock(); });
+
+  const bindTap = (el, fn) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation(); audio.unlock();
+      if (overlay) overlay.classList.add('hidden');
+      fn();
+    });
+  };
+  bindTap(btnDash, triggerDash);
+  bindTap(btnChase, triggerChase);
+  bindTap(btnSheathe, toggleSheathe);
+  bindTap(btnLock, () => { player.lockOn = !player.lockOn; if (btnLock) btnLock.classList.toggle('active', player.lockOn); });
+  bindTap(btnSprint, () => { touchSprint = !touchSprint; if (btnSprint) btnSprint.classList.toggle('active', touchSprint); });
+
+  // Hotbar Skill Slots (both clickable on desktop & tappable on mobile!)
+  ['sk1', 'sk2', 'sk3'].forEach((id, idx) => bindTap(document.getElementById(id), () => triggerSkill(idx)));
+  bindTap(document.getElementById('skG'), triggerAwaken);
+
+  // Settings pills
   document.querySelectorAll('[data-finish]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); setFinish(b.dataset.finish); }));
   document.querySelectorAll('[data-qual]').forEach((b) => b.addEventListener('click', () => { audio.unlock(); setQuality(b.dataset.qual); }));
   const btnA = document.getElementById('btnAudio');
   if (btnA) btnA.addEventListener('click', () => { audio.unlock(); btnA.classList.toggle('active', audio.toggle()); });
   const btnR = document.getElementById('btnReset');
   if (btnR) btnR.addEventListener('click', resetPlayer);
+  if (btnTouch) btnTouch.addEventListener('click', () => setTouchHud(!touchHudOn));
+  if (btnPvp) btnPvp.addEventListener('click', () => setPvp(!pvpActive));
+  if (btnGear && topSettings) btnGear.addEventListener('click', () => topSettings.classList.toggle('open'));
 
   function resize() {
     const qual = QUALITY_PRESETS[renderer.qualityKey] || QUALITY_PRESETS.ultra;
@@ -5062,115 +7020,449 @@ function bootGame(opts = {}) {
     renderer.resize(rect.width * dpr, rect.height * dpr);
   }
   window.addEventListener('resize', resize);
-  resize();
+  if (isTouchDevice && window.innerWidth <= 500) setQuality('high');
+  else resize();
+  setTouchHud(touchHudOn);
+  setPvp(true);
 
   function sampleSupportHeight(x, z, curY) {
     let h = groundHeight(x, z);
     for (const pl of forest.colliders.platforms) {
       const dx = x - pl.x, dz = z - pl.z;
-      if (dx * dx + dz * dz < pl.r * pl.r && curY >= pl.topY - 0.55) {
-        if (pl.topY > h) h = pl.topY;
-      }
+      if (dx * dx + dz * dz < pl.r * pl.r && curY >= pl.topY - 0.55 && pl.topY > h) h = pl.topY;
     }
     return h;
   }
 
+  function applyCollisions(ent) {
+    const b = forest.colliders.bounds;
+    ent.x = clamp(ent.x, b.minX, b.maxX);
+    ent.z = clamp(ent.z, b.minZ, b.maxZ);
+    const pRad = 0.30;
+    for (const tr of forest.colliders.trunks) {
+      const dx = ent.x - tr.x, dz = ent.z - tr.z;
+      const d = Math.hypot(dx, dz), minD = tr.r + pRad;
+      if (d < minD && d > 1e-4) {
+        ent.x = tr.x + (dx / d) * minD;
+        ent.z = tr.z + (dz / d) * minD;
+      }
+    }
+  }
+
+  function resolveBladeTrail(who, ent, figObj, colA, colB, force = false) {
+    const active = force || !!ent.action || ent.drawT > 0.05;
+    if (!active) { ent.prevBlade = null; return; }
+    const cur = getBladeWorld(figObj);
+    if (ent.prevBlade) {
+      const steps = 4;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const b = [
+          lerp(ent.prevBlade.base[0], cur.base[0], t),
+          lerp(ent.prevBlade.base[1], cur.base[1], t),
+          lerp(ent.prevBlade.base[2], cur.base[2], t),
+        ];
+        const tp = [
+          lerp(ent.prevBlade.tip[0], cur.tip[0], t),
+          lerp(ent.prevBlade.tip[1], cur.tip[1], t),
+          lerp(ent.prevBlade.tip[2], cur.tip[2], t),
+        ];
+        renderer.pushTrail(who, b, tp, colA, colB, ent.action === 'iaido' ? 0.30 : 0.22, ent.action === 'm1_4' || ent.action === 'iaido' ? 2.2 : 1.75);
+      }
+    } else {
+      renderer.pushTrail(who, cur.base, cur.tip, colA, colB, 0.22, 1.75);
+    }
+    ent.prevBlade = cur;
+  }
+
+  function handlePlayerHitOnRival(meta) {
+    const d = distToRival();
+    if (!rival.visible || d > meta.range) return;
+    const mid = [(player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5 + 1.15, (player.z + rival.z) * 0.5];
+    const dirX = (rival.x - player.x) / Math.max(0.05, d);
+    const dirZ = (rival.z - player.z) / Math.max(0.05, d);
+
+    // Simultaneous blade clash!
+    if (rival.action && rival.actionElapsed / rival.actionDur > 0.15 && rival.actionElapsed / rival.actionDur < 0.72) {
+      hitStopT = 0.085; impactFlash = 0.62; shakeAmt = 0.30;
+      player.vx = -dirX * 5.0; player.vz = -dirZ * 5.0;
+      rival.vx = dirX * 5.0; rival.vz = dirZ * 5.0;
+      player.action = null; rival.action = null;
+      player.awaken = Math.min(100, player.awaken + 14);
+      audio.playClash(false);
+      showCallout('BLADE CLASH!', 'gold', 0.85);
+      renderer.spawnRing(mid, [dirX, 0, dirZ], 0.2, 2.5, P_TRAIL_A, 0.28);
+      renderer.spawnBurst(mid[0], mid[1], mid[2], 24, [1.0, 0.85, 0.35], 3.8, 0.09);
+      renderer.spawnLightning([mid[0], mid[1] - 0.6, mid[2]], [mid[0], mid[1] + 1.2, mid[2]], P_TRAIL_B, 0.22, 0.42);
+      fxLightPos = mid; fxLightCol = [3.6, 2.8, 1.0];
+      return;
+    }
+
+    if (rival.blocking && rival.staggerT <= 0 && !meta.heavy) {
+      rival.vx = dirX * 3.0; rival.vz = dirZ * 3.0;
+      audio.playBlock();
+      showCallout('GUARDED', 'silver', 0.55);
+      renderer.spawnBurst(mid[0], mid[1], mid[2], 12, [0.95, 0.78, 0.42], 2.5, 0.075);
+      fxLightPos = mid; fxLightCol = [2.2, 1.6, 0.6];
+      return;
+    }
+
+    const dmg = meta.dmg * (player.awakenedT > 0 ? 1.45 : 1.0);
+    rival.hp = Math.max(0, rival.hp - dmg);
+    rival.vx = dirX * meta.kb; rival.vz = dirZ * meta.kb;
+    if (meta.launch) { rival.vy = meta.launch; rival.grounded = false; }
+    rival.staggerT = meta.heavy ? 0.52 : 0.28;
+    rival.action = null; rival.telegraphT = 0; rival.blocking = false;
+    player.awaken = Math.min(100, player.awaken + (meta.heavy ? 14 : 9));
+    hitStopT = meta.heavy ? 0.065 : 0.032;
+    shakeAmt = meta.heavy ? 0.26 : 0.12;
+    impactFlash = meta.heavy ? 0.42 : 0.16;
+    audio.playHit(meta.heavy);
+    renderer.spawnBurst(rival.x, rival.y + 1.15, rival.z, meta.heavy ? 22 : 12, meta.heavy ? P_TRAIL_A : P_TRAIL_B, meta.heavy ? 3.8 : 2.6, 0.09);
+    renderer.spawnLightning([player.x, player.y + 1.2, player.z], [rival.x, rival.y + 1.1, rival.z], player.awakenedT > 0 ? P_AWK_A : P_TRAIL_B, 0.18, 0.28);
+    if (meta.heavy) renderer.spawnRing([rival.x, rival.y + 1.1, rival.z], [dirX, 0.3, dirZ], 0.15, 2.2, P_TRAIL_A, 0.24);
+    fxLightPos = mid; fxLightCol = meta.heavy ? [3.4, 2.2, 0.6] : [1.0, 2.4, 3.2];
+
+    if (rival.hp <= 0) {
+      rival.visible = false; rival.respawnT = 2.6;
+      player.streak++;
+      player.awaken = Math.min(100, player.awaken + 26);
+      impactFlash = 0.78; shakeAmt = 0.38;
+      showCallout(`KO!  STREAK ${player.streak}`, 'gold', 1.45);
+      renderer.spawnRing([rival.x, rival.y + 1.0, rival.z], [0, 1, 0], 0.2, 4.2, P_TRAIL_A, 0.46);
+      renderer.spawnBurst(rival.x, rival.y + 1.0, rival.z, 34, R_TRAIL_A, 4.4, 0.11);
+      audio.playClash(true);
+    }
+  }
+
+  function handleRivalHitOnPlayer(meta) {
+    const d = distToRival();
+    if (d > meta.range + 0.25 || player.dashT > 0.06) return;
+    const mid = [(player.x + rival.x) * 0.5, (player.y + rival.y) * 0.5 + 1.15, (player.z + rival.z) * 0.5];
+    const dirX = (player.x - rival.x) / Math.max(0.05, d);
+    const dirZ = (player.z - rival.z) / Math.max(0.05, d);
+
+    // PERFECT PARRY!!
+    if (player.parryWin > 0) {
+      player.parryWin = 0; player.parryFlash = 1.0; player.parryMeter = 100;
+      player.awaken = Math.min(100, player.awaken + 28);
+      rival.staggerT = 1.50; rival.action = null; rival.telegraphT = 0;
+      rival.vx = -dirX * 6.5; rival.vz = -dirZ * 6.5;
+      hitStopT = 0.11; impactFlash = 0.88; shakeAmt = 0.36;
+      audio.playClash(true);
+      showCallout('PERFECT PARRY!', 'cyan', 1.10);
+      renderer.spawnRing(mid, [dirX, 0, dirZ], 0.22, 3.6, P_TRAIL_B, 0.34);
+      renderer.spawnRing(mid, [0, 1, 0], 0.22, 2.8, P_TRAIL_A, 0.30);
+      renderer.spawnBurst(mid[0], mid[1], mid[2], 32, P_TRAIL_B, 4.6, 0.10);
+      for (let i = 0; i < 4; i++) {
+        renderer.spawnLightning(mid, [mid[0] + (Math.random() - 0.5) * 3.0, mid[1] + 0.8 + Math.random() * 1.4, mid[2] + (Math.random() - 0.5) * 3.0], i % 2 ? P_TRAIL_A : P_TRAIL_B, 0.26, 0.42);
+      }
+      fxLightPos = mid; fxLightCol = [1.4, 3.2, 4.2];
+      return;
+    }
+
+    // Blocked!
+    if (player.blocking && player.blockMeter > 8) {
+      player.blockMeter = Math.max(0, player.blockMeter - (meta.heavy ? 24 : 14));
+      player.vx = dirX * 3.6; player.vz = dirZ * 3.6;
+      hitStopT = 0.032; shakeAmt = 0.10;
+      audio.playBlock();
+      showCallout('BLOCKED', 'gold', 0.48);
+      renderer.spawnRing(mid, [dirX, 0, dirZ], 0.14, 1.3, P_TRAIL_A, 0.18);
+      renderer.spawnBurst(mid[0], mid[1], mid[2], 14, P_TRAIL_A, 2.8, 0.075);
+      fxLightPos = mid; fxLightCol = [2.8, 1.9, 0.6];
+      return;
+    }
+
+    // Clean hit on player
+    player.hp = Math.max(0, player.hp - meta.dmg * 0.72);
+    player.staggerT = 0.26; player.action = null;
+    player.vx = dirX * 3.8; player.vz = dirZ * 3.8;
+    shakeAmt = 0.22; impactFlash = 0.30;
+    audio.playHit(false);
+    renderer.spawnBurst(player.x, player.y + 1.15, player.z, 16, R_TRAIL_A, 3.0, 0.09);
+    fxLightPos = [player.x, player.y + 1.1, player.z]; fxLightCol = [3.2, 0.5, 1.0];
+    if (player.hp <= 0) {
+      player.hp = 100; player.streak = 0;
+      showCallout('DARKNESS RECLAIMS', 'red', 1.25);
+      renderer.spawnRing([player.x, player.y + 1.0, player.z], [0, 1, 0], 0.2, 3.2, R_TRAIL_A, 0.42);
+    }
+  }
+
+  function stepRivalAI(dt) {
+    if (!rival.visible) {
+      rival.respawnT -= dt;
+      if (rival.respawnT <= 0) resetRival(6.2);
+      return;
+    }
+    rival.staggerT = Math.max(0, rival.staggerT - dt);
+    rival.parryFlash = Math.max(0, rival.parryFlash - dt * 3.5);
+    rival.dashT = Math.max(0, rival.dashT - dt);
+    if (rival.blockTimer > 0) { rival.blockTimer -= dt; rival.blocking = rival.blockTimer > 0; }
+    else rival.blocking = false;
+
+    const d = distToRival();
+    if (rival.staggerT <= 0) {
+      if (rival.telegraphT > 0) {
+        faceToward(rival, player.x, player.z);
+        rival.telegraphT -= dt;
+        if (rival.telegraphT <= 0 && rival.queuedAction) {
+          const act = rival.queuedAction; rival.queuedAction = null;
+          rival.action = act; rival.actionElapsed = 0; rival.actionDur = SLASH_META[act].dur * 1.12;
+          rival.hitTicksDone = 0; rival.prevBlade = null;
+          renderer.breakTrail('rival');
+          const s = Math.sin(rival.facingYaw), c = Math.cos(rival.facingYaw);
+          rival.vx = s * SLASH_META[act].lunge * 0.9; rival.vz = c * SLASH_META[act].lunge * 0.9;
+          audio.playSlash(1, SLASH_META[act].heavy);
+        }
+      } else if (rival.action) {
+        rival.actionElapsed += dt;
+        const meta = SLASH_META[rival.action];
+        const t = rival.actionElapsed / rival.actionDur;
+        if (rival.hitTicksDone === 0 && t >= meta.hit0 && t <= meta.hit1) {
+          rival.hitTicksDone = 1;
+          handleRivalHitOnPlayer(meta);
+        }
+        if (t >= 1.0) {
+          rival.action = null;
+          if (rival.comboLeft > 0 && d < 3.6) {
+            rival.comboLeft--;
+            rival.queuedAction = rival.comboLeft === 0 ? 'm1_3' : 'm1_2';
+            rival.telegraphT = rival.telegraphDur = 0.28;
+          } else {
+            rival.aiTimer = 0.72 + Math.random() * 0.65;
+          }
+        }
+      } else if (pvpActive) {
+        faceToward(rival, player.x, player.z);
+        rival.aiTimer -= dt;
+        const toX = (player.x - rival.x) / Math.max(0.05, d);
+        const toZ = (player.z - rival.z) / Math.max(0.05, d);
+        const strX = -toZ * rival.strafeSign, strZ = toX * rival.strafeSign;
+        if (d > 3.1) {
+          rival.vx = lerp(rival.vx, toX * 4.5 + strX * 1.6, 1 - Math.exp(-9 * dt));
+          rival.vz = lerp(rival.vz, toZ * 4.5 + strZ * 1.6, 1 - Math.exp(-9 * dt));
+        } else {
+          rival.vx = lerp(rival.vx, strX * 2.8, 1 - Math.exp(-9 * dt));
+          rival.vz = lerp(rival.vz, strZ * 2.8, 1 - Math.exp(-9 * dt));
+        }
+        if (rival.aiTimer <= 0) {
+          if (d < 3.3) {
+            if (Math.random() < 0.26) { rival.blockTimer = 0.72; rival.aiTimer = 0.9; }
+            else {
+              rival.queuedAction = 'm1_1'; rival.comboLeft = Math.random() < 0.65 ? 2 : 1;
+              rival.telegraphT = rival.telegraphDur = 0.42;
+            }
+          } else if (d < 8.5 && Math.random() < 0.55) {
+            // Eerie shadow flash-step closer!
+            const p0 = [rival.x, rival.y + 1.0, rival.z];
+            rival.vx = toX * 13.5; rival.vz = toZ * 13.5; rival.dashT = 0.22; rival.aiTimer = 0.48;
+            renderer.spawnLightning(p0, [p0[0] + toX * 2.8, p0[1], p0[2] + toZ * 2.8], R_TRAIL_A, 0.20, 0.30);
+            audio.playDash();
+          } else {
+            rival.strafeSign *= -1;
+            rival.aiTimer = 0.55;
+          }
+        }
+      } else {
+        faceToward(rival, player.x, player.z);
+        rival.vx *= Math.exp(-8 * dt); rival.vz *= Math.exp(-8 * dt);
+      }
+    } else {
+      rival.vx *= Math.exp(-6 * dt); rival.vz *= Math.exp(-6 * dt);
+    }
+
+    rival.vy -= 19.2 * dt;
+    rival.x += rival.vx * dt; rival.z += rival.vz * dt; rival.y += rival.vy * dt;
+    if (!rival.action && rival.dashT <= 0) { rival.vx *= Math.exp(-3.5 * dt); rival.vz *= Math.exp(-3.5 * dt); }
+    applyCollisions(rival);
+    const rf = sampleSupportHeight(rival.x, rival.z, rival.y);
+    if (rival.y <= rf) { rival.y = rf; rival.vy = 0; rival.grounded = true; }
+
+    rivalAnim.update(dt, {
+      speed: Math.hypot(rival.vx, rival.vz), maxRun: 4.9, maxSprint: 8.4,
+      grounded: rival.grounded, vy: rival.vy, lookYawDiff: 0,
+      worldX: rival.x, worldY: rival.y, worldZ: rival.z, facingYaw: rival.facingYaw,
+      combat: {
+        sheathed: rival.sheathed, drawT: 0, action: rival.action,
+        actionT: rival.action ? rival.actionElapsed / rival.actionDur : 0,
+        blocking: rival.blocking, parryFlash: rival.parryFlash,
+        staggerT: rival.staggerT > 0 ? Math.min(1, rival.staggerT * 1.4) : 0,
+        dashT: rival.dashT > 0 ? Math.min(1, rival.dashT * 5) : 0,
+        telegraphT: rival.telegraphT > 0 ? (1 - rival.telegraphT / Math.max(0.01, rival.telegraphDur)) : 0,
+      },
+    });
+    resolveBladeTrail('rival', rival, rivalFig, R_TRAIL_A, R_TRAIL_B);
+  }
+
   function stepPhysics(dt) {
-    const fwdIn = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-    const strIn = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-    const sprinting = keys.has('shift');
-    const maxRun = 4.9, maxSprint = 8.4;
-    const targetSpd = sprinting ? maxSprint : maxRun;
+    if (calloutT > 0) {
+      calloutT -= dt;
+      if (calloutT <= 0 && calloutEl) calloutEl.className = '';
+    }
+    fxLightCol[0] *= Math.exp(-7.5 * dt);
+    fxLightCol[1] *= Math.exp(-7.5 * dt);
+    fxLightCol[2] *= Math.exp(-7.5 * dt);
+    impactFlash = Math.max(0, impactFlash - dt * 3.6);
+    shakeAmt = Math.max(0, shakeAmt - dt * 1.8);
 
-    const sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
-    let mx = -sinY * fwdIn + cosY * strIn;
-    let mz = -cosY * fwdIn - sinY * strIn;
-    const mLen = Math.hypot(mx, mz);
-    if (mLen > 0.001) { mx /= mLen; mz /= mLen; }
+    if (hitStopT > 0) {
+      hitStopT -= dt;
+      renderer.updateParticles(dt * 0.2, [player.x, player.y, player.z]);
+      return;
+    }
 
-    const accel = player.grounded ? 19.0 : 8.2;
-    player.vx = lerp(player.vx, mx * targetSpd, 1 - Math.exp(-accel * dt));
-    player.vz = lerp(player.vz, mz * targetSpd, 1 - Math.exp(-accel * dt));
+    player.drawT = Math.max(0, player.drawT - dt);
+    player.comboWin = Math.max(0, player.comboWin - dt);
+    player.parryWin = Math.max(0, player.parryWin - dt);
+    player.parryFlash = Math.max(0, player.parryFlash - dt * 3.6);
+    player.staggerT = Math.max(0, player.staggerT - dt);
+    player.dashT = Math.max(0, player.dashT - dt);
+    player.dashCD = Math.max(0, player.dashCD - dt);
+    player.chaseCD = Math.max(0, player.chaseCD - dt);
+    player.awakenAnimT = Math.max(0, player.awakenAnimT - dt);
+    for (let i = 0; i < 3; i++) player.cds[i] = Math.max(0, player.cds[i] - dt);
+    if (player.awakenedT > 0) {
+      player.awakenedT = Math.max(0, player.awakenedT - dt);
+      player.awaken = (player.awakenedT / 12.0) * 100;
+      if (Math.random() < dt * 7) {
+        renderer.spawnLightning([player.x + (Math.random()-0.5)*0.7, player.y + 0.3, player.z + (Math.random()-0.5)*0.7],
+          [player.x + (Math.random()-0.5)*0.9, player.y + 1.9, player.z + (Math.random()-0.5)*0.9], Math.random() < 0.5 ? P_AWK_A : P_AWK_B, 0.14, 0.22);
+      }
+    }
+    if (!player.blocking) player.blockMeter = Math.min(100, player.blockMeter + dt * 20);
+    player.parryMeter = Math.min(100, player.parryMeter + dt * 28);
 
-    const hSpd = Math.hypot(player.vx, player.vz);
-    if (mLen > 0.01) {
-      const wantYaw = Math.atan2(mx, mz);
-      player.facingYaw += wrapAngle(wantYaw - player.facingYaw) * (1 - Math.exp(-15 * dt));
+    // Hold M1 to keep chaining fast combos!
+    if (m1Pointers.size > 0) triggerM1();
+
+    // Sync scabbard mount smoothly during draw/sheathe
+    if (player.drawT > 0.12 && player.sheathed) fig.setSheathed(true, (1 - player.drawT / 0.30) * 0.45);
+    else fig.setSheathed(player.sheathed, 0);
+
+    // Player movement (suppressed partially during slash/dash/stagger)
+    const mv = getDesiredMoveDir();
+    const joyMag = Math.hypot(joyX, joyY);
+    const sprinting = keys.has('shift') || touchSprint || joyMag > 0.86;
+    const maxRun = 5.1, maxSprint = player.awakenedT > 0 ? 10.2 : 8.7;
+    if (!player.action && player.dashT <= 0 && player.staggerT <= 0) {
+      const spdMul = player.blocking ? 0.45 : 1.0;
+      const targetSpd = (sprinting ? maxSprint : maxRun) * mv.len * spdMul;
+      const accel = player.grounded ? 20.0 : 8.5;
+      player.vx = lerp(player.vx, mv.mx * targetSpd, 1 - Math.exp(-accel * dt));
+      player.vz = lerp(player.vz, mv.mz * targetSpd, 1 - Math.exp(-accel * dt));
+      if (mv.len > 0.05 && !player.lockOn) {
+        player.facingYaw += wrapAngle(Math.atan2(mv.mx, mv.mz) - player.facingYaw) * (1 - Math.exp(-16 * dt));
+      } else if (player.lockOn && rival.visible) {
+        player.facingYaw += wrapAngle(Math.atan2(rival.x - player.x, rival.z - player.z) - player.facingYaw) * (1 - Math.exp(-18 * dt));
+      }
+    } else if (player.action || player.staggerT > 0) {
+      player.vx *= Math.exp(-5.8 * dt);
+      player.vz *= Math.exp(-5.8 * dt);
+    }
+
+    // Active Player Attack Hit Check
+    if (player.action) {
+      player.actionElapsed += dt;
+      const meta = SLASH_META[player.action];
+      const t = player.actionElapsed / player.actionDur;
+      if (meta.multi) {
+        const expected = Math.floor(clamp((t - meta.hit0) / (meta.hit1 - meta.hit0), 0, 1) * meta.multi);
+        if (expected > player.hitTicksDone && t >= meta.hit0) {
+          player.hitTicksDone = expected;
+          audio.playSlash(expected, false);
+          handlePlayerHitOnRival(meta);
+        }
+      } else if (player.hitTicksDone === 0 && t >= meta.hit0 && t <= meta.hit1) {
+        player.hitTicksDone = 1;
+        handlePlayerHitOnRival(meta);
+      }
+      if (t >= 1.0) {
+        player.action = null;
+        if (player.m1Queued) { player.m1Queued = false; triggerM1(); }
+      }
     }
 
     if (player.grounded) { player.coyote = 0.13; player.jumpsLeft = 2; }
     else player.coyote = Math.max(0, player.coyote - dt);
     if (player.jumpBuf > 0) player.jumpBuf -= dt;
 
-    // Soaring Samurai-Jack-inspired "Jump Good" physics!
-    if (player.jumpBuf > 0 && (player.coyote > 0 || player.jumpsLeft > 0)) {
+    if (player.jumpBuf > 0 && (player.coyote > 0 || player.jumpsLeft > 0) && player.staggerT <= 0) {
       const isDouble = player.coyote <= 0;
-      player.vy = isDouble ? 7.8 : 8.4;
-      player.grounded = false;
-      player.coyote = 0; player.jumpBuf = 0;
+      player.vy = isDouble ? 7.8 : 8.5;
+      player.grounded = false; player.coyote = 0; player.jumpBuf = 0;
       player.jumpsLeft = isDouble ? 0 : 1;
       if (isDouble) {
         animator.triggerDoubleJump();
-        renderer.spawnBurst(player.x, player.y + 0.18, player.z, 20, [0.80, 0.90, 1.0], 2.7, 0.095);
+        renderer.spawnRing([player.x, player.y + 0.15, player.z], [0, 1, 0], 0.15, 1.35, P_TRAIL_B, 0.24);
+        renderer.spawnBurst(player.x, player.y + 0.18, player.z, 18, P_TRAIL_B, 2.7, 0.09);
       } else {
         renderer.spawnBurst(player.x, player.y + 0.05, player.z, 12, [0.55, 0.65, 0.78], 1.7, 0.08);
       }
       audio.playJump(isDouble);
     }
 
-    if (!keys.has(' ') && player.vy > 3.6) player.vy *= 0.90;
+    const jumpHeld = keys.has(' ') || jumpPointers.size > 0;
+    if (!jumpHeld && player.vy > 3.6) player.vy *= 0.90;
     player.vy -= 19.2 * dt;
 
-    player.x += player.vx * dt;
-    player.z += player.vz * dt;
-    player.y += player.vy * dt;
-
-    const b = forest.colliders.bounds;
-    player.x = clamp(player.x, b.minX, b.maxX);
-    player.z = clamp(player.z, b.minZ, b.maxZ);
-
-    const pRad = 0.30;
-    for (const tr of forest.colliders.trunks) {
-      const dx = player.x - tr.x, dz = player.z - tr.z;
-      const dist = Math.hypot(dx, dz);
-      const minD = tr.r + pRad;
-      if (dist < minD && dist > 1e-4) {
-        player.x = tr.x + (dx / dist) * minD;
-        player.z = tr.z + (dz / dist) * minD;
-      }
-    }
+    player.x += player.vx * dt; player.z += player.vz * dt; player.y += player.vy * dt;
+    applyCollisions(player);
 
     const floorY = sampleSupportHeight(player.x, player.z, player.y);
     if (player.y <= floorY) {
       if (!player.grounded && player.vy < -3.0) {
         const str = clamp(-player.vy / 12.0, 0.25, 1.0);
-        animator.triggerLand(str);
-        audio.playLand(str);
+        animator.triggerLand(str); audio.playLand(str);
         renderer.spawnBurst(player.x, floorY + 0.05, player.z, 14, [0.62, 0.72, 0.86], 2.0 * str, 0.08);
       }
       player.y = floorY; player.vy = 0; player.grounded = true;
-    } else if (player.y > floorY + 0.08) {
-      player.grounded = false;
-    }
+    } else if (player.y > floorY + 0.08) player.grounded = false;
 
-    const lookYawDiff = wrapAngle(cam.yaw + Math.PI - player.facingYaw);
+    const hSpd = Math.hypot(player.vx, player.vz);
     animator.update(dt, {
       speed: hSpd, maxRun, maxSprint, grounded: player.grounded, vy: player.vy,
-      lookYawDiff, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
+      lookYawDiff: wrapAngle(cam.yaw + Math.PI - player.facingYaw),
+      worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
+      combat: {
+        sheathed: player.sheathed,
+        drawT: player.drawT > 0 ? (1 - player.drawT / 0.30) : 0,
+        action: player.action,
+        actionT: player.action ? player.actionElapsed / player.actionDur : 0,
+        blocking: player.blocking, parryFlash: player.parryFlash,
+        staggerT: player.staggerT > 0 ? Math.min(1, player.staggerT * 2.5) : 0,
+        dashT: player.dashT > 0 ? Math.min(1, player.dashT * 5) : 0,
+        awakenT: player.awakenAnimT > 0 ? (1 - player.awakenAnimT / 0.55) : 0,
+      },
     });
-    if (animator.footPlantEvent && hSpd > 0.8) {
+    if (animator.footPlantEvent && hSpd > 0.8 && !player.action) {
       audio.playStep(sprinting);
       renderer.spawnBurst(player.x, player.y + 0.03, player.z, sprinting ? 7 : 3, [0.58, 0.68, 0.82], 1.1, 0.055);
     }
 
-    const wantFov = lerp(48, 56, clamp((hSpd - 3.5) / 4.8, 0, 1));
+    const pTA = player.awakenedT > 0 ? P_AWK_A : P_TRAIL_A;
+    const pTB = player.awakenedT > 0 ? P_AWK_B : P_TRAIL_B;
+    resolveBladeTrail('player', player, fig, pTA, pTB);
+
+    stepRivalAI(dt);
+
+    // Camera with lock-on & subtle dynamic combat shake
+    if (player.lockOn && rival.visible) {
+      const wantYaw = Math.atan2(player.x - rival.x, player.z - rival.z);
+      cam.yaw += wrapAngle(wantYaw - cam.yaw) * (1 - Math.exp(-8 * dt));
+    }
+    const wantFov = lerp(49, 59, clamp((hSpd - 3.8) / 7.5, 0, 1)) + (player.dashT > 0 ? 7 : 0);
     cam.fov = lerp(cam.fov, wantFov, 1 - Math.exp(-8 * dt));
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    const shOff = 0.36;
-    const tgt = [player.x + Math.cos(cam.yaw) * shOff * 0.3, player.y + 1.38, player.z - Math.sin(cam.yaw) * shOff * 0.3];
-    let cx = tgt[0] + Math.sin(cam.yaw) * cp * cam.dist + Math.cos(cam.yaw) * shOff * 0.35;
-    let cy = tgt[1] + sp * cam.dist + 0.10;
-    let cz = tgt[2] + Math.cos(cam.yaw) * cp * cam.dist - Math.sin(cam.yaw) * shOff * 0.35;
+    const shOff = 0.42;
+    const tgt = [
+      player.x + Math.cos(cam.yaw) * shOff * 0.25,
+      player.y + 1.30,
+      player.z - Math.sin(cam.yaw) * shOff * 0.25,
+    ];
+    let cx = tgt[0] + Math.sin(cam.yaw) * cp * cam.dist + Math.cos(cam.yaw) * shOff * 0.4;
+    let cy = tgt[1] + sp * cam.dist + 0.14;
+    let cz = tgt[2] + Math.cos(cam.yaw) * cp * cam.dist - Math.sin(cam.yaw) * shOff * 0.4;
     cy = Math.max(cy, groundHeight(cx, cz) + 0.45);
     const ck = 1 - Math.exp(-12 * dt);
     cam.pos[0] = lerp(cam.pos[0], cx, ck); cam.pos[1] = lerp(cam.pos[1], cy, ck); cam.pos[2] = lerp(cam.pos[2], cz, ck);
@@ -5178,28 +7470,90 @@ function bootGame(opts = {}) {
 
     renderer.updateParticles(dt, [player.x, player.y, player.z]);
 
+    // Update HUD bars & live cooldown overlays
+    if (pHpFill) pHpFill.style.width = `${player.hp}%`;
+    if (pGuardFill) pGuardFill.style.width = `${player.blockMeter}%`;
+    if (pParryFill) pParryFill.style.width = `${player.parryMeter}%`;
+    if (pAwkFill) pAwkFill.style.width = `${player.awaken}%`;
+    if (rHpFill) rHpFill.style.width = `${(rival.hp / rival.maxHp) * 100}%`;
+    if (rHud) rHud.style.opacity = rival.visible ? '1' : '0.35';
+    if (hudStreak) hudStreak.textContent = `KO ${player.streak}`;
     if (hudState) {
-      hudState.textContent = !player.grounded ? (player.jumpsLeft === 0 ? 'DOUBLE JUMP' : 'LEAPING')
-        : hSpd > 5.6 ? 'SPRINT'
-        : hSpd > 0.6 ? 'RUN' : 'IDLE';
+      hudState.textContent = player.parryWin > 0 ? 'PARRY'
+        : player.blocking ? 'GUARD'
+        : player.action ? player.action.toUpperCase().replace('_', ' ')
+        : player.sheathed ? 'SHEATHED'
+        : !player.grounded ? (player.jumpsLeft === 0 ? '2× JUMP' : 'LEAP')
+        : hSpd > 5.8 ? 'SPRINT' : hSpd > 0.6 ? 'RUN' : 'READY';
     }
+    if (btnJump) {
+      btnJump.classList.toggle('air-double', !player.grounded && player.jumpsLeft === 1);
+      if (jumpSub) jumpSub.textContent = !player.grounded && player.jumpsLeft === 1 ? '2× AIR' : 'JUMP';
+    }
+    ['sk1', 'sk2', 'sk3'].forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const cdEl = el.querySelector('.cd');
+      el.classList.toggle('cooling', player.cds[i] > 0);
+      if (cdEl) cdEl.textContent = player.cds[i] > 0 ? player.cds[i].toFixed(1) : '';
+    });
+    const skG = document.getElementById('skG');
+    if (skG) skG.classList.toggle('ready', player.awaken >= 100 || player.awakenedT > 0);
   }
 
-  // Advance rain/particles slightly & render opening hero frame framing giant full moon!
+  function renderFrame() {
+    const shX = (Math.random() - 0.5) * shakeAmt;
+    const shY = (Math.random() - 0.5) * shakeAmt;
+    const cp = [cam.pos[0] + shX, cam.pos[1] + shY, cam.pos[2]];
+    const rAura = rival.telegraphT > 0 ? [1.0, 0.16, 0.28] : rival.staggerT > 0 ? [0.28, 0.90, 1.0] : [0.55, 0.12, 0.25];
+    const rAuraAmt = rival.telegraphT > 0 ? 0.95 : rival.staggerT > 0 ? 0.45 : rival.blocking ? 0.35 : 0.10;
+    const pAura = player.parryWin > 0 ? P_TRAIL_B : player.awakenedT > 0 ? P_AWK_A : player.blocking ? P_TRAIL_A : P_TRAIL_B;
+    const pAuraAmt = player.parryWin > 0 ? 0.85 : player.awakenedT > 0 ? 0.72 : player.blocking ? 0.38 : 0.0;
+    renderer.render(
+      cp, cam.target, cam.fov, [player.x, player.y, player.z],
+      [{ fig: rivalFig, isRival: true, visible: rival.visible, rimCol: [0.68, 0.82, 1.02], auraCol: rAura, auraAmt: rAuraAmt }],
+      { lightPos: fxLightPos, lightCol: fxLightCol, impactFlash, playerAuraCol: pAura, playerAuraAmt: pAuraAmt }
+    );
+  }
+
+  // Opening hero shot: Body-kun armed with katana & hip sheath facing the eerie Witch-Hat Rival in dark fog!
   animator.update(0.016, {
-    speed: 0, maxRun: 4.9, maxSprint: 8.4, grounded: true, vy: 0,
+    speed: 0, maxRun: 5.1, maxSprint: 8.7, grounded: true, vy: 0,
     lookYawDiff: 0, worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
+    combat: { sheathed: false, action: 'm1_1', actionT: 0.48 },
   });
-  renderer.updateParticles(0.45, [player.x, player.y, player.z]);
-  cam.pos = [player.x + 0.56, player.y + 1.32, player.z + 3.75];
-  cam.target = [player.x + 0.38, player.y + 1.85, player.z - 5.2];
-  renderer.render(cam.pos, cam.target, cam.fov, [player.x, player.y, player.z]);
+  rivalAnim.update(0.016, {
+    speed: 0, maxRun: 4.9, maxSprint: 8.4, grounded: true, vy: 0,
+    lookYawDiff: 0, worldX: rival.x, worldY: rival.y, worldZ: rival.z, facingYaw: rival.facingYaw,
+    combat: { sheathed: false, telegraphT: 0.72 },
+  });
+  // Seed sleek saturated gold-amber -> electric-cyan katana slash arc & crackling lightning (keeps Rival readable!)
+  const bHero = getBladeWorld(fig);
+  const cx = player.x + 0.16, cy = player.y + 1.06, cz = player.z + 0.10;
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18;
+    const ang = -1.10 + t * 1.95;
+    const base = [cx + Math.cos(ang) * 0.54, cy - 0.18 + t * 0.42, cz + Math.sin(ang) * 0.40 - 0.12];
+    const tip  = [cx + Math.cos(ang) * 1.24, cy - 0.24 + t * 0.72, cz + Math.sin(ang) * 0.92 - 0.24];
+    renderer.pushTrail('player', base, tip, P_TRAIL_A, P_TRAIL_B, 1.85, 0.88);
+    if (i === 18) {
+      renderer.spawnLightning(tip, [tip[0] + 0.48, tip[1] + 0.62, tip[2] - 0.35], P_TRAIL_B, 1.55, 0.28);
+      renderer.spawnLightning(base, [bHero.tip[0], bHero.tip[1], bHero.tip[2]], P_TRAIL_A, 1.55, 0.22);
+    }
+  }
+  renderer.spawnBurst(bHero.tip[0], bHero.tip[1], bHero.tip[2], 16, P_TRAIL_A, 1.9, 0.075);
+  renderer.updateParticles(0.10, [player.x, player.y, player.z]);
+  fxLightPos = [cx + 0.48, cy + 0.14, cz - 0.40];
+  fxLightCol = [1.55, 1.02, 0.30];
+  renderFrame();
+  // Hold opening hero duel glow briefly so first render/preview pops, while player controls respond immediately
+  player.action = null; player.prevBlade = null; rival.telegraphT = 0;
 
   let lastT = performance.now(), fpsAcc = 0, fpsCnt = 0;
   function loop(now) {
     const dt = Math.min(0.05, (now - lastT) * 0.001); lastT = now;
     stepPhysics(dt);
-    renderer.render(cam.pos, cam.target, cam.fov, [player.x, player.y, player.z]);
+    renderFrame();
     fpsAcc += 1 / Math.max(0.001, dt); fpsCnt++;
     if (fpsCnt >= 15 && hudFps) { hudFps.textContent = Math.round(fpsAcc / fpsCnt) + ' FPS'; fpsAcc = 0; fpsCnt = 0; }
     requestAnimationFrame(loop);

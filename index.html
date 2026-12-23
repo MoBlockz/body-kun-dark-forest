@@ -2,81 +2,245 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Body-kun // Midnight Woods — WebGL2 HDR Game</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MugeN // Body-kun Midnight Sword PvP</title>
 <style>
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #020305;
+    background: #010205;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     color: #e6eef8;
-    user-select: none;
+    touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+
+  /* Top MugeN HUD */
   .hud-top {
-    position: fixed; top: 14px; left: 14px; right: 14px;
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
     display: flex; justify-content: space-between; align-items: flex-start;
-    pointer-events: none; gap: 10px;
+    gap: 8px; pointer-events: none; z-index: 12;
   }
+  .hud-left { display: flex; flex-direction: column; gap: 5px; }
+  .logo-row { display: flex; align-items: baseline; gap: 8px; }
+  .mugen-logo {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 900; font-style: italic; font-size: 22px; line-height: 1;
+    letter-spacing: 0.04em;
+    background: linear-gradient(180deg, #fff6c2 0%, #f5b921 48%, #9e5a08 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 8px rgba(48, 175, 255, 0.72)) drop-shadow(0 2px 3px rgba(0,0,0,0.95));
+  }
+  .mugen-jp { font-size: 10px; color: #b9d7ff; letter-spacing: 0.14em; opacity: 0.82; }
+  .state-chip {
+    font-family: ui-monospace, monospace; font-size: 9.5px; letter-spacing: 0.08em;
+    padding: 2px 6px; border-radius: 4px;
+    background: rgba(6, 10, 18, 0.78); border: 1px solid rgba(110, 195, 255, 0.34); color: #cde9ff;
+  }
+  .bars {
+    display: flex; flex-direction: column; gap: 3px; width: 154px;
+    background: rgba(2, 4, 8, 0.64); border: 1px solid rgba(255,255,255,0.12);
+    padding: 5px 6px; border-radius: 7px; backdrop-filter: blur(6px);
+  }
+  .meter { height: 7px; background: rgba(255,255,255,0.10); border-radius: 3px; overflow: hidden; }
+  .meter.sm { height: 4px; }
+  .fill { height: 100%; transition: width 0.08s linear; }
+  #pHpFill { background: linear-gradient(90deg, #16a34a, #4ade80); width: 100%; }
+  #pGuardFill { background: linear-gradient(90deg, #d97706, #fbbf24); width: 100%; }
+  #pParryFill { background: linear-gradient(90deg, #0284c7, #38bdf8); width: 100%; }
+
+  #rivalHud {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    background: rgba(8, 2, 5, 0.68); border: 1px solid rgba(244, 63, 94, 0.32);
+    padding: 5px 9px; border-radius: 7px; backdrop-filter: blur(6px);
+    min-width: 148px; transition: opacity 0.25s;
+  }
+  .r-name { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #fecdd3; }
+  #rivalHud .meter { width: 100%; height: 6px; }
+  #rHpFill { background: linear-gradient(90deg, #9f1239, #fb7185); width: 100%; }
+
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; pointer-events: auto; }
+  .stat-row { display: flex; gap: 5px; pointer-events: none; }
   .badge {
-    background: rgba(3, 5, 9, 0.68);
-    border: 1px solid rgba(185, 208, 238, 0.18);
-    backdrop-filter: blur(8px);
-    padding: 6px 11px; border-radius: 9px;
-    font-size: 12px; letter-spacing: 0.05em;
-    display: flex; align-items: center; gap: 8px;
+    background: rgba(2, 4, 8, 0.72); border: 1px solid rgba(185, 208, 238, 0.20);
+    backdrop-filter: blur(6px); padding: 4px 8px; border-radius: 7px;
+    font-family: ui-monospace, monospace; font-size: 10.5px; color: #e2eeff;
   }
-  .title { font-weight: 700; letter-spacing: 0.08em; font-size: 12px; }
-  .sub { opacity: 0.72; font-size: 11px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; opacity: 0.85; }
-  .hud-bottom {
-    position: fixed; bottom: 14px; left: 14px; right: 14px;
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-    gap: 8px; pointer-events: none;
+  .badge.streak { border-color: rgba(245, 185, 33, 0.45); color: #fde68a; }
+  #btnGear {
+    display: none; appearance: none; border: 1px solid rgba(185, 208, 238, 0.26);
+    background: rgba(2, 4, 8, 0.78); color: #e2eeff; font-size: 13px;
+    width: 30px; height: 28px; border-radius: 7px; cursor: pointer;
   }
-  .bar {
-    pointer-events: auto;
-    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-    background: rgba(3, 5, 9, 0.68);
-    border: 1px solid rgba(185, 208, 238, 0.18);
-    backdrop-filter: blur(8px);
-    padding: 4px 6px; border-radius: 9px;
+  .settings-bar {
+    display: flex; align-items: center; gap: 3px; flex-wrap: wrap; justify-content: flex-end;
+    background: rgba(2, 4, 8, 0.70); border: 1px solid rgba(185, 208, 238, 0.18);
+    backdrop-filter: blur(6px); padding: 3px 5px; border-radius: 8px;
   }
   button.pill {
     appearance: none; border: 1px solid transparent; background: transparent;
-    color: #d2dfee; font-size: 11px; font-weight: 500;
-    padding: 4px 9px; border-radius: 6px; cursor: pointer;
+    color: #d2dfee; font-size: 10.5px; font-weight: 600;
+    padding: 3px 7px; border-radius: 5px; cursor: pointer;
   }
-  button.pill:hover { background: rgba(255,255,255,0.09); }
-  button.pill.active { background: rgba(226, 238, 255, 0.92); color: #05080f; }
-  .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.14); margin: 0 2px; }
+  button.pill:hover { background: rgba(255,255,255,0.10); }
+  button.pill.active { background: rgba(245, 195, 62, 0.92); color: #090602; }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,0.16); margin: 0 2px; }
+
+  /* Center Combat Callout */
+  #callout {
+    position: fixed; top: 20%; left: 50%; transform: translateX(-50%) scale(0.92);
+    font-weight: 900; font-style: italic; font-size: 20px; letter-spacing: 0.12em;
+    opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.16s, transform 0.16s;
+    text-shadow: 0 0 18px rgba(0,0,0,0.95);
+    white-space: nowrap;
+  }
+  #callout.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  #callout.tone-gold { color: #fde047; text-shadow: 0 0 18px rgba(245,158,11,0.85), 0 2px 4px #000; }
+  #callout.tone-cyan { color: #7dd3fc; text-shadow: 0 0 18px rgba(56,189,248,0.85), 0 2px 4px #000; }
+  #callout.tone-red  { color: #fda4af; text-shadow: 0 0 18px rgba(244,63,94,0.85), 0 2px 4px #000; }
+  #callout.tone-silver { color: #e2e8f0; }
+
+  /* Bottom-Center Mugen Hotbar + Awakening Bar */
+  .hotbar-wrap {
+    position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px;
+    z-index: 13; pointer-events: auto;
+  }
+  .awk-bar {
+    height: 6px; width: 100%; background: rgba(255,255,255,0.12); border-radius: 3px;
+    overflow: hidden; border: 1px solid rgba(245, 195, 62, 0.35);
+  }
+  #pAwkFill {
+    height: 100%; width: 42%;
+    background: linear-gradient(90deg, #0ea5e9, #fbbf24, #fef08a);
+    box-shadow: 0 0 10px rgba(251,191,36,0.7);
+  }
+  .hotbar { display: flex; gap: 5px; }
+  .slot {
+    position: relative; width: 62px; height: 42px;
+    background: rgba(3, 6, 12, 0.80); border: 1px solid rgba(185, 208, 238, 0.25);
+    border-radius: 7px; backdrop-filter: blur(6px); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #e6eef8; font-size: 9px; font-weight: 700; letter-spacing: 0.06em;
+    touch-action: none;
+  }
+  .slot .key {
+    position: absolute; top: 2px; left: 4px; font-family: ui-monospace, monospace;
+    font-size: 8.5px; opacity: 0.68;
+  }
+  .slot .cd {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, monospace; font-size: 13px; color: #fff;
+    background: rgba(0,0,0,0.68); border-radius: 6px; opacity: 0; pointer-events: none;
+  }
+  .slot.cooling .cd { opacity: 1; }
+  .slot.awk { border-color: rgba(245, 185, 33, 0.55); color: #fde68a; }
+  .slot.awk.ready {
+    background: linear-gradient(135deg, rgba(161,98,7,0.72), rgba(14,116,144,0.72));
+    box-shadow: 0 0 14px rgba(251,191,36,0.65);
+  }
+  .slot:active { transform: scale(0.94); }
+
+  /* Mobile Multi-Touch Controls (strictly above hotbar -> ZERO overlap!) */
+  #mobileControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 14; }
+  #mobileControls.visible { display: block; }
+  #joyZone {
+    position: fixed;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+    left: max(12px, env(safe-area-inset-left));
+    width: 122px; height: 122px; pointer-events: auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joyBase {
+    position: relative; width: 100px; height: 100px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(10,16,28,0.34), rgba(2,4,8,0.64));
+    border: 1.5px solid rgba(205, 224, 250, 0.30);
+    box-shadow: inset 0 0 16px rgba(56, 189, 248, 0.14);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joyBase.active { border-color: rgba(251, 191, 36, 0.72); }
+  #joyBase.sprinting { box-shadow: 0 0 18px rgba(251,191,36,0.45), inset 0 0 14px rgba(251,191,36,0.22); }
+  #joyKnob {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, rgba(235,244,255,0.88), rgba(78,104,142,0.72));
+    border: 1px solid rgba(255,255,255,0.65);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.6);
+    pointer-events: none;
+  }
+
+  #actionArc {
+    position: fixed;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+    right: max(10px, env(safe-area-inset-right));
+    width: 174px; height: 156px; pointer-events: none;
+  }
+  .tbtn {
+    position: absolute; pointer-events: auto; touch-action: none;
+    border-radius: 50%; appearance: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(3, 6, 14, 0.68); backdrop-filter: blur(5px);
+    color: #e6eef8; font-weight: 800; font-size: 9px; letter-spacing: 0.06em;
+    border: 1.5px solid rgba(205, 224, 250, 0.34);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+  }
+  .tbtn.pressed, .tbtn.active { transform: scale(0.92); background: rgba(30, 58, 95, 0.85); }
+  #btnM1 { right: 2px; bottom: 8px; width: 62px; height: 62px; font-size: 11px; border-color: rgba(251,191,36,0.78); color: #fef08a; box-shadow: 0 0 14px rgba(251,191,36,0.32); }
+  #btnBlock { right: 70px; bottom: 6px; width: 48px; height: 48px; border-color: rgba(56,189,248,0.72); color: #bae6fd; }
+  #btnDash { right: 124px; bottom: 18px; width: 44px; height: 44px; border-color: rgba(125,211,252,0.55); }
+  #btnJump { right: 6px; bottom: 78px; width: 48px; height: 48px; }
+  #btnJump.air-double { border-color: rgba(56,189,248,0.92); color: #7dd3fc; box-shadow: 0 0 12px rgba(56,189,248,0.45); }
+  #btnChase { right: 62px; bottom: 64px; width: 44px; height: 44px; border-color: rgba(251,191,36,0.52); color: #fde68a; }
+  .tchip {
+    position: absolute; pointer-events: auto; touch-action: none;
+    border-radius: 14px; padding: 5px 9px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em;
+    background: rgba(3, 6, 14, 0.72); border: 1px solid rgba(185,208,238,0.30); color: #d8e6f8;
+  }
+  .tchip.active { background: rgba(245, 195, 62, 0.88); color: #0b0702; }
+  #btnSheathe { right: 6px; bottom: 134px; }
+  #btnLock { right: 74px; bottom: 120px; }
+  #btnSprint { right: 128px; bottom: 70px; }
+
+  /* Start Overlay */
   #startOverlay {
-    position: fixed; inset: 0; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 14px;
-    background: radial-gradient(circle at center, rgba(3,5,10,0.28), rgba(1,2,4,0.72));
-    cursor: pointer; transition: opacity 0.25s ease;
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(2,4,8,0.22), rgba(1,2,4,0.82));
+    cursor: pointer; transition: opacity 0.25s ease; z-index: 30;
   }
   #startOverlay.hidden { opacity: 0; pointer-events: none; }
   .play-card {
-    background: rgba(3, 6, 12, 0.78);
-    border: 1px solid rgba(196, 218, 248, 0.24);
-    backdrop-filter: blur(12px);
-    padding: 22px 30px; border-radius: 14px; text-align: center;
-    box-shadow: 0 20px 55px rgba(0,0,0,0.65);
+    max-width: calc(100vw - 28px);
+    background: rgba(3, 6, 12, 0.84); border: 1px solid rgba(245, 185, 33, 0.36);
+    backdrop-filter: blur(12px); padding: 20px 26px; border-radius: 14px; text-align: center;
+    box-shadow: 0 22px 60px rgba(0,0,0,0.82), 0 0 36px rgba(56,189,248,0.16);
   }
-  .play-card h1 { margin: 0 0 6px; font-size: 20px; letter-spacing: 0.10em; font-weight: 700; }
-  .play-card p { margin: 0 0 14px; font-size: 12px; opacity: 0.76; }
-  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 11px; opacity: 0.92; }
+  .play-card .mugen-logo { font-size: 38px; display: block; margin-bottom: 4px; }
+  .play-card h1 { margin: 0 0 6px; font-size: 14px; letter-spacing: 0.14em; color: #dbeafe; }
+  .play-card p { margin: 0 0 12px; font-size: 11px; opacity: 0.78; }
+  .keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; font-size: 10px; }
   kbd {
-    display: inline-block; padding: 2px 6px; border-radius: 5px;
+    display: inline-block; padding: 2px 5px; border-radius: 4px;
     background: rgba(255,255,255,0.11); border: 1px solid rgba(255,255,255,0.22);
-    font-family: ui-monospace, monospace; font-size: 10px;
+    font-family: ui-monospace, monospace; font-size: 9.5px;
   }
   #errBox {
-    display: none; position: fixed; top: 56px; left: 14px; right: 14px;
+    display: none; position: fixed; top: 68px; left: 14px; right: 14px; z-index: 40;
     padding: 10px 14px; border-radius: 8px; background: #450a0a; color: #fecaca;
     font-family: ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;
+  }
+
+  @media (max-width: 640px) {
+    .mugen-logo { font-size: 18px; }
+    .bars { width: 118px; padding: 4px 5px; }
+    #rivalHud { min-width: 98px; padding: 4px 6px; }
+    .r-name { font-size: 8px; }
+    .slot { width: 46px; height: 34px; font-size: 7.5px; }
+    #btnGear { display: inline-flex; align-items: center; justify-content: center; }
+    .settings-bar { display: none; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 64px); right: 10px; max-width: 240px; }
+    .settings-bar.open { display: flex; }
   }
 </style>
 </head>
@@ -85,45 +249,93 @@
 <div id="errBox"></div>
 
 <div class="hud-top">
-  <div class="badge">
-    <span class="title">BODY-KUN // MIDNIGHT WOODS</span>
-    <span class="sub" id="hudState">IDLE</span>
+  <div class="hud-left">
+    <div class="logo-row">
+      <span class="mugen-logo">MugeN</span>
+      <span class="mugen-jp">無限</span>
+      <span class="state-chip" id="hudState">READY</span>
+    </div>
+    <div class="bars">
+      <div class="meter"><div class="fill" id="pHpFill"></div></div>
+      <div class="meter sm"><div class="fill" id="pGuardFill"></div></div>
+      <div class="meter sm"><div class="fill" id="pParryFill"></div></div>
+    </div>
   </div>
-  <div class="badge">
-    <span class="mono" id="hudFps">-- FPS</span>
+
+  <div id="rivalHud">
+    <span class="r-name">WITCH DUELIST</span>
+    <div class="meter"><div class="fill" id="rHpFill"></div></div>
+  </div>
+
+  <div class="hud-right">
+    <div class="stat-row">
+      <div class="badge streak" id="hudStreak">KO 0</div>
+      <div class="badge" id="hudFps">-- FPS</div>
+      <button id="btnGear" aria-label="Settings">⚙</button>
+    </div>
+    <div class="settings-bar" id="topSettings">
+      <button class="pill active" data-finish="gray">Gray</button>
+      <button class="pill" data-finish="black">Black</button>
+      <div class="sep"></div>
+      <button class="pill active" id="btnPvp">PvP</button>
+      <button class="pill" id="btnTouch">Touch</button>
+      <div class="sep"></div>
+      <button class="pill active" data-qual="ultra">Ultra</button>
+      <button class="pill" data-qual="high">High</button>
+      <button class="pill" data-qual="perf">Perf</button>
+      <div class="sep"></div>
+      <button class="pill active" id="btnAudio">Audio</button>
+      <button class="pill" id="btnReset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div id="callout"></div>
+
+<div class="hotbar-wrap">
+  <div class="awk-bar"><div id="pAwkFill"></div></div>
+  <div class="hotbar">
+    <div class="slot" id="sk1"><span class="key">1</span><span>IAIDO</span><span class="cd"></span></div>
+    <div class="slot" id="sk2"><span class="key">2</span><span>CLEAVE</span><span class="cd"></span></div>
+    <div class="slot" id="sk3"><span class="key">3</span><span>FLURRY</span><span class="cd"></span></div>
+    <div class="slot awk" id="skG"><span class="key">G</span><span>無限</span></div>
+  </div>
+</div>
+
+<div id="mobileControls">
+  <div id="joyZone">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+  </div>
+  <div id="actionArc">
+    <button class="tbtn" id="btnM1">SLASH</button>
+    <button class="tbtn" id="btnBlock">GUARD</button>
+    <button class="tbtn" id="btnDash">DASH</button>
+    <button class="tbtn" id="btnJump"><span id="jumpSub">JUMP</span></button>
+    <button class="tbtn" id="btnChase">CHASE</button>
+    <button class="tchip" id="btnSheathe">SHEATH</button>
+    <button class="tchip" id="btnLock">LOCK</button>
+    <button class="tchip" id="btnSprint">RUN</button>
   </div>
 </div>
 
 <div id="startOverlay">
   <div class="play-card">
-    <h1>CLICK TO ENTER THE NIGHT</h1>
-    <p>Unarmed S.H.Figuarts Body-kun · Pitch-Black Moonlit Forest</p>
+    <span class="mugen-logo">MugeN</span>
+    <h1>TAP OR CLICK TO DUEL IN THE DARK</h1>
+    <p>Uncompromising Pitch-Black Sword PvP · Katana &amp; Iaido Sheath · Witch-Hat Rival</p>
     <div class="keys">
       <span><kbd>WASD</kbd> Move</span>
-      <span><kbd>Shift</kbd> Sprint</span>
-      <span><kbd>Space</kbd> Jump / Double-Jump</span>
-      <span><kbd>Mouse</kbd> Look</span>
-      <span><kbd>B</kbd> Gray / Black</span>
-      <span><kbd>G</kbd> Quality</span>
-      <span><kbd>M</kbd> Audio</span>
-      <span><kbd>R</kbd> Reset</span>
+      <span><kbd>LMB</kbd> Slash Combo</span>
+      <span><kbd>F/RMB</kbd> Block / Parry</span>
+      <span><kbd>E</kbd> Sheathe</span>
+      <span><kbd>Q</kbd> Dash</span>
+      <span><kbd>C</kbd> Chase</span>
+      <span><kbd>T</kbd> Lock</span>
+      <span><kbd>1-3</kbd> Skills</span>
+      <span><kbd>G</kbd> 無限 Awaken</span>
+      <span><kbd>Space</kbd> Jump ×2</span>
+      <span><kbd>Touch</kbd> Stick · Drag · Pinch</span>
     </div>
-  </div>
-</div>
-
-<div class="hud-bottom">
-  <div class="bar">
-    <button class="pill active" data-finish="gray">Gray</button>
-    <button class="pill" data-finish="black">Black</button>
-    <div class="sep"></div>
-    <button class="pill" id="btnReset">Reset</button>
-  </div>
-  <div class="bar">
-    <button class="pill active" data-qual="ultra">Ultra</button>
-    <button class="pill" data-qual="high">High</button>
-    <button class="pill" data-qual="perf">Perf</button>
-    <div class="sep"></div>
-    <button class="pill active" id="btnAudio">Audio</button>
   </div>
 </div>
 

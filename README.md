@@ -1,37 +1,44 @@
-# Body-kun // Midnight Woods
+# MugeN // Body-kun Midnight Sword PvP
 
-A pitch-black midnight **WebGL2 HDR** third-person 3D game inspired by *Samurai Jack*'s stark chiaroscuro atmosphere. Run, sprint, leap, and double-jump unarmed through a rain-drenched dark forest as a 32-joint articulated **Bandai S.H.Figuarts Male Body-kun (Gray & Solid Black Ver.)**.
+A pitch-black midnight **WebGL2 HDR** fast-paced sword PvP game inspired by Roblox **MugeN (`無限`)**. Wield a curved katana & lacquered hip sheath (`saya`) in an oppressive dark forest against an eerie pale-faced **Witch-Hat Shadow Duelist**, with 4-hit slashing sequences, glowing 3D blade ribbon trails, blocking, **Perfect Parrying**, blade clashes, flash-step dashing, skills, Awakening, and full **multi-touch mobile controls**.
 
 **Play Live:** https://ty-robb.github.io/body-kun-dark-forest/
 
-## Controls
+## Desktop Controls
 
 | Input | Action |
 |---|---|
-| `WASD` / Arrow Keys | Move (camera-relative) |
-| `Shift` | Sprint (with dynamic FOV boost) |
-| `Space` | Soaring variable-height jump & aerial double-jump |
-| Mouse / Drag | Orbit camera (pointer lock on click, drag fallback) |
-| Scroll | Zoom camera distance |
-| `B` | Toggle `Gray Ver.` / `Solid Black Ver.` |
-| `G` | Graphics quality (`Ultra` / `High` / `Perf`) |
-| `M` | Toggle procedural midnight rain, wind & footstep audio |
-| `R` | Reset position to the trail start |
+| `WASD` / Arrows | Move (camera-relative) |
+| `Shift` | Sprint |
+| `LMB` | 4-hit katana slashing combo (auto-draws if sheathed) |
+| `F` / `RMB` | Hold to Block (Guard bar) · Tap on enemy telegraph for **Perfect Parry** |
+| `E` | Draw / Sheathe katana (`saya` scabbard on left hip) |
+| `Q` | Flash-Step Dash (with lightning arc & i-frames) |
+| `C` | Chase lightning lunge onto Rival |
+| `T` | Toggle Target Lock-On |
+| `1` / `2` / `3` | Sword Skills: **Iaido Flash**, **Crescent Cleave**, **Tempest Flurry** |
+| `G` | Activate **MugeN Awakening (`無限`)** when gauge reaches 100% |
+| `Space` | Variable-height jump & aerial double-jump |
+| Mouse / Drag / Scroll | Orbit camera & zoom |
+| `B` / `M` / `R` | Gray vs Black finish / Audio toggle / Reset |
 
-## Visuals & Engine
+## Mobile & Touch Controls
 
-- **Always Pitch-Black Night**: Deep ink-black shadows & distant fog swallowing the woods beneath a giant luminous silver full moon with subtle lunar craters and twinkling stars.
-- **Samurai Jack Chiaroscuro**: High-contrast stark silver moonlight, razor-sharp Fresnel silver rim lighting on Body-kun and wet bark, and 16-step Interleaved Gradient Noise volumetric silver moonbeams.
-- **High-Graphics WebGL2 HDR Pipeline**:
-  - Dual shadow maps: `2048×2048` static alpha-cutout forest + `1024×1024` dynamic player shadow map.
-  - Readable `DEPTH_COMPONENT24` depth texture + 8-tap rotated-spiral contact **SSAO**.
-  - **2-level wide separable Gaussian HDR bloom** (`RGBA16F` with `RGBA8` fallback), ACES filmic tone mapping, subtle chromatic aberration, cinema vignette & night film grain.
-  - **Animated raindrop puddle ripples**, slanted falling silver night rain streaks, wet scaly bark & boulder tangent-plane micro-normals, wind-swaying alpha-cutout pine needles & serrated ferns.
-- **Unarmed 32-Joint Body-kun**: Zero sword; full real-time procedural martial-arts idle, sprint stride with toe push-off, soaring leap, double-jump tuck, and landing squash.
-- **Procedural Web Audio**: Continuous midnight rain & wind ambience, wet footsteps, jump whooshes, and landing thuds.
+Touch controls appear automatically on touchscreens & narrow viewports (`≤ 640px`), and can also be toggled anytime with the **`Touch`** pill:
 
-## Standalone Viewers & 3D Assets
+- **Left Virtual Thumbstick**: Analog camera-relative movement (push past outer ring for auto-sprint)
+- **Right Canvas Drag / Pinch**: Orbit camera with one finger; pinch with two fingers to zoom
+- **Right Action Arc**:
+  - **`SLASH`**: Tap or hold for fast 4-hit katana combo chains
+  - **`GUARD`**: Hold to block; tap on the rival's red telegraph aura to **Perfect Parry**
+  - **`DASH`** / **`CHASE`** / **`JUMP`** (tap again mid-air for double-jump)
+  - **`SHEATH`** / **`LOCK`** / **`RUN`** chips
+- **Bottom Hotbar**: Tap **`1 IAIDO`**, **`2 CLEAVE`**, **`3 FLURRY`**, or **`G 無限`** directly
 
-- `preview.html` — Unarmed Male Body-kun studio viewer
-- `forest-preview.html` — Dark Misty Forest environment viewer
-- `body-kun-reference.glb`, `body-kun-apose.glb`, `dark-forest.glb` — Exported binary glTF 2.0 assets
+## Engine & Visuals
+
+- **Oppressive MugeN Darkness**: Ultra-dark ink shadows, heavy fog swallowing the woods, haunting veiled full moon, cold silver-blue rim silhouettes, cool-desaturated horror grading, vignette & film grain.
+- **3D HDR Combat VFX**: Sub-stepped GPU **katana slash ribbon trails** (gold-amber → electric-cyan for Player; crimson → ghost-silver for Rival), crackling midpoint-displaced 3D lightning bolts, expanding shockwave rings, dynamic combat point light, hit-stop, camera shake & impact flash/chromatic aberration.
+- **Dual Characters (`src/weapons.js`)**: Articulated 32-joint **S.H.Figuarts Male Body-kun** + procedural curved katana & lacquered `saya` scabbard, facing a custom **Witch-Hat Shadow Duelist** with porcelain face mask, hollow eyes, pale bangs, and flared dark mantle.
+- **Dual Shadows, SSAO & Bloom**: `2048×2048` static alpha-cutout forest + `1024×1024` dynamic fighter shadows, `DEPTH_COMPONENT24` 8-tap SSAO, 2-level wide separable HDR bloom, soft raindrop puddle ripples & slanted falling silver rain.
+- **Procedural Web Audio (`src/audio.js`)**: Katana metallic draw *shing!*, scabbard *clack*, razor slashes, multi-partial steel clash & thunder Perfect Parry, dash zap, Awakening thunderclap, rain & wind.

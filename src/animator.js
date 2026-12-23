@@ -17,6 +17,40 @@ function addR(node, rxDeg, ryDeg, rzDeg) {
   node.rot[2] += rzDeg * DEG2RAD;
 }
 
+// Blade sweep angles, elevation and normalized wind-up / contact / follow-through.
+const CUTS = {
+  m1_1:     {yaw:[-86,83], pitch:[-31,42], timing:[.14,.30,.64]},
+  m1_2:     {yaw:[85,-102],pitch:[14,-8], timing:[.12,.28,.60]},
+  m1_3:     {yaw:[-89,64], pitch:[58,-31], timing:[.18,.35,.68]},
+  m1_4:     {yaw:[45,-28], pitch:[102,-36], timing:[.18,.35,.66]},
+  iaido:    {yaw:[82,-112],pitch:[-12,14], timing:[.22,.35,.63]},
+  crescent: {yaw:[-29,27], pitch:[-29,105], timing:[.09,.26,.44]},
+  flurry:   {yaw:[-77,77], pitch:[-12,27], timing:[0,.5,1]},
+};
+
+function cutSample(action, t) {
+  const cut = CUTS[action];
+  const [start, impact, end] = cut.timing;
+  // The blade accelerates into contact, then takes longer to settle.
+  const a = clamp((t-start)/(impact-start),0,1);
+  const b = clamp((t-impact)/(end-impact),0,1);
+  let u = .5*a*a + .5*(1-(1-b)**3);
+  let yaw = lerp(...cut.yaw,u);
+  let pitch = lerp(...cut.pitch,u);
+  if(action==='crescent' && t>.44){
+    u=smoothstep(.44,.79,t);
+    pitch=lerp(105,-35,u);
+    yaw=lerp(27,-18,u);
+  }
+  if(action==='flurry'){
+    const wave = Math.cos(5*Math.PI*t);
+    yaw = -76*wave;
+    pitch = 9+wave*24*Math.cos(2*Math.PI*t);
+    u=(1-wave)*.5;
+  }
+  return {yaw,pitch,extension:Math.sin(u*Math.PI),end};
+}
+
 export class BodyKunAnimator {
   constructor(fig) {
     this.fig = fig;
@@ -83,8 +117,11 @@ export class BodyKunAnimator {
     const telegraphT = cm ? clamp(cm.telegraphT || 0, 0, 1) : 0;
     const awakenT = cm ? clamp(cm.awakenT || 0, 0, 1) : 0;
 
+    const cut = action && CUTS[action] ? cutSample(action,at) : null;
+    const blend = cut ? smoothstep(0,action==='flurry' ? .07 : .15,at) *
+      (cm.queued ? 1 : 1-smoothstep(action==='flurry' ? .94 : action==='crescent' ? .81 : cut.end,1,at)) : 0;
     const bounce = mv * lerp(0.024, 0.062, run) * Math.abs(c);
-    const squash = this.landSquash * 0.145 + (action === 'iaido' && at < 0.28 ? 0.085 : 0);
+    const squash = this.landSquash * 0.145 + (action==='iaido' ? .06*(1-smoothstep(.17,.43,at))*blend : 0);
     const idlePelvisY = 0.782 + breath * 0.006;
     const airTuckY = air * clamp(this.smoothVy * 0.015, -0.02, 0.045);
     const pelvisY = idlePelvisY - bounce * 0.65 - squash + airTuckY;
@@ -98,7 +135,7 @@ export class BodyKunAnimator {
     let leanX = mv * lerp(8, 25, run) + squash * 90 + air * (flipX > 0.1 ? flipX : clamp(-this.smoothVy * 2.4, -18, 15));
     let twistY = mv * s * lerp(8, 16, run) * (1 - air);
     let rollZ = mv * s * lerp(1.6, 3.8, run) * (1 - air);
-    let extraSpinY = 0;
+
 
     if (dashT > 0) leanX += 26 * dashT;
     if (staggerT > 0) { leanX -= 22 * staggerT; rollZ += Math.sin(staggerT * 14) * 6; }
@@ -113,15 +150,16 @@ export class BodyKunAnimator {
     let elL = [lerp(-lerp(16, 72, run * mv), -58, air), 0, 0];
     let wrL = [-4, 0, -6];
 
-    if (sheathed && !action && !blocking) {
+    const carrying = drawT>0 && !action ? (drawT<.5 ? !sheathed : sheathed) : sheathed;
+    if (carrying && !blocking) {
       // Poised samurai hand resting near left-hip saya scabbard!
-      shL = [lerp(20, 12, mv), -26, 26];
+      shL = [lerp(20, 12, mv)+s*mv*10, -26, 26];
       elL = [-68, 0, 0];
       wrL = [8, -14, 18];
-      shR = [lerp(8, -14, mv), -10, -16 - mv * 10];
+      shR = [lerp(8, -14, mv)-s*mv*28, -10, -16 - mv * 10];
       elR = [lerp(-24, -46, mv), 0, 0];
       wrR = [-6, 0, 10];
-    } else if (!sheathed && !action && !blocking && !telegraphT && !staggerT) {
+    } else if (!carrying && !blocking && !telegraphT && !staggerT) {
       // Athletic Mugen drawn katana guard carry (blade catches cold moonlight clearly!)
       twistY += lerp(-16, -24, mv);
       shR = [lerp(28, 38, mv) + breath * 1.5, -24, -36 - mv * 12];
@@ -137,9 +175,9 @@ export class BodyKunAnimator {
       twistY += 32 * e;
       shR = [lerp(shR[0], -28, e), lerp(shR[1], 56, e), lerp(shR[2], 32, e)];
       elR = [lerp(elR[0], -76, e), 0, 0];
-      wrR = [-12, 22, -20];
-      shL = [26, -34, 24];
-      elL = [-72, 0, 0];
+      wrR = wrR.map((v,i)=>lerp(v,[-12,22,-20][i],e));
+      shL = shL.map((v,i)=>lerp(v,[26,-34,24][i],e));
+      elL = [lerp(elL[0],-72,e),0,0];
     }
 
     if (telegraphT > 0) {
@@ -154,87 +192,30 @@ export class BodyKunAnimator {
       elL = [-58, 0, 0];
     }
 
-    if (action) {
-      // Crisp fast anime easing (quick windup, blistering snap, short follow-through)
-      const e = smoothstep(0.12, 0.62, at);
-      if (action === 'm1_1') {
-        // Rising diagonal right -> left cut
-        twistY = lerp(38, -46, e);
-        abRy = lerp(18, -22, e); chRy = lerp(24, -26, e);
-        shR = [lerp(36, -98, e), lerp(-28, 62, e), lerp(-48, 28, e)];
-        elR = [lerp(-22, -46, e), 0, 0];
-        wrR = [lerp(-18, 22, e), lerp(-18, 26, e), lerp(-22, 18, e)];
-        shL = [lerp(-18, 34, e), -14, 34]; elL = [-58, 0, 0];
-      } else if (action === 'm1_2') {
-        // Sweeping horizontal backhand left -> right
-        twistY = lerp(-44, 52, e);
-        abRy = lerp(-20, 24, e); chRy = lerp(-26, 28, e);
-        shR = [lerp(-60, -34, e), lerp(68, -72, e), lerp(36, -64, e)];
-        elR = [lerp(-44, -18, e), 0, 0];
-        wrR = [lerp(18, -14, e), lerp(24, -30, e), lerp(26, -34, e)];
-        shL = [lerp(28, -26, e), 18, 38]; elL = [-62, 0, 0];
-      } else if (action === 'm1_3') {
-        // Spinning 360° overhead crescent cleave!
-        extraSpinY = at * 360;
-        leanX += lerp(-12, 22, e);
-        shR = [lerp(-162, 28, e), lerp(8, 32, e), lerp(-16, 14, e)];
-        elR = [lerp(-34, -18, e), 0, 0];
-        wrR = [lerp(-24, 18, e), 0, 8];
-        shL = [lerp(-118, 24, e), 14, 28]; elL = [-46, 0, 0];
-      } else if (action === 'm1_4') {
-        // Thunder finisher cross-slash lunge!
-        leanX += lerp(8, 30, e);
-        twistY = lerp(52, -62, e);
-        chRy = lerp(28, -32, e);
-        shR = [lerp(-124, 24, e), lerp(-42, 68, e), lerp(-54, 42, e)];
-        elR = [lerp(-24, -10, e), 0, 0];
-        wrR = [lerp(-16, 28, e), lerp(-22, 30, e), lerp(-24, 26, e)];
-        shL = [-32, -24, 46]; elL = [-48, 0, 0];
-      } else if (action === 'iaido') {
-        // Skill 1: Crouch-sheath -> supersonic horizontal flash draw!
-        if (at < 0.28) {
-          const w = at / 0.28;
-          leanX += 24 * w;
-          twistY = -36 * w;
-          shR = [16, 54, 16]; elR = [-86, 0, 0];
-          shL = [28, -38, 20]; elL = [-76, 0, 0];
-        } else {
-          const f = smoothstep(0.28, 0.56, at);
-          leanX += 28;
-          twistY = lerp(-46, 68, f);
-          chRy = lerp(-24, 34, f);
-          shR = [lerp(-40, -28, f), lerp(68, -76, f), lerp(28, -68, f)];
-          elR = [lerp(-58, -8, f), 0, 0];
-          wrR = [10, -26, -24];
-          shL = [22, -28, 42]; elL = [-68, 0, 0];
-        }
-      } else if (action === 'crescent') {
-        // Skill 2: Rising upper cleave -> plunging overhead slam!
-        if (at < 0.44) {
-          const u = smoothstep(0.0, 0.40, at);
-          leanX += lerp(20, -14, u);
-          shR = [lerp(42, -162, u), lerp(0, 14, u), lerp(-18, -10, u)];
-          elR = [-22, 0, 0];
-          shL = [lerp(20, -128, u), 0, 26]; elL = [-36, 0, 0];
-        } else {
-          const d = smoothstep(0.44, 0.72, at);
-          leanX += lerp(-14, 32, d);
-          shR = [lerp(-162, 34, d), lerp(14, 18, d), lerp(-10, 10, d)];
-          elR = [lerp(-22, -12, d), 0, 0];
-          shL = [lerp(-128, 28, d), 0, 26]; elL = [-44, 0, 0];
-        }
-      } else if (action === 'flurry') {
-        // Skill 3: Blistering 5-cut alternating katana storm!
-        const cyc = Math.sin(at * Math.PI * 5.0);
-        const cyc2 = Math.cos(at * Math.PI * 5.0);
-        leanX += 20;
-        twistY = cyc * 42;
-        chRy = cyc * 28;
-        shR = [-54 + cyc2 * 38, cyc * 64, cyc * 48];
-        elR = [-34 - Math.abs(cyc) * 24, 0, 0];
-        wrR = [cyc2 * 22, cyc * 28, cyc * 24];
-        shL = [-34, -22, 36]; elL = [-68, 0, 0];
-      }
+    if (cut) {
+      const {yaw,pitch,extension} = cut;
+      const heavy = action==='m1_4' || action==='crescent';
+      const drive = smoothstep(.12,.48,at);
+      const mixArm = (base,target) => base.map((v,i)=>lerp(v,target[i],blend));
+      // Hips lead, ribs turn next, then the elbow opens to put the edge through the target.
+      const lead = (CUTS[action].yaw[1] - CUTS[action].yaw[0]) * .045 * extension;
+      twistY = lerp(twistY, yaw*.16 + lead, blend);
+      abRy = lerp(abRy,yaw*.13,blend);
+      chRy = lerp(chRy,yaw*.19,blend);
+      leanX = lerp(leanX, (heavy?-6:3)+drive*(heavy?20:9),blend);
+      abRx = lerp(abRx,3+drive*4,blend);
+      chRx = lerp(chRx,2-pitch*.06,blend);
+      rollZ = lerp(rollZ,-yaw*.055,blend);
+      const lift = clamp(pitch,-35,95);
+      const shoulder = -47-lift*.76-16*extension;
+      const elbow = -37+22*extension;
+      shR = mixArm(shR,[shoulder,yaw*.37+12,-12+yaw*.12]);
+      elR = mixArm(elR,[elbow,0,0]);
+      wrR = mixArm(wrR,[-shoulder-elbow-pitch-leanX-abRx-chRx, yaw*.14, -yaw*.12]);
+      shL = mixArm(shL,[-31+drive*37,-yaw*.21,28+15*extension]);
+      elL = mixArm(elL,[-68+drive*20,0,0]);
+      wrL = mixArm(wrL,[4,-14,12]);
+      nm.pelvis.pos[1] -= blend*(1-air)*(.024+.028*drive);
     }
 
     if (blocking && !action) {
@@ -269,7 +250,7 @@ export class BodyKunAnimator {
     }
 
     nm.pelvis.rot[0] = leanX * DEG2RAD;
-    nm.pelvis.rot[1] = p.facingYaw + (twistY + extraSpinY) * DEG2RAD;
+    nm.pelvis.rot[1] = p.facingYaw + twistY * DEG2RAD;
     nm.pelvis.rot[2] = rollZ * DEG2RAD;
 
     setR(nm.abdomen, abRx, abRy, abRz);
@@ -281,18 +262,18 @@ export class BodyKunAnimator {
     setR(nm.head, -leanX * 0.14 + 3 + breath * 0.7 - (awakenT > 0 ? 18 : 0), gazeY * 0.35, -mv * s * 1.5);
 
     // Legs: athletic knee drive + soaring Jump tuck + wide sword stance during attacks!
-    const stanceSpread = action ? 14 : blocking ? 12 : 0;
+    const stanceSpread = action ? blend*(16+9*smoothstep(.1,.52,at)) : blocking ? 12 : 0;
     const hipSwing = mv * lerp(28, 56, run);
     const hipRA = lerp(s * hipSwing, -36 + clamp(this.smoothVy * 4.5, -20, 26), air) + stanceSpread * 0.6;
     const hipLA = lerp(-s * hipSwing, 22 + clamp(-this.smoothVy * 3.5, -18, 22), air) - stanceSpread * 0.6;
 
     const kneeR = lerp(
-      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : (action || blocking ? 16 : 3),
+      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : (blocking ? 16 : 3+blend*23),
       62 + this.doubleJumpSpin * 46,
       air
     ) + squash * 160;
     const kneeL = lerp(
-      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : (action || blocking ? 14 : 3),
+      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : (blocking ? 14 : 3+blend*12),
       30 + this.doubleJumpSpin * 56,
       air
     ) + squash * 160;
@@ -329,10 +310,28 @@ export class BodyKunAnimator {
 
     // Extra subtle sword rotation inside hand so edge slices cleanly during arcs
     if (nm.katana && !sheathed) {
-      if (action === 'm1_1' || action === 'm1_4') addR(nm.wrist_R, 8, 0, -12);
+
       if (blocking) addR(nm.wrist_R, 14, -18, 22);
     }
 
+    // Carry the outgoing pose into the next attack, including interrupted combos.
+    if (action && (this.lastAction!==action || at<this.lastPhase)) this.entryPose=this.lastPose;
+    if (action && this.entryPose && at<.16){
+      const entry = smoothstep(0,.16,at);
+      for (const [name,angles] of Object.entries(this.entryPose)){
+        const rot=nm[name].rot;
+        for(let i=0;i<3;i++){
+          const delta=rot[i]-angles[i];
+          rot[i]=angles[i]+Math.atan2(Math.sin(delta),Math.cos(delta))*entry;
+        }
+      }
+    }
+    this.lastAction=action;
+    this.lastPhase=at;
+    this.lastPose={};
+    for(const name of ['pelvis','abdomen','chest','shoulder_R','elbow_R','wrist_R','shoulder_L','elbow_L','wrist_L','hip_R','hip_L','knee_R','knee_L']){
+      this.lastPose[name]=nm[name].rot.slice();
+    }
     this.fig.updateWorld();
   }
 }

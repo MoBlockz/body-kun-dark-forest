@@ -747,12 +747,12 @@ export class ForestGameRenderer {
       out vec4 fragColor;
       void main() {
         float ageFade = clamp(1.0 - vUV.x, 0.0, 1.0);
-        float edge = 1.-.22*vUV.x*vUV.x;
-        float tipMask = smoothstep(.12+.54*vUV.x,.92,vUV.y)*(1.-smoothstep(edge-.025,edge,vUV.y));
+        float edge = 1.-.065*vUV.x*vUV.x;
+        float tipMask = smoothstep(.48+.35*vUV.x,.94,vUV.y)*(1.-smoothstep(edge-.025,edge,vUV.y));
         float core=1.-smoothstep(.008,.038,abs(vUV.y-edge+.047));
         float thread=1.-smoothstep(.003,.014,abs(vUV.y-edge+.15+.04*vUV.x));
         vec3 color=mix(vColA,vColB,smoothstep(.18,.94,vUV.y));
-        float a=(.38*tipMask+.9*core+.42*thread)*ageFade*clamp(vAlpha,0.,1.2);
+        float a=(.29*tipMask+.91*core+.38*thread)*ageFade*clamp(vAlpha,0.,1.2);
         fragColor=vec4(mix(color*1.38,vec3(2.1,2.4,2.65),core*.75),min(1.,a));
       }
     `);

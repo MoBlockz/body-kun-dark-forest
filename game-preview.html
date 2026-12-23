@@ -20,6 +20,7 @@
     touch-action: pan-y; overscroll-behavior: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
+  body:not(.menu), body:not(.menu) * {touch-action:none; -webkit-user-select:none;}
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 
   /* Top MugeN HUD */
@@ -232,7 +233,7 @@
   #rivalHud{position:absolute;left:50%;transform:translateX(-50%)}
   .hud-right .settings-bar{display:none;position:fixed;right:12px;top:52px;max-width:235px;flex-wrap:wrap}
   .hud-right .settings-bar.open{display:flex}
-  #btnGear{display:block}
+  #btnGear{display:block;pointer-events:auto}
   .hud-top .meter,.hud-top .fill,.hotbar .slot{border-radius:1px}
   #pHpFill{background:#d9c29c} #rHpFill{background:#b54e57}
   #hudStreak{color:#dec799}
@@ -344,6 +345,7 @@
       <button class="pill" data-qual="perf">Perf</button>
       <div class="sep"></div>
       <button class="pill active" id="btnAudio">Audio</button>
+      <button class="pill" id="btnCamera">Reset view</button>
       <button class="pill" id="btnReset">Reset</button>
     </div>
   </div>
@@ -4440,6 +4442,40 @@ function addR(node, rxDeg, ryDeg, rzDeg) {
   node.rot[1] += ryDeg * DEG2RAD;
   node.rot[2] += rzDeg * DEG2RAD;
 }
+
+// Blade sweep angles, elevation and normalized wind-up / contact / follow-through.
+const CUTS = {
+  m1_1:     {yaw:[-86,83], pitch:[-31,42], timing:[.14,.30,.64]},
+  m1_2:     {yaw:[85,-102],pitch:[14,-8], timing:[.12,.28,.60]},
+  m1_3:     {yaw:[-89,64], pitch:[58,-31], timing:[.18,.35,.68]},
+  m1_4:     {yaw:[45,-28], pitch:[102,-36], timing:[.18,.35,.66]},
+  iaido:    {yaw:[82,-112],pitch:[-12,14], timing:[.22,.35,.63]},
+  crescent: {yaw:[-29,27], pitch:[-29,105], timing:[.09,.26,.44]},
+  flurry:   {yaw:[-77,77], pitch:[-12,27], timing:[0,.5,1]},
+};
+
+function cutSample(action, t) {
+  const cut = CUTS[action];
+  const [start, impact, end] = cut.timing;
+  // The blade accelerates into contact, then takes longer to settle.
+  const a = clamp((t-start)/(impact-start),0,1);
+  const b = clamp((t-impact)/(end-impact),0,1);
+  let u = .5*a*a + .5*(1-(1-b)**3);
+  let yaw = lerp(...cut.yaw,u);
+  let pitch = lerp(...cut.pitch,u);
+  if(action==='crescent' && t>.44){
+    u=smoothstep(.44,.79,t);
+    pitch=lerp(105,-35,u);
+    yaw=lerp(27,-18,u);
+  }
+  if(action==='flurry'){
+    const wave = Math.cos(5*Math.PI*t);
+    yaw = -76*wave;
+    pitch = 9+wave*24*Math.cos(2*Math.PI*t);
+    u=(1-wave)*.5;
+  }
+  return {yaw,pitch,extension:Math.sin(u*Math.PI),end};
+}
 class BodyKunAnimator {
   constructor(fig) {
     this.fig = fig;
@@ -4506,8 +4542,11 @@ class BodyKunAnimator {
     const telegraphT = cm ? clamp(cm.telegraphT || 0, 0, 1) : 0;
     const awakenT = cm ? clamp(cm.awakenT || 0, 0, 1) : 0;
 
+    const cut = action && CUTS[action] ? cutSample(action,at) : null;
+    const blend = cut ? smoothstep(0,action==='flurry' ? .07 : .15,at) *
+      (cm.queued ? 1 : 1-smoothstep(action==='flurry' ? .94 : action==='crescent' ? .81 : cut.end,1,at)) : 0;
     const bounce = mv * lerp(0.024, 0.062, run) * Math.abs(c);
-    const squash = this.landSquash * 0.145 + (action === 'iaido' && at < 0.28 ? 0.085 : 0);
+    const squash = this.landSquash * 0.145 + (action==='iaido' ? .06*(1-smoothstep(.17,.43,at))*blend : 0);
     const idlePelvisY = 0.782 + breath * 0.006;
     const airTuckY = air * clamp(this.smoothVy * 0.015, -0.02, 0.045);
     const pelvisY = idlePelvisY - bounce * 0.65 - squash + airTuckY;
@@ -4521,7 +4560,7 @@ class BodyKunAnimator {
     let leanX = mv * lerp(8, 25, run) + squash * 90 + air * (flipX > 0.1 ? flipX : clamp(-this.smoothVy * 2.4, -18, 15));
     let twistY = mv * s * lerp(8, 16, run) * (1 - air);
     let rollZ = mv * s * lerp(1.6, 3.8, run) * (1 - air);
-    let extraSpinY = 0;
+
 
     if (dashT > 0) leanX += 26 * dashT;
     if (staggerT > 0) { leanX -= 22 * staggerT; rollZ += Math.sin(staggerT * 14) * 6; }
@@ -4536,15 +4575,16 @@ class BodyKunAnimator {
     let elL = [lerp(-lerp(16, 72, run * mv), -58, air), 0, 0];
     let wrL = [-4, 0, -6];
 
-    if (sheathed && !action && !blocking) {
+    const carrying = drawT>0 && !action ? (drawT<.5 ? !sheathed : sheathed) : sheathed;
+    if (carrying && !blocking) {
       // Poised samurai hand resting near left-hip saya scabbard!
-      shL = [lerp(20, 12, mv), -26, 26];
+      shL = [lerp(20, 12, mv)+s*mv*10, -26, 26];
       elL = [-68, 0, 0];
       wrL = [8, -14, 18];
-      shR = [lerp(8, -14, mv), -10, -16 - mv * 10];
+      shR = [lerp(8, -14, mv)-s*mv*28, -10, -16 - mv * 10];
       elR = [lerp(-24, -46, mv), 0, 0];
       wrR = [-6, 0, 10];
-    } else if (!sheathed && !action && !blocking && !telegraphT && !staggerT) {
+    } else if (!carrying && !blocking && !telegraphT && !staggerT) {
       // Athletic Mugen drawn katana guard carry (blade catches cold moonlight clearly!)
       twistY += lerp(-16, -24, mv);
       shR = [lerp(28, 38, mv) + breath * 1.5, -24, -36 - mv * 12];
@@ -4560,9 +4600,9 @@ class BodyKunAnimator {
       twistY += 32 * e;
       shR = [lerp(shR[0], -28, e), lerp(shR[1], 56, e), lerp(shR[2], 32, e)];
       elR = [lerp(elR[0], -76, e), 0, 0];
-      wrR = [-12, 22, -20];
-      shL = [26, -34, 24];
-      elL = [-72, 0, 0];
+      wrR = wrR.map((v,i)=>lerp(v,[-12,22,-20][i],e));
+      shL = shL.map((v,i)=>lerp(v,[26,-34,24][i],e));
+      elL = [lerp(elL[0],-72,e),0,0];
     }
 
     if (telegraphT > 0) {
@@ -4577,87 +4617,30 @@ class BodyKunAnimator {
       elL = [-58, 0, 0];
     }
 
-    if (action) {
-      // Crisp fast anime easing (quick windup, blistering snap, short follow-through)
-      const e = smoothstep(0.12, 0.62, at);
-      if (action === 'm1_1') {
-        // Rising diagonal right -> left cut
-        twistY = lerp(38, -46, e);
-        abRy = lerp(18, -22, e); chRy = lerp(24, -26, e);
-        shR = [lerp(36, -98, e), lerp(-28, 62, e), lerp(-48, 28, e)];
-        elR = [lerp(-22, -46, e), 0, 0];
-        wrR = [lerp(-18, 22, e), lerp(-18, 26, e), lerp(-22, 18, e)];
-        shL = [lerp(-18, 34, e), -14, 34]; elL = [-58, 0, 0];
-      } else if (action === 'm1_2') {
-        // Sweeping horizontal backhand left -> right
-        twistY = lerp(-44, 52, e);
-        abRy = lerp(-20, 24, e); chRy = lerp(-26, 28, e);
-        shR = [lerp(-60, -34, e), lerp(68, -72, e), lerp(36, -64, e)];
-        elR = [lerp(-44, -18, e), 0, 0];
-        wrR = [lerp(18, -14, e), lerp(24, -30, e), lerp(26, -34, e)];
-        shL = [lerp(28, -26, e), 18, 38]; elL = [-62, 0, 0];
-      } else if (action === 'm1_3') {
-        // Spinning 360° overhead crescent cleave!
-        extraSpinY = at * 360;
-        leanX += lerp(-12, 22, e);
-        shR = [lerp(-162, 28, e), lerp(8, 32, e), lerp(-16, 14, e)];
-        elR = [lerp(-34, -18, e), 0, 0];
-        wrR = [lerp(-24, 18, e), 0, 8];
-        shL = [lerp(-118, 24, e), 14, 28]; elL = [-46, 0, 0];
-      } else if (action === 'm1_4') {
-        // Thunder finisher cross-slash lunge!
-        leanX += lerp(8, 30, e);
-        twistY = lerp(52, -62, e);
-        chRy = lerp(28, -32, e);
-        shR = [lerp(-124, 24, e), lerp(-42, 68, e), lerp(-54, 42, e)];
-        elR = [lerp(-24, -10, e), 0, 0];
-        wrR = [lerp(-16, 28, e), lerp(-22, 30, e), lerp(-24, 26, e)];
-        shL = [-32, -24, 46]; elL = [-48, 0, 0];
-      } else if (action === 'iaido') {
-        // Skill 1: Crouch-sheath -> supersonic horizontal flash draw!
-        if (at < 0.28) {
-          const w = at / 0.28;
-          leanX += 24 * w;
-          twistY = -36 * w;
-          shR = [16, 54, 16]; elR = [-86, 0, 0];
-          shL = [28, -38, 20]; elL = [-76, 0, 0];
-        } else {
-          const f = smoothstep(0.28, 0.56, at);
-          leanX += 28;
-          twistY = lerp(-46, 68, f);
-          chRy = lerp(-24, 34, f);
-          shR = [lerp(-40, -28, f), lerp(68, -76, f), lerp(28, -68, f)];
-          elR = [lerp(-58, -8, f), 0, 0];
-          wrR = [10, -26, -24];
-          shL = [22, -28, 42]; elL = [-68, 0, 0];
-        }
-      } else if (action === 'crescent') {
-        // Skill 2: Rising upper cleave -> plunging overhead slam!
-        if (at < 0.44) {
-          const u = smoothstep(0.0, 0.40, at);
-          leanX += lerp(20, -14, u);
-          shR = [lerp(42, -162, u), lerp(0, 14, u), lerp(-18, -10, u)];
-          elR = [-22, 0, 0];
-          shL = [lerp(20, -128, u), 0, 26]; elL = [-36, 0, 0];
-        } else {
-          const d = smoothstep(0.44, 0.72, at);
-          leanX += lerp(-14, 32, d);
-          shR = [lerp(-162, 34, d), lerp(14, 18, d), lerp(-10, 10, d)];
-          elR = [lerp(-22, -12, d), 0, 0];
-          shL = [lerp(-128, 28, d), 0, 26]; elL = [-44, 0, 0];
-        }
-      } else if (action === 'flurry') {
-        // Skill 3: Blistering 5-cut alternating katana storm!
-        const cyc = Math.sin(at * Math.PI * 5.0);
-        const cyc2 = Math.cos(at * Math.PI * 5.0);
-        leanX += 20;
-        twistY = cyc * 42;
-        chRy = cyc * 28;
-        shR = [-54 + cyc2 * 38, cyc * 64, cyc * 48];
-        elR = [-34 - Math.abs(cyc) * 24, 0, 0];
-        wrR = [cyc2 * 22, cyc * 28, cyc * 24];
-        shL = [-34, -22, 36]; elL = [-68, 0, 0];
-      }
+    if (cut) {
+      const {yaw,pitch,extension} = cut;
+      const heavy = action==='m1_4' || action==='crescent';
+      const drive = smoothstep(.12,.48,at);
+      const mixArm = (base,target) => base.map((v,i)=>lerp(v,target[i],blend));
+      // Hips lead, ribs turn next, then the elbow opens to put the edge through the target.
+      const lead = (CUTS[action].yaw[1] - CUTS[action].yaw[0]) * .045 * extension;
+      twistY = lerp(twistY, yaw*.16 + lead, blend);
+      abRy = lerp(abRy,yaw*.13,blend);
+      chRy = lerp(chRy,yaw*.19,blend);
+      leanX = lerp(leanX, (heavy?-6:3)+drive*(heavy?20:9),blend);
+      abRx = lerp(abRx,3+drive*4,blend);
+      chRx = lerp(chRx,2-pitch*.06,blend);
+      rollZ = lerp(rollZ,-yaw*.055,blend);
+      const lift = clamp(pitch,-35,95);
+      const shoulder = -47-lift*.76-16*extension;
+      const elbow = -37+22*extension;
+      shR = mixArm(shR,[shoulder,yaw*.37+12,-12+yaw*.12]);
+      elR = mixArm(elR,[elbow,0,0]);
+      wrR = mixArm(wrR,[-shoulder-elbow-pitch-leanX-abRx-chRx, yaw*.14, -yaw*.12]);
+      shL = mixArm(shL,[-31+drive*37,-yaw*.21,28+15*extension]);
+      elL = mixArm(elL,[-68+drive*20,0,0]);
+      wrL = mixArm(wrL,[4,-14,12]);
+      nm.pelvis.pos[1] -= blend*(1-air)*(.024+.028*drive);
     }
 
     if (blocking && !action) {
@@ -4692,7 +4675,7 @@ class BodyKunAnimator {
     }
 
     nm.pelvis.rot[0] = leanX * DEG2RAD;
-    nm.pelvis.rot[1] = p.facingYaw + (twistY + extraSpinY) * DEG2RAD;
+    nm.pelvis.rot[1] = p.facingYaw + twistY * DEG2RAD;
     nm.pelvis.rot[2] = rollZ * DEG2RAD;
 
     setR(nm.abdomen, abRx, abRy, abRz);
@@ -4704,18 +4687,18 @@ class BodyKunAnimator {
     setR(nm.head, -leanX * 0.14 + 3 + breath * 0.7 - (awakenT > 0 ? 18 : 0), gazeY * 0.35, -mv * s * 1.5);
 
     // Legs: athletic knee drive + soaring Jump tuck + wide sword stance during attacks!
-    const stanceSpread = action ? 14 : blocking ? 12 : 0;
+    const stanceSpread = action ? blend*(16+9*smoothstep(.1,.52,at)) : blocking ? 12 : 0;
     const hipSwing = mv * lerp(28, 56, run);
     const hipRA = lerp(s * hipSwing, -36 + clamp(this.smoothVy * 4.5, -20, 26), air) + stanceSpread * 0.6;
     const hipLA = lerp(-s * hipSwing, 22 + clamp(-this.smoothVy * 3.5, -18, 22), air) - stanceSpread * 0.6;
 
     const kneeR = lerp(
-      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : (action || blocking ? 16 : 3),
+      mv > 0.03 ? lerp(6, 86, Math.max(0, -c) * lerp(0.55, 1.0, run) * mv + Math.max(0, s) * 0.18 * mv) : (blocking ? 16 : 3+blend*23),
       62 + this.doubleJumpSpin * 46,
       air
     ) + squash * 160;
     const kneeL = lerp(
-      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : (action || blocking ? 14 : 3),
+      mv > 0.03 ? lerp(6, 86, Math.max(0, c) * lerp(0.55, 1.0, run) * mv + Math.max(0, -s) * 0.18 * mv) : (blocking ? 14 : 3+blend*12),
       30 + this.doubleJumpSpin * 56,
       air
     ) + squash * 160;
@@ -4752,10 +4735,28 @@ class BodyKunAnimator {
 
     // Extra subtle sword rotation inside hand so edge slices cleanly during arcs
     if (nm.katana && !sheathed) {
-      if (action === 'm1_1' || action === 'm1_4') addR(nm.wrist_R, 8, 0, -12);
+
       if (blocking) addR(nm.wrist_R, 14, -18, 22);
     }
 
+    // Carry the outgoing pose into the next attack, including interrupted combos.
+    if (action && (this.lastAction!==action || at<this.lastPhase)) this.entryPose=this.lastPose;
+    if (action && this.entryPose && at<.16){
+      const entry = smoothstep(0,.16,at);
+      for (const [name,angles] of Object.entries(this.entryPose)){
+        const rot=nm[name].rot;
+        for(let i=0;i<3;i++){
+          const delta=rot[i]-angles[i];
+          rot[i]=angles[i]+Math.atan2(Math.sin(delta),Math.cos(delta))*entry;
+        }
+      }
+    }
+    this.lastAction=action;
+    this.lastPhase=at;
+    this.lastPose={};
+    for(const name of ['pelvis','abdomen','chest','shoulder_R','elbow_R','wrist_R','shoulder_L','elbow_L','wrist_L','hip_R','hip_L','knee_R','knee_L']){
+      this.lastPose[name]=nm[name].rot.slice();
+    }
     this.fig.updateWorld();
   }
 }
@@ -5505,12 +5506,12 @@ class ForestGameRenderer {
       out vec4 fragColor;
       void main() {
         float ageFade = clamp(1.0 - vUV.x, 0.0, 1.0);
-        float edge = 1.-.22*vUV.x*vUV.x;
-        float tipMask = smoothstep(.12+.54*vUV.x,.92,vUV.y)*(1.-smoothstep(edge-.025,edge,vUV.y));
+        float edge = 1.-.065*vUV.x*vUV.x;
+        float tipMask = smoothstep(.48+.35*vUV.x,.94,vUV.y)*(1.-smoothstep(edge-.025,edge,vUV.y));
         float core=1.-smoothstep(.008,.038,abs(vUV.y-edge+.047));
         float thread=1.-smoothstep(.003,.014,abs(vUV.y-edge+.15+.04*vUV.x));
         vec3 color=mix(vColA,vColB,smoothstep(.18,.94,vUV.y));
-        float a=(.38*tipMask+.9*core+.42*thread)*ageFade*clamp(vAlpha,0.,1.2);
+        float a=(.29*tipMask+.91*core+.38*thread)*ageFade*clamp(vAlpha,0.,1.2);
         fragColor=vec4(mix(color*1.38,vec3(2.1,2.4,2.65),core*.75),min(1.,a));
       }
     `);
@@ -6755,11 +6756,11 @@ class ForestAudio {
 
 
 const SLASH_META = {
-  m1_1:     { dur: 0.30, hit0: 0.26, hit1: 0.62, dmg: 11, range: 2.95, kb: 2.4, heavy: false, lunge: 4.4 },
-  m1_2:     { dur: 0.29, hit0: 0.24, hit1: 0.60, dmg: 12, range: 3.05, kb: 2.8, heavy: false, lunge: 4.8 },
-  m1_3:     { dur: 0.38, hit0: 0.30, hit1: 0.68, dmg: 15, range: 3.25, kb: 3.8, heavy: true,  lunge: 5.8 },
-  m1_4:     { dur: 0.42, hit0: 0.28, hit1: 0.66, dmg: 20, range: 3.55, kb: 8.4, heavy: true,  lunge: 7.4 },
-  iaido:    { dur: 0.46, hit0: 0.30, hit1: 0.62, dmg: 24, range: 4.65, kb: 7.2, heavy: true,  lunge: 15.0 },
+  m1_1:     { dur: 0.30, hit0: 0.3, hit1: 0.62, dmg: 11, range: 2.95, kb: 2.4, heavy: false, lunge: 4.4 },
+  m1_2:     { dur: 0.29, hit0: 0.25, hit1: 0.60, dmg: 12, range: 3.05, kb: 2.8, heavy: false, lunge: 4.8 },
+  m1_3:     { dur: 0.38, hit0: 0.35, hit1: 0.68, dmg: 15, range: 3.25, kb: 3.8, heavy: true,  lunge: 5.8 },
+  m1_4:     { dur: 0.42, hit0: 0.38, hit1: 0.66, dmg: 20, range: 3.55, kb: 8.4, heavy: true,  lunge: 7.4 },
+  iaido:    { dur: 0.46, hit0: 0.33, hit1: 0.62, dmg: 24, range: 4.65, kb: 7.2, heavy: true,  lunge: 15.0 },
   crescent: { dur: 0.56, hit0: 0.22, hit1: 0.78, dmg: 26, range: 3.65, kb: 5.5, heavy: true,  lunge: 6.2, launch: 7.8 },
   flurry:   { dur: 0.74, hit0: 0.10, hit1: 0.90, dmg: 7,  range: 3.35, kb: 1.9, heavy: false, lunge: 6.5, multi: 5 },
 };
@@ -6952,7 +6953,7 @@ function bootGame(opts = {}) {
     player.cds = [0, 0, 0]; player.dashCD = 0; player.chaseCD = 0; player.prevBlade = null;
     fig.setSheathed(false, 0);
     renderer.breakTrail('player');
-    cam.yaw = 0.24; cam.pitch = 0.245;
+    resetView(); cam.yaw = 0.24;
     touchSprint = false;
     if (btnSprint) btnSprint.classList.remove('active');
     if(mode!=='roam') resetRival(5.2);
@@ -6967,7 +6968,7 @@ function bootGame(opts = {}) {
   function faceToward(ent, tx, tz) { ent.facingYaw = Math.atan2(tx - ent.x, tz - ent.z); }
 
   function toggleSheathe() {
-    if (player.action || player.staggerT > 0) return;
+    if (player.action || player.staggerT > 0 || player.drawT>0) return;
     player.sheathed = !player.sheathed;
     player.drawT = 0.30;
     audio.playDraw(!player.sheathed);
@@ -6984,11 +6985,12 @@ function bootGame(opts = {}) {
   function startPlayerAction(actName) {
     const meta = SLASH_META[actName];
     if (!meta || player.staggerT > 0) return;
-    if (player.sheathed) {
+    if (player.sheathed || fig.isSheathed) {
       player.sheathed = false;
-      player.drawT = 0.20;
+      player.drawT = 0;
       fig.setSheathed(false, 0);
       audio.playDraw(true);
+      if (calloutEl && calloutEl.textContent==='SHEATHED') calloutEl.className='';
       if (btnSheathe) btnSheathe.classList.remove('active');
     }
     player.blocking = false;
@@ -7104,8 +7106,8 @@ function bootGame(opts = {}) {
 
   function pressBlock() {
     if (player.staggerT > 0 || player.action || intermission) return;
-    if (player.sheathed) {
-      player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
+    if (player.sheathed || fig.isSheathed) {
+      player.drawT=0; player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
       if (btnSheathe) btnSheathe.classList.remove('active');
     }
     player.blocking = true;
@@ -7125,7 +7127,36 @@ function bootGame(opts = {}) {
   const lookPointers = new Map();
   let joyPointerId = null, joyX = 0, joyY = 0;
   let touchSprint = false;
-  let prevPinchDist = 0;
+  let pinch = null;
+  function clearLook() {
+    lookPointers.clear();
+    pinch = null;
+  }
+  function resetView() {
+    clearLook();
+    cam.dist = 4.25;
+    cam.pitch = .245;
+    cam.yaw = player.facingYaw - Math.PI;
+  }
+  document.getElementById('btnCamera').onclick = () => {
+    resetView();
+    topSettings.classList.remove('open');
+  };
+  // Safari can also emit native gestures while the canvas receives pointer events.
+  const stopGameZoom = e => {
+    if (!opening() && e.cancelable) e.preventDefault();
+  };
+  for (const name of ['gesturestart','gesturechange','gestureend','dblclick']) {
+    document.addEventListener(name, stopGameZoom, {capture:true, passive:false});
+  }
+  for (const name of ['touchstart','touchmove','touchend']) {
+    document.addEventListener(name, e => {
+      // These controls are handled by Pointer Events. Leave settings clicks intact.
+      if (e.touches.length > 1 || e.target.closest('#gameCanvas,#mobileControls,.hotbar-wrap')) stopGameZoom(e);
+    }, {capture:true, passive:false});
+  }
+  window.addEventListener('orientationchange',clearLook);
+  document.addEventListener('visibilitychange',clearLook);
   let mouseMovedDist = 0;
 
   function getDesiredMoveDir() {
@@ -7178,7 +7209,7 @@ function bootGame(opts = {}) {
   });
 
   window.addEventListener('blur', () => {
-    keys.clear(); blockPointers.clear(); m1Pointers.clear(); jumpPointers.clear(); lookPointers.clear();
+    keys.clear(); blockPointers.clear(); m1Pointers.clear(); jumpPointers.clear(); clearLook();
     joyPointerId = null; joyX = 0; joyY = 0;
     if (joyKnob) joyKnob.style.transform = 'translate3d(0px,0px,0)';
     if (joyBase) joyBase.classList.remove('active', 'sprinting');
@@ -7202,12 +7233,14 @@ function bootGame(opts = {}) {
       return;
     }
     if (e.pointerType === 'mouse' && e.button === 2) { pressBlock(); return; }
+    if (lookPointers.size >= 2) return;
     mouseMovedDist = 0;
-    lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch:e.pointerType==='touch' });
     try { canvas.setPointerCapture(e.pointerId); } catch {}
     if (lookPointers.size === 2) {
       const pts = [...lookPointers.values()];
-      prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const gap = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinch = pts.every(p=>p.touch) && gap>32 ? {gap, distance:cam.dist} : null;
     }
   });
   window.addEventListener('pointermove', (e) => {
@@ -7225,25 +7258,28 @@ function bootGame(opts = {}) {
         cam.yaw -= dx * sx;
         cam.pitch = clamp(cam.pitch + dy * sy, -0.38, 0.72);
       } else {
-        lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        const pts = [...lookPointers.values()];
-        const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        if (prevPinchDist > 0) cam.dist = clamp(cam.dist - (curDist - prevPinchDist) * 0.015, 2.35, 8.2);
-        prevPinchDist = curDist;
+        if (!pinch) return;
+        Object.assign(lookPointers.get(e.pointerId),{x:e.clientX,y:e.clientY});
+        const [a,b]=lookPointers.values();
+        const gap=Math.hypot(a.x-b.x,a.y-b.y);
+        const delta=gap-pinch.gap;
+        const travel=Math.sign(delta)*Math.max(0,Math.abs(delta)-12);
+        cam.dist=clamp(pinch.distance*Math.exp(-travel*.0035),2.65,7.5);
       }
     }
   });
   const endLook = (e) => {
     if (e.pointerType === 'mouse' && e.button === 2 && blockPointers.size === 0 && !keys.has('f')) releaseBlock();
-    if (e.pointerType === 'mouse' && e.button === 0 && lookPointers.has(e.pointerId) && mouseMovedDist < 6) triggerM1();
-    lookPointers.delete(e.pointerId);
-    if (lookPointers.size < 2) prevPinchDist = 0;
+    if (e.type === 'pointerup' && e.pointerType === 'mouse' && e.button === 0 && lookPointers.has(e.pointerId) && mouseMovedDist < 6) triggerM1();
+    if (lookPointers.delete(e.pointerId)) pinch = null;
   };
   canvas.addEventListener('pointerup', endLook);
   canvas.addEventListener('pointercancel', endLook);
+  canvas.addEventListener('lostpointercapture', endLook);
   window.addEventListener('pointerup', (e) => { if (lookPointers.has(e.pointerId)) endLook(e); });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (e.ctrlKey || opening()) return;
     cam.dist = clamp(cam.dist + e.deltaY * 0.0035, 2.35, 8.2);
   }, { passive: false });
 
@@ -7382,30 +7418,42 @@ function bootGame(opts = {}) {
     }
   }
 
-  function resolveBladeTrail(who, ent, figObj, colA, colB, force = false) {
-    const active = force || !!ent.action || ent.drawT > 0.05;
-    if (!active) { ent.prevBlade = null; return; }
-    const cur = getBladeWorld(figObj);
-    if (ent.prevBlade) {
-      const steps = 4;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const b = [
-          lerp(ent.prevBlade.base[0], cur.base[0], t),
-          lerp(ent.prevBlade.base[1], cur.base[1], t),
-          lerp(ent.prevBlade.base[2], cur.base[2], t),
-        ];
-        const tp = [
-          lerp(ent.prevBlade.tip[0], cur.tip[0], t),
-          lerp(ent.prevBlade.tip[1], cur.tip[1], t),
-          lerp(ent.prevBlade.tip[2], cur.tip[2], t),
-        ];
-        renderer.pushTrail(who, b, tp, colA, colB, ent.action === 'iaido' ? 0.30 : 0.22, ent.action === 'm1_4' || ent.action === 'iaido' ? 2.2 : 1.75);
-      }
-    } else {
-      renderer.pushTrail(who, cur.base, cur.tip, colA, colB, 0.22, 1.75);
+  function resolveBladeTrail(who, ent, figObj, colA, colB) {
+    const meta = SLASH_META[ent.action];
+    const t = meta ? ent.actionElapsed / ent.actionDur : 0;
+    const flurry = ent.action === 'flurry';
+    const stroke = flurry ? Math.min(4,Math.floor(t*5)) : 0;
+    const phase = flurry ? t*5-stroke : t;
+    // Don't paint a triangle across the draw, recovery or a change of direction.
+    const active = meta && !ent.sheathed && (flurry ? phase>.05 && phase<.96 :
+      t >= meta.hit0-.12 && t <= meta.hit1+.035);
+    if (!active) {
+      if (ent.prevBlade) renderer.breakTrail(who);
+      ent.prevBlade = null;
+      return;
     }
-    ent.prevBlade = cur;
+    const cur = getBladeWorld(figObj);
+    const prev = ent.prevBlade;
+    const life = flurry ? .095 : meta.heavy ? .17 : .135;
+    const strength = meta.heavy ? 1.65 : 1.3;
+    const direction = v3.sub(cur.tip,cur.base);
+    const last = prev && v3.sub(prev.tip,prev.base);
+    if (!prev || prev.stroke!==stroke || v3.dist(cur.base,prev.base)>.65 || v3.dot(last,direction)<0) {
+      renderer.breakTrail(who);
+      renderer.pushTrail(who,cur.base,cur.tip,colA,colB,life,strength);
+    } else {
+      // Interpolate the direction on a sphere so the blade never shortens mid-cut.
+      const steps = Math.min(6,Math.max(1,Math.ceil(v3.dist(prev.tip,cur.tip)/.095)));
+      for(let i=1;i<=steps;i++) {
+        const u=i/steps;
+        const base=v3.lerp(prev.base,cur.base,u);
+        const axis=v3.norm(v3.lerp(last,direction,u));
+        const tip=v3.add(base,v3.scale(axis,v3.dist(cur.base,cur.tip)));
+        renderer.pushTrail(who,base,tip,colA,colB,life,strength);
+      }
+    }
+    cur.stroke=stroke;
+    ent.prevBlade=cur;
   }
 
   function handlePlayerHitOnRival(meta) {
@@ -7655,11 +7703,12 @@ function bootGame(opts = {}) {
     if (rival.y <= rf) { rival.y = rf; rival.vy = 0; rival.grounded = true; }
 
     rivalAnim.update(dt, {
-      speed: Math.hypot(rival.vx, rival.vz), maxRun: 4.9, maxSprint: 8.4,
+      speed: rival.action ? 0 : Math.hypot(rival.vx, rival.vz), maxRun: 4.9, maxSprint: 8.4,
       grounded: rival.grounded, vy: rival.vy, lookYawDiff: 0,
       worldX: rival.x, worldY: rival.y, worldZ: rival.z, facingYaw: rival.facingYaw,
       combat: {
         sheathed: rival.sheathed, drawT: 0, action: rival.action,
+        queued: mode==='local' && keys.has('k'),
         actionT: rival.action ? rival.actionElapsed / rival.actionDur : 0,
         blocking: rival.blocking, parryFlash: rival.parryFlash,
         staggerT: rival.staggerT > 0 ? Math.min(1, rival.staggerT * 1.4) : 0,
@@ -7721,8 +7770,11 @@ function bootGame(opts = {}) {
     if (m1Pointers.size > 0 || keys.has('x')) triggerM1();
 
     // Sync scabbard mount smoothly during draw/sheathe
-    if (player.drawT > 0.12 && player.sheathed) fig.setSheathed(true, (1 - player.drawT / 0.30) * 0.45);
-    else fig.setSheathed(player.sheathed, 0);
+    if (player.drawT>0 && !player.action && !player.blocking) {
+      const progress = player.drawT/.30;
+      const drawn = player.sheathed ? progress : 1-progress;
+      fig.setSheathed(drawn<.5,drawn*.93);
+    } else fig.setSheathed(player.sheathed,0);
 
     // Player movement (suppressed partially during slash/dash/stagger)
     const mv = getDesiredMoveDir();
@@ -7751,7 +7803,7 @@ function bootGame(opts = {}) {
       const meta = SLASH_META[player.action];
       const t = player.actionElapsed / player.actionDur;
       if (meta.multi) {
-        const expected = Math.floor(clamp((t - meta.hit0) / (meta.hit1 - meta.hit0), 0, 1) * meta.multi);
+        const expected = Math.min(meta.multi, Math.floor(t * meta.multi + .5));
         if (expected > player.hitTicksDone && t >= meta.hit0) {
           player.hitTicksDone = expected;
           audio.playSlash(expected, false);
@@ -7790,6 +7842,7 @@ function bootGame(opts = {}) {
     if (!jumpHeld && player.vy > 3.6) player.vy *= 0.90;
     player.vy -= 19.2 * dt;
 
+    const oldX=player.x, oldZ=player.z;
     player.x += player.vx * dt; player.z += player.vz * dt; player.y += player.vy * dt;
     applyCollisions(player);
 
@@ -7805,13 +7858,13 @@ function bootGame(opts = {}) {
 
     const hSpd = Math.hypot(player.vx, player.vz);
     animator.update(dt, {
-      speed: hSpd, maxRun, maxSprint, grounded: player.grounded, vy: player.vy,
+      speed: player.action ? 0 : Math.min(hSpd,Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.0001)), maxRun, maxSprint, grounded: player.grounded, vy: player.vy,
       lookYawDiff: wrapAngle(cam.yaw + Math.PI - player.facingYaw),
       worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
       combat: {
         sheathed: player.sheathed,
         drawT: player.drawT > 0 ? (1 - player.drawT / 0.30) : 0,
-        action: player.action,
+        action: player.action, queued:player.m1Queued,
         actionT: player.action ? player.actionElapsed / player.actionDur : 0,
         blocking: player.blocking, parryFlash: player.parryFlash,
         staggerT: player.staggerT > 0 ? Math.min(1, player.staggerT * 2.5) : 0,
@@ -7866,7 +7919,7 @@ function bootGame(opts = {}) {
         const x=trunk.x-tgt[0], z=trunk.z-tgt[2];
         const along=(x*dx+z*dz)/len,side=(x*dz-z*dx)/len;
         const radius=trunk.r+.16;
-        if(along>0 && Math.abs(side)<radius) travel=Math.min(travel,Math.max(.65,along-Math.sqrt(radius*radius-side*side)));
+        if(along>0 && Math.abs(side)<radius) travel=Math.min(travel,Math.max(1.65,along-Math.sqrt(radius*radius-side*side)));
       }
       cx=tgt[0]+dx*travel/len;cz=tgt[2]+dz*travel/len;
     }
@@ -7889,7 +7942,7 @@ function bootGame(opts = {}) {
     if (hudState) {
       hudState.textContent = player.parryWin > 0 ? 'PARRY'
         : player.blocking ? 'GUARD'
-        : player.action ? player.action.toUpperCase().replace('_', ' ')
+        : player.action ? ({m1_1:'RISE',m1_2:'SWEEP',m1_3:'CROSS',m1_4:'FINISH'})[player.action] || player.action.toUpperCase()
         : player.sheathed ? 'SHEATHED'
         : !player.grounded ? (player.jumpsLeft === 0 ? '2× JUMP' : 'LEAP')
         : hSpd > 5.8 ? 'SPRINT' : hSpd > 0.6 ? 'RUN' : 'READY';

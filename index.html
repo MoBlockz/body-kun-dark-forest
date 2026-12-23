@@ -20,6 +20,7 @@
     touch-action: pan-y; overscroll-behavior: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
+  body:not(.menu), body:not(.menu) * {touch-action:none; -webkit-user-select:none;}
   #gameCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 
   /* Top MugeN HUD */
@@ -232,7 +233,7 @@
   #rivalHud{position:absolute;left:50%;transform:translateX(-50%)}
   .hud-right .settings-bar{display:none;position:fixed;right:12px;top:52px;max-width:235px;flex-wrap:wrap}
   .hud-right .settings-bar.open{display:flex}
-  #btnGear{display:block}
+  #btnGear{display:block;pointer-events:auto}
   .hud-top .meter,.hud-top .fill,.hotbar .slot{border-radius:1px}
   #pHpFill{background:#d9c29c} #rHpFill{background:#b54e57}
   #hudStreak{color:#dec799}
@@ -344,6 +345,7 @@
       <button class="pill" data-qual="perf">Perf</button>
       <div class="sep"></div>
       <button class="pill active" id="btnAudio">Audio</button>
+      <button class="pill" id="btnCamera">Reset view</button>
       <button class="pill" id="btnReset">Reset</button>
     </div>
   </div>

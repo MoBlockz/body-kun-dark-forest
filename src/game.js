@@ -3,7 +3,7 @@
 // Blocking & Perfect Parrying, Blade Clashes, Flash-Step Dash, Chase lunge, Target Lock-On,
 // 3 Sword Skills + Awakening, eerie Witch-Hat Rival AI, and full multi-touch mobile controls.
 
-import { clamp, lerp, wrapAngle } from './math.js';
+import { clamp, lerp, wrapAngle, v3 } from './math.js';
 import { createBodyKun } from './body_kun.js';
 import { attachSwordRig, getBladeWorld } from './weapons.js';
 import { createDarkForest, groundHeight, trailX } from './forest.js';
@@ -12,11 +12,11 @@ import { ForestGameRenderer, QUALITY_PRESETS } from './renderer.js';
 import { ForestAudio } from './audio.js';
 
 const SLASH_META = {
-  m1_1:     { dur: 0.30, hit0: 0.26, hit1: 0.62, dmg: 11, range: 2.95, kb: 2.4, heavy: false, lunge: 4.4 },
-  m1_2:     { dur: 0.29, hit0: 0.24, hit1: 0.60, dmg: 12, range: 3.05, kb: 2.8, heavy: false, lunge: 4.8 },
-  m1_3:     { dur: 0.38, hit0: 0.30, hit1: 0.68, dmg: 15, range: 3.25, kb: 3.8, heavy: true,  lunge: 5.8 },
-  m1_4:     { dur: 0.42, hit0: 0.28, hit1: 0.66, dmg: 20, range: 3.55, kb: 8.4, heavy: true,  lunge: 7.4 },
-  iaido:    { dur: 0.46, hit0: 0.30, hit1: 0.62, dmg: 24, range: 4.65, kb: 7.2, heavy: true,  lunge: 15.0 },
+  m1_1:     { dur: 0.30, hit0: 0.3, hit1: 0.62, dmg: 11, range: 2.95, kb: 2.4, heavy: false, lunge: 4.4 },
+  m1_2:     { dur: 0.29, hit0: 0.25, hit1: 0.60, dmg: 12, range: 3.05, kb: 2.8, heavy: false, lunge: 4.8 },
+  m1_3:     { dur: 0.38, hit0: 0.35, hit1: 0.68, dmg: 15, range: 3.25, kb: 3.8, heavy: true,  lunge: 5.8 },
+  m1_4:     { dur: 0.42, hit0: 0.38, hit1: 0.66, dmg: 20, range: 3.55, kb: 8.4, heavy: true,  lunge: 7.4 },
+  iaido:    { dur: 0.46, hit0: 0.33, hit1: 0.62, dmg: 24, range: 4.65, kb: 7.2, heavy: true,  lunge: 15.0 },
   crescent: { dur: 0.56, hit0: 0.22, hit1: 0.78, dmg: 26, range: 3.65, kb: 5.5, heavy: true,  lunge: 6.2, launch: 7.8 },
   flurry:   { dur: 0.74, hit0: 0.10, hit1: 0.90, dmg: 7,  range: 3.35, kb: 1.9, heavy: false, lunge: 6.5, multi: 5 },
 };
@@ -210,7 +210,7 @@ export function bootGame(opts = {}) {
     player.cds = [0, 0, 0]; player.dashCD = 0; player.chaseCD = 0; player.prevBlade = null;
     fig.setSheathed(false, 0);
     renderer.breakTrail('player');
-    cam.yaw = 0.24; cam.pitch = 0.245;
+    resetView(); cam.yaw = 0.24;
     touchSprint = false;
     if (btnSprint) btnSprint.classList.remove('active');
     if(mode!=='roam') resetRival(5.2);
@@ -225,7 +225,7 @@ export function bootGame(opts = {}) {
   function faceToward(ent, tx, tz) { ent.facingYaw = Math.atan2(tx - ent.x, tz - ent.z); }
 
   function toggleSheathe() {
-    if (player.action || player.staggerT > 0) return;
+    if (player.action || player.staggerT > 0 || player.drawT>0) return;
     player.sheathed = !player.sheathed;
     player.drawT = 0.30;
     audio.playDraw(!player.sheathed);
@@ -242,11 +242,12 @@ export function bootGame(opts = {}) {
   function startPlayerAction(actName) {
     const meta = SLASH_META[actName];
     if (!meta || player.staggerT > 0) return;
-    if (player.sheathed) {
+    if (player.sheathed || fig.isSheathed) {
       player.sheathed = false;
-      player.drawT = 0.20;
+      player.drawT = 0;
       fig.setSheathed(false, 0);
       audio.playDraw(true);
+      if (calloutEl && calloutEl.textContent==='SHEATHED') calloutEl.className='';
       if (btnSheathe) btnSheathe.classList.remove('active');
     }
     player.blocking = false;
@@ -362,8 +363,8 @@ export function bootGame(opts = {}) {
 
   function pressBlock() {
     if (player.staggerT > 0 || player.action || intermission) return;
-    if (player.sheathed) {
-      player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
+    if (player.sheathed || fig.isSheathed) {
+      player.drawT=0; player.sheathed = false; fig.setSheathed(false, 0); audio.playDraw(true);
       if (btnSheathe) btnSheathe.classList.remove('active');
     }
     player.blocking = true;
@@ -383,7 +384,36 @@ export function bootGame(opts = {}) {
   const lookPointers = new Map();
   let joyPointerId = null, joyX = 0, joyY = 0;
   let touchSprint = false;
-  let prevPinchDist = 0;
+  let pinch = null;
+  function clearLook() {
+    lookPointers.clear();
+    pinch = null;
+  }
+  function resetView() {
+    clearLook();
+    cam.dist = 4.25;
+    cam.pitch = .245;
+    cam.yaw = player.facingYaw - Math.PI;
+  }
+  document.getElementById('btnCamera').onclick = () => {
+    resetView();
+    topSettings.classList.remove('open');
+  };
+  // Safari can also emit native gestures while the canvas receives pointer events.
+  const stopGameZoom = e => {
+    if (!opening() && e.cancelable) e.preventDefault();
+  };
+  for (const name of ['gesturestart','gesturechange','gestureend','dblclick']) {
+    document.addEventListener(name, stopGameZoom, {capture:true, passive:false});
+  }
+  for (const name of ['touchstart','touchmove','touchend']) {
+    document.addEventListener(name, e => {
+      // These controls are handled by Pointer Events. Leave settings clicks intact.
+      if (e.touches.length > 1 || e.target.closest('#gameCanvas,#mobileControls,.hotbar-wrap')) stopGameZoom(e);
+    }, {capture:true, passive:false});
+  }
+  window.addEventListener('orientationchange',clearLook);
+  document.addEventListener('visibilitychange',clearLook);
   let mouseMovedDist = 0;
 
   function getDesiredMoveDir() {
@@ -436,7 +466,7 @@ export function bootGame(opts = {}) {
   });
 
   window.addEventListener('blur', () => {
-    keys.clear(); blockPointers.clear(); m1Pointers.clear(); jumpPointers.clear(); lookPointers.clear();
+    keys.clear(); blockPointers.clear(); m1Pointers.clear(); jumpPointers.clear(); clearLook();
     joyPointerId = null; joyX = 0; joyY = 0;
     if (joyKnob) joyKnob.style.transform = 'translate3d(0px,0px,0)';
     if (joyBase) joyBase.classList.remove('active', 'sprinting');
@@ -460,12 +490,14 @@ export function bootGame(opts = {}) {
       return;
     }
     if (e.pointerType === 'mouse' && e.button === 2) { pressBlock(); return; }
+    if (lookPointers.size >= 2) return;
     mouseMovedDist = 0;
-    lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch:e.pointerType==='touch' });
     try { canvas.setPointerCapture(e.pointerId); } catch {}
     if (lookPointers.size === 2) {
       const pts = [...lookPointers.values()];
-      prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const gap = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinch = pts.every(p=>p.touch) && gap>32 ? {gap, distance:cam.dist} : null;
     }
   });
   window.addEventListener('pointermove', (e) => {
@@ -483,25 +515,28 @@ export function bootGame(opts = {}) {
         cam.yaw -= dx * sx;
         cam.pitch = clamp(cam.pitch + dy * sy, -0.38, 0.72);
       } else {
-        lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        const pts = [...lookPointers.values()];
-        const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        if (prevPinchDist > 0) cam.dist = clamp(cam.dist - (curDist - prevPinchDist) * 0.015, 2.35, 8.2);
-        prevPinchDist = curDist;
+        if (!pinch) return;
+        Object.assign(lookPointers.get(e.pointerId),{x:e.clientX,y:e.clientY});
+        const [a,b]=lookPointers.values();
+        const gap=Math.hypot(a.x-b.x,a.y-b.y);
+        const delta=gap-pinch.gap;
+        const travel=Math.sign(delta)*Math.max(0,Math.abs(delta)-12);
+        cam.dist=clamp(pinch.distance*Math.exp(-travel*.0035),2.65,7.5);
       }
     }
   });
   const endLook = (e) => {
     if (e.pointerType === 'mouse' && e.button === 2 && blockPointers.size === 0 && !keys.has('f')) releaseBlock();
-    if (e.pointerType === 'mouse' && e.button === 0 && lookPointers.has(e.pointerId) && mouseMovedDist < 6) triggerM1();
-    lookPointers.delete(e.pointerId);
-    if (lookPointers.size < 2) prevPinchDist = 0;
+    if (e.type === 'pointerup' && e.pointerType === 'mouse' && e.button === 0 && lookPointers.has(e.pointerId) && mouseMovedDist < 6) triggerM1();
+    if (lookPointers.delete(e.pointerId)) pinch = null;
   };
   canvas.addEventListener('pointerup', endLook);
   canvas.addEventListener('pointercancel', endLook);
+  canvas.addEventListener('lostpointercapture', endLook);
   window.addEventListener('pointerup', (e) => { if (lookPointers.has(e.pointerId)) endLook(e); });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (e.ctrlKey || opening()) return;
     cam.dist = clamp(cam.dist + e.deltaY * 0.0035, 2.35, 8.2);
   }, { passive: false });
 
@@ -640,30 +675,42 @@ export function bootGame(opts = {}) {
     }
   }
 
-  function resolveBladeTrail(who, ent, figObj, colA, colB, force = false) {
-    const active = force || !!ent.action || ent.drawT > 0.05;
-    if (!active) { ent.prevBlade = null; return; }
-    const cur = getBladeWorld(figObj);
-    if (ent.prevBlade) {
-      const steps = 4;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        const b = [
-          lerp(ent.prevBlade.base[0], cur.base[0], t),
-          lerp(ent.prevBlade.base[1], cur.base[1], t),
-          lerp(ent.prevBlade.base[2], cur.base[2], t),
-        ];
-        const tp = [
-          lerp(ent.prevBlade.tip[0], cur.tip[0], t),
-          lerp(ent.prevBlade.tip[1], cur.tip[1], t),
-          lerp(ent.prevBlade.tip[2], cur.tip[2], t),
-        ];
-        renderer.pushTrail(who, b, tp, colA, colB, ent.action === 'iaido' ? 0.30 : 0.22, ent.action === 'm1_4' || ent.action === 'iaido' ? 2.2 : 1.75);
-      }
-    } else {
-      renderer.pushTrail(who, cur.base, cur.tip, colA, colB, 0.22, 1.75);
+  function resolveBladeTrail(who, ent, figObj, colA, colB) {
+    const meta = SLASH_META[ent.action];
+    const t = meta ? ent.actionElapsed / ent.actionDur : 0;
+    const flurry = ent.action === 'flurry';
+    const stroke = flurry ? Math.min(4,Math.floor(t*5)) : 0;
+    const phase = flurry ? t*5-stroke : t;
+    // Don't paint a triangle across the draw, recovery or a change of direction.
+    const active = meta && !ent.sheathed && (flurry ? phase>.05 && phase<.96 :
+      t >= meta.hit0-.12 && t <= meta.hit1+.035);
+    if (!active) {
+      if (ent.prevBlade) renderer.breakTrail(who);
+      ent.prevBlade = null;
+      return;
     }
-    ent.prevBlade = cur;
+    const cur = getBladeWorld(figObj);
+    const prev = ent.prevBlade;
+    const life = flurry ? .095 : meta.heavy ? .17 : .135;
+    const strength = meta.heavy ? 1.65 : 1.3;
+    const direction = v3.sub(cur.tip,cur.base);
+    const last = prev && v3.sub(prev.tip,prev.base);
+    if (!prev || prev.stroke!==stroke || v3.dist(cur.base,prev.base)>.65 || v3.dot(last,direction)<0) {
+      renderer.breakTrail(who);
+      renderer.pushTrail(who,cur.base,cur.tip,colA,colB,life,strength);
+    } else {
+      // Interpolate the direction on a sphere so the blade never shortens mid-cut.
+      const steps = Math.min(6,Math.max(1,Math.ceil(v3.dist(prev.tip,cur.tip)/.095)));
+      for(let i=1;i<=steps;i++) {
+        const u=i/steps;
+        const base=v3.lerp(prev.base,cur.base,u);
+        const axis=v3.norm(v3.lerp(last,direction,u));
+        const tip=v3.add(base,v3.scale(axis,v3.dist(cur.base,cur.tip)));
+        renderer.pushTrail(who,base,tip,colA,colB,life,strength);
+      }
+    }
+    cur.stroke=stroke;
+    ent.prevBlade=cur;
   }
 
   function handlePlayerHitOnRival(meta) {
@@ -913,11 +960,12 @@ export function bootGame(opts = {}) {
     if (rival.y <= rf) { rival.y = rf; rival.vy = 0; rival.grounded = true; }
 
     rivalAnim.update(dt, {
-      speed: Math.hypot(rival.vx, rival.vz), maxRun: 4.9, maxSprint: 8.4,
+      speed: rival.action ? 0 : Math.hypot(rival.vx, rival.vz), maxRun: 4.9, maxSprint: 8.4,
       grounded: rival.grounded, vy: rival.vy, lookYawDiff: 0,
       worldX: rival.x, worldY: rival.y, worldZ: rival.z, facingYaw: rival.facingYaw,
       combat: {
         sheathed: rival.sheathed, drawT: 0, action: rival.action,
+        queued: mode==='local' && keys.has('k'),
         actionT: rival.action ? rival.actionElapsed / rival.actionDur : 0,
         blocking: rival.blocking, parryFlash: rival.parryFlash,
         staggerT: rival.staggerT > 0 ? Math.min(1, rival.staggerT * 1.4) : 0,
@@ -979,8 +1027,11 @@ export function bootGame(opts = {}) {
     if (m1Pointers.size > 0 || keys.has('x')) triggerM1();
 
     // Sync scabbard mount smoothly during draw/sheathe
-    if (player.drawT > 0.12 && player.sheathed) fig.setSheathed(true, (1 - player.drawT / 0.30) * 0.45);
-    else fig.setSheathed(player.sheathed, 0);
+    if (player.drawT>0 && !player.action && !player.blocking) {
+      const progress = player.drawT/.30;
+      const drawn = player.sheathed ? progress : 1-progress;
+      fig.setSheathed(drawn<.5,drawn*.93);
+    } else fig.setSheathed(player.sheathed,0);
 
     // Player movement (suppressed partially during slash/dash/stagger)
     const mv = getDesiredMoveDir();
@@ -1009,7 +1060,7 @@ export function bootGame(opts = {}) {
       const meta = SLASH_META[player.action];
       const t = player.actionElapsed / player.actionDur;
       if (meta.multi) {
-        const expected = Math.floor(clamp((t - meta.hit0) / (meta.hit1 - meta.hit0), 0, 1) * meta.multi);
+        const expected = Math.min(meta.multi, Math.floor(t * meta.multi + .5));
         if (expected > player.hitTicksDone && t >= meta.hit0) {
           player.hitTicksDone = expected;
           audio.playSlash(expected, false);
@@ -1048,6 +1099,7 @@ export function bootGame(opts = {}) {
     if (!jumpHeld && player.vy > 3.6) player.vy *= 0.90;
     player.vy -= 19.2 * dt;
 
+    const oldX=player.x, oldZ=player.z;
     player.x += player.vx * dt; player.z += player.vz * dt; player.y += player.vy * dt;
     applyCollisions(player);
 
@@ -1063,13 +1115,13 @@ export function bootGame(opts = {}) {
 
     const hSpd = Math.hypot(player.vx, player.vz);
     animator.update(dt, {
-      speed: hSpd, maxRun, maxSprint, grounded: player.grounded, vy: player.vy,
+      speed: player.action ? 0 : Math.min(hSpd,Math.hypot(player.x-oldX,player.z-oldZ)/Math.max(dt,.0001)), maxRun, maxSprint, grounded: player.grounded, vy: player.vy,
       lookYawDiff: wrapAngle(cam.yaw + Math.PI - player.facingYaw),
       worldX: player.x, worldY: player.y, worldZ: player.z, facingYaw: player.facingYaw,
       combat: {
         sheathed: player.sheathed,
         drawT: player.drawT > 0 ? (1 - player.drawT / 0.30) : 0,
-        action: player.action,
+        action: player.action, queued:player.m1Queued,
         actionT: player.action ? player.actionElapsed / player.actionDur : 0,
         blocking: player.blocking, parryFlash: player.parryFlash,
         staggerT: player.staggerT > 0 ? Math.min(1, player.staggerT * 2.5) : 0,
@@ -1124,7 +1176,7 @@ export function bootGame(opts = {}) {
         const x=trunk.x-tgt[0], z=trunk.z-tgt[2];
         const along=(x*dx+z*dz)/len,side=(x*dz-z*dx)/len;
         const radius=trunk.r+.16;
-        if(along>0 && Math.abs(side)<radius) travel=Math.min(travel,Math.max(.65,along-Math.sqrt(radius*radius-side*side)));
+        if(along>0 && Math.abs(side)<radius) travel=Math.min(travel,Math.max(1.65,along-Math.sqrt(radius*radius-side*side)));
       }
       cx=tgt[0]+dx*travel/len;cz=tgt[2]+dz*travel/len;
     }
@@ -1147,7 +1199,7 @@ export function bootGame(opts = {}) {
     if (hudState) {
       hudState.textContent = player.parryWin > 0 ? 'PARRY'
         : player.blocking ? 'GUARD'
-        : player.action ? player.action.toUpperCase().replace('_', ' ')
+        : player.action ? ({m1_1:'RISE',m1_2:'SWEEP',m1_3:'CROSS',m1_4:'FINISH'})[player.action] || player.action.toUpperCase()
         : player.sheathed ? 'SHEATHED'
         : !player.grounded ? (player.jumpsLeft === 0 ? '2× JUMP' : 'LEAP')
         : hSpd > 5.8 ? 'SPRINT' : hSpd > 0.6 ? 'RUN' : 'READY';

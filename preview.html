@@ -1,0 +1,4047 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Male Body-kun (S.H.Figuarts Gray Ver.) — 3D Studio Preview</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #1e2228);
+  }
+  .wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 510px;
+    border-radius: var(--radius, 10px);
+    overflow: hidden;
+    border: 1px solid var(--border, #d6dae0);
+    background: #f0f1f4;
+  }
+  #studioCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #studioCanvas:active { cursor: grabbing; }
+  .hud-hint {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    font-size: 11px;
+    color: #555c66;
+    background: rgba(255,255,255,0.72);
+    backdrop-filter: blur(4px);
+    padding: 3px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .hud-stat {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    font-size: 11px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    color: #4b525c;
+    background: rgba(255,255,255,0.72);
+    backdrop-filter: blur(4px);
+    padding: 3px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: var(--radius, 8px);
+    border: 1px solid var(--border, #d6dae0);
+    background: var(--card, #f7f8fa);
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  button.pill {
+    appearance: none;
+    border: 1px solid var(--border, #cdd2d9);
+    background: transparent;
+    color: var(--foreground, #23272e);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1.4;
+  }
+  button.pill:hover {
+    background: var(--secondary, #e9ecf0);
+  }
+  button.pill.active {
+    background: var(--primary, #2b303a);
+    color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #2b303a);
+  }
+  .thumbs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .thumb-card {
+    position: relative;
+    height: 148px;
+    border-radius: var(--radius, 8px);
+    overflow: hidden;
+    border: 1px solid var(--border, #d6dae0);
+    background: #eff1f4;
+    cursor: pointer;
+    padding: 0;
+  }
+  .thumb-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .thumb-label {
+    position: absolute;
+    left: 6px;
+    bottom: 5px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #3f4650;
+    background: rgba(255,255,255,0.78);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  #errBox {
+    display: none;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    white-space: pre-wrap;
+    font-family: var(--font-mono, monospace);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="errBox"></div>
+  <div class="viewport">
+    <canvas id="studioCanvas" width="712" height="510"></canvas>
+    <div class="hud-hint">Drag to orbit · Scroll to zoom · Shift-drag to pan</div>
+    <div class="hud-stat" id="statReadout">loading...</div>
+  </div>
+  <div class="controls">
+    <div class="ctrl-group">
+      <button class="pill active" data-pose="reference">Reference</button>
+      <button class="pill" data-pose="standing">Standing</button>
+      <button class="pill" data-pose="apose">A-Pose</button>
+      <button class="pill" data-pose="action">Guard</button>
+      <button class="pill active" id="btnKatana">Katana</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="pill active" data-finish="gray">Gray</button>
+      <button class="pill" data-finish="black">Black</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="pill active" data-cam="ref">Ref</button>
+      <button class="pill" data-cam="front">Front</button>
+      <button class="pill" data-cam="side">Side</button>
+      <button class="pill" data-cam="back">Back</button>
+      <button class="pill" data-cam="upper">Upper</button>
+      <button class="pill" data-cam="legs">Legs</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="pill active" data-shade="0">Clay</button>
+      <button class="pill" data-shade="1">Joints</button>
+      <button class="pill" data-shade="2">Wire</button>
+    </div>
+  </div>
+  <div class="thumbs">
+    <button class="thumb-card" data-thumb-cam="front" type="button"><img id="thumbFront" alt="Front view"><span class="thumb-label">Front</span></button>
+    <button class="thumb-card" data-thumb-cam="side" type="button"><img id="thumbSide" alt="Side view"><span class="thumb-label">Side</span></button>
+    <button class="thumb-card" data-thumb-cam="back" type="button"><img id="thumbBack" alt="Back view"><span class="thumb-label">Back</span></button>
+    <button class="thumb-card" data-thumb-cam="upper" type="button"><img id="thumbUpper" alt="Upper body close-up"><span class="thumb-label">Upper Body</span></button>
+  </div>
+</div>
+<script>
+// Core 3D math, vector/matrix/quaternion utilities, and smooth sculpting helpers.
+// Shared between Bun GLB/OBJ exporters and the bundled WebGL2 browser preview.
+const PI = Math.PI;
+const TAU = Math.PI * 2;
+const DEG2RAD = Math.PI / 180;
+function clamp(x, lo, hi) {
+  return x < lo ? lo : x > hi ? hi : x;
+}
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1e-9), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function smootherstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1e-9), 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+function gauss(d, sigma) {
+  const k = d / sigma;
+  return Math.exp(-0.5 * k * k);
+}
+function gauss2(dx, sx, dy, sy) {
+  const a = dx / sx;
+  const b = dy / sy;
+  return Math.exp(-0.5 * (a * a + b * b));
+}
+function wrapAngle(a) {
+  let r = a % TAU;
+  if (r > PI) r -= TAU;
+  if (r < -PI) r += TAU;
+  return r;
+}
+function angDiff(a, b) {
+  return wrapAngle(a - b);
+}
+function gaussAng(theta, center, sigma) {
+  return gauss(angDiff(theta, center), sigma);
+}
+function superEllipse(theta, rx, rz, p = 2) {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const e = 2 / p;
+  const x = Math.sign(c) * Math.pow(Math.abs(c), e) * rx;
+  const z = Math.sign(s) * Math.pow(Math.abs(s), e) * rz;
+  return [x, z];
+}
+
+// Vec3 helpers (arrays of length 3)
+const v3 = {
+  create: (x = 0, y = 0, z = 0) => [x, y, z],
+  clone: (a) => [a[0], a[1], a[2]],
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  addScaled: (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ],
+  lenSq: (a) => a[0] * a[0] + a[1] * a[1] + a[2] * a[2],
+  len: (a) => Math.hypot(a[0], a[1], a[2]),
+  norm: (a) => {
+    const l = Math.hypot(a[0], a[1], a[2]);
+    return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0];
+  },
+  lerp: (a, b, t) => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ],
+  dist: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+  transformPoint: (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  ],
+  transformDir: (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2],
+  ],
+};
+
+// Catmull-Rom 1D & 3D spline evaluation
+function catmullRom1(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (
+    2 * p1 +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+function catmullRom3(p0, p1, p2, p3, t) {
+  return [
+    catmullRom1(p0[0], p1[0], p2[0], p3[0], t),
+    catmullRom1(p0[1], p1[1], p2[1], p3[1], t),
+    catmullRom1(p0[2], p1[2], p2[2], p3[2], t),
+  ];
+}
+
+// Smooth piecewise interpolation along an array of [t, val] keyframes
+function evalCurve(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  const n = keys.length;
+  if (t >= keys[n - 1][0]) return keys[n - 1][1];
+  let i = 0;
+  while (i < n - 2 && t > keys[i + 1][0]) i++;
+  const k0 = keys[Math.max(0, i - 1)];
+  const k1 = keys[i];
+  const k2 = keys[i + 1];
+  const k3 = keys[Math.min(n - 1, i + 2)];
+  const span = k2[0] - k1[0];
+  const u = span > 1e-9 ? (t - k1[0]) / span : 0;
+  return catmullRom1(k0[1], k1[1], k2[1], k3[1], u);
+}
+function evalPolyline(pts, t) {
+  const n = pts.length;
+  if (n === 1) return v3.clone(pts[0]);
+  const f = clamp(t, 0, 1) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(f));
+  const u = f - i;
+  const p0 = pts[Math.max(0, i - 1)];
+  const p1 = pts[i];
+  const p2 = pts[i + 1];
+  const p3 = pts[Math.min(n - 1, i + 2)];
+  return catmullRom3(p0, p1, p2, p3, u);
+}
+
+// Column-major 4x4 matrices (WebGL & glTF standard)
+const m4 = {
+  identity: () => new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ]),
+  clone: (a) => new Float32Array(a),
+  multiply: (a, b) => {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      const b0 = b[col * 4 + 0];
+      const b1 = b[col * 4 + 1];
+      const b2 = b[col * 4 + 2];
+      const b3 = b[col * 4 + 3];
+      out[col * 4 + 0] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return out;
+  },
+  translation: (x, y, z) => new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    x, y, z, 1,
+  ]),
+  rotX: (rad) => {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return new Float32Array([
+      1, 0, 0, 0,
+      0, c, s, 0,
+      0, -s, c, 0,
+      0, 0, 0, 1,
+    ]);
+  },
+  rotY: (rad) => {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return new Float32Array([
+      c, 0, -s, 0,
+      0, 1, 0, 0,
+      s, 0, c, 0,
+      0, 0, 0, 1,
+    ]);
+  },
+  rotZ: (rad) => {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return new Float32Array([
+      c, s, 0, 0,
+      -s, c, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]);
+  },
+  trs: (pos, rotXYZ, scale = [1, 1, 1]) => {
+    const q = quat.fromEulerXYZ(rotXYZ[0], rotXYZ[1], rotXYZ[2]);
+    return m4.fromQuatPosScale(q, pos, scale);
+  },
+  fromQuatPosScale: (q, pos, s = [1, 1, 1]) => {
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const x2 = x + x, y2 = y + y, z2 = z + z;
+    const xx = x * x2, xy = x * y2, xz = x * z2;
+    const yy = y * y2, yz = y * z2, zz = z * z2;
+    const wx = w * x2, wy = w * y2, wz = w * z2;
+    const sx = s[0], sy = s[1], sz = s[2];
+    return new Float32Array([
+      (1 - (yy + zz)) * sx, (xy + wz) * sx, (xz - wy) * sx, 0,
+      (xy - wz) * sy, (1 - (xx + zz)) * sy, (yz + wx) * sy, 0,
+      (xz + wy) * sz, (yz - wx) * sz, (1 - (xx + yy)) * sz, 0,
+      pos[0], pos[1], pos[2], 1,
+    ]);
+  },
+  perspective: (fovYRad, aspect, near, far) => {
+    const f = 1 / Math.tan(fovYRad * 0.5);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0,
+    ]);
+  },
+  ortho: (l, r, b, t, n, f) => {
+    const rl = 1 / (r - l);
+    const tb = 1 / (t - b);
+    const fn = 1 / (f - n);
+    return new Float32Array([
+      2 * rl, 0, 0, 0,
+      0, 2 * tb, 0, 0,
+      0, 0, -2 * fn, 0,
+      -(r + l) * rl, -(t + b) * tb, -(f + n) * fn, 1,
+    ]);
+  },
+  lookAt: (eye, target, up = [0, 1, 0]) => {
+    const z = v3.norm(v3.sub(eye, target));
+    let x = v3.cross(up, z);
+    if (v3.lenSq(x) < 1e-8) x = v3.cross([0, 0, 1], z);
+    x = v3.norm(x);
+    const y = v3.cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -v3.dot(x, eye), -v3.dot(y, eye), -v3.dot(z, eye), 1,
+    ]);
+  },
+  normalMatrix3: (m) => {
+    const a00 = m[0], a01 = m[1], a02 = m[2];
+    const a10 = m[4], a11 = m[5], a12 = m[6];
+    const a20 = m[8], a21 = m[9], a22 = m[10];
+    const b01 = a22 * a11 - a12 * a21;
+    const b11 = -a22 * a10 + a12 * a20;
+    const b21 = a21 * a10 - a11 * a20;
+    let det = a00 * b01 + a01 * b11 + a02 * b21;
+    if (Math.abs(det) < 1e-12) {
+      return new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    }
+    det = 1 / det;
+    // inverse-transpose in column-major
+    return new Float32Array([
+      b01 * det,
+      b11 * det,
+      b21 * det,
+      (-a22 * a01 + a02 * a21) * det,
+      (a22 * a00 - a02 * a20) * det,
+      (-a21 * a00 + a01 * a20) * det,
+      (a12 * a01 - a02 * a11) * det,
+      (-a12 * a00 + a02 * a10) * det,
+      (a11 * a00 - a01 * a10) * det,
+    ]);
+  },
+};
+
+// Quaternions [x, y, z, w]
+const quat = {
+  identity: () => [0, 0, 0, 1],
+  multiply: (a, b) => [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ],
+  normalize: (q) => {
+    const l = Math.hypot(q[0], q[1], q[2], q[3]);
+    return l > 1e-12 ? [q[0] / l, q[1] / l, q[2] / l, q[3] / l] : [0, 0, 0, 1];
+  },
+  // Matches extrinsic Z * Y * X (i.e. apply X, then Y, then Z)
+  fromEulerXYZ: (rx, ry, rz) => {
+    const cx = Math.cos(rx * 0.5), sx = Math.sin(rx * 0.5);
+    const cy = Math.cos(ry * 0.5), sy = Math.sin(ry * 0.5);
+    const cz = Math.cos(rz * 0.5), sz = Math.sin(rz * 0.5);
+    return quat.normalize([
+      sx * cy * cz - cx * sy * sz,
+      cx * sy * cz + sx * cy * sz,
+      cx * cy * sz - sx * sy * cz,
+      cx * cy * cz + sx * sy * sz,
+    ]);
+  },
+  fromAxisAngle: (axis, rad) => {
+    const a = v3.norm(axis);
+    const s = Math.sin(rad * 0.5);
+    return [a[0] * s, a[1] * s, a[2] * s, Math.cos(rad * 0.5)];
+  },
+  fromUnitVectors: (from, to) => {
+    const a = v3.norm(from);
+    const b = v3.norm(to);
+    const d = v3.dot(a, b);
+    if (d < -0.999999) {
+      let ortho = v3.cross([1, 0, 0], a);
+      if (v3.lenSq(ortho) < 1e-6) ortho = v3.cross([0, 0, 1], a);
+      return quat.fromAxisAngle(ortho, PI);
+    }
+    const c = v3.cross(a, b);
+    return quat.normalize([c[0], c[1], c[2], 1 + d]);
+  },
+  toEulerXYZ: (q) => {
+    // Convert quaternion to matrix then extract XYZ matching rotZ*rotY*rotX
+    const m = m4.fromQuatPosScale(q, [0, 0, 0], [1, 1, 1]);
+    // m[2] = -sin(y)
+    const sy = clamp(-m[2], -1, 1);
+    const ry = Math.asin(sy);
+    let rx, rz;
+    if (Math.abs(sy) < 0.9999) {
+      rx = Math.atan2(m[6], m[10]);
+      rz = Math.atan2(m[1], m[0]);
+    } else {
+      rx = Math.atan2(-m[9], m[5]);
+      rz = 0;
+    }
+    return [rx, ry, rz];
+  },
+};
+function makeBasisFromUp(upDir, fwdHint = [0, 0, 1]) {
+  const up = v3.norm(upDir);
+  let right = v3.cross(up, fwdHint);
+  if (v3.lenSq(right) < 1e-6) right = v3.cross(up, [1, 0, 0]);
+  right = v3.norm(right);
+  const fwd = v3.norm(v3.cross(right, up));
+  return { right, fwd, up };
+}
+
+// Parametric anatomical lofting engine, chamfered shell rims, AO encoding, and primitives.
+
+// Shared material palette across WebGL2 PBR preview and glTF 2.0 export (true linear albedos)
+const MATERIALS = [
+  {
+    id: 0,
+    name: 'BodyKun_PVC_Shell',
+    baseColor: [0.235, 0.245, 0.265], // True Bandai cool medium-gray matte PVC (linear)
+    srgbHex: '#84888e',
+    roughness: 0.55,
+    metallic: 0.02,
+  },
+  {
+    id: 1,
+    name: 'BodyKun_Joint_Hardware',
+    baseColor: [0.13, 0.14, 0.16], // Darker satin joint hardware
+    srgbHex: '#63676e',
+    roughness: 0.48,
+    metallic: 0.06,
+  },
+  {
+    id: 2,
+    name: 'BodyKun_Socket_Interior',
+    baseColor: [0.035, 0.038, 0.044], // Deep recessed joint cavities
+    srgbHex: '#313439',
+    roughness: 0.82,
+    metallic: 0.0,
+  },
+  {
+    id: 3,
+    name: 'Katana_Blade',
+    baseColor: [0.21, 0.22, 0.245], // Satin steel-gray blade
+    srgbHex: '#7e8289',
+    roughness: 0.30,
+    metallic: 0.34,
+  },
+  {
+    id: 4,
+    name: 'Katana_Fittings_Wrap',
+    baseColor: [0.11, 0.12, 0.135], // Tsuka-ito wrap & tsuba
+    srgbHex: '#5c6067',
+    roughness: 0.62,
+    metallic: 0.08,
+  },
+];
+class MeshBuilder {
+  constructor(name = 'part') {
+    this.name = name;
+    this.positions = [];
+    this.normals = [];
+    this.ao = [];
+    this.indices = [];
+    this.matIds = []; // per-vertex materialId (0..4)
+    this.groups = []; // { matId, startIndex, count }
+  }
+
+  get vertexCount() {
+    return this.positions.length / 3;
+  }
+
+  get triCount() {
+    return this.indices.length / 3;
+  }
+
+  addVertex(x, y, z, nx, ny, nz, ao = 1.0, matId = 0) {
+    const idx = this.positions.length / 3;
+    this.positions.push(x, y, z);
+    this.normals.push(nx, ny, nz);
+    this.ao.push(clamp(ao, 0.08, 1.0));
+    this.matIds.push(matId);
+    return idx;
+  }
+
+  addTri(a, b, c, matId = 0) {
+    const start = this.indices.length;
+    this.indices.push(a, b, c);
+    const last = this.groups.length ? this.groups[this.groups.length - 1] : null;
+    if (last && last.matId === matId && last.startIndex + last.count === start) {
+      last.count += 3;
+    } else {
+      this.groups.push({ matId, startIndex: start, count: 3 });
+    }
+  }
+
+  addQuad(a, b, c, d, matId = 0) {
+    this.addTri(a, b, c, matId);
+    this.addTri(a, c, d, matId);
+  }
+
+  // Merge another MeshBuilder (optionally transformed by a 4x4 matrix)
+  merge(other, mat = null) {
+    const base = this.vertexCount;
+    const nMat = mat ? m4.normalMatrix3(mat) : null;
+    for (let i = 0; i < other.vertexCount; i++) {
+      let x = other.positions[i * 3];
+      let y = other.positions[i * 3 + 1];
+      let z = other.positions[i * 3 + 2];
+      let nx = other.normals[i * 3];
+      let ny = other.normals[i * 3 + 1];
+      let nz = other.normals[i * 3 + 2];
+      if (mat) {
+        const tp = v3.transformPoint(mat, [x, y, z]);
+        x = tp[0]; y = tp[1]; z = tp[2];
+        const tn = v3.norm([
+          nMat[0] * nx + nMat[3] * ny + nMat[6] * nz,
+          nMat[1] * nx + nMat[4] * ny + nMat[7] * nz,
+          nMat[2] * nx + nMat[5] * ny + nMat[8] * nz,
+        ]);
+        nx = tn[0]; ny = tn[1]; nz = tn[2];
+      }
+      this.addVertex(x, y, z, nx, ny, nz, other.ao[i], other.matIds[i]);
+    }
+    for (const g of other.groups) {
+      for (let i = g.startIndex; i < g.startIndex + g.count; i += 3) {
+        this.addTri(base + other.indices[i], base + other.indices[i + 1], base + other.indices[i + 2], g.matId);
+      }
+    }
+  }
+
+  // Returns triangles grouped by material ID for glTF primitives
+  splitByMaterial() {
+    const byMat = new Map();
+    for (const g of this.groups) {
+      let arr = byMat.get(g.matId);
+      if (!arr) { arr = []; byMat.set(g.matId, arr); }
+      for (let i = g.startIndex; i < g.startIndex + g.count; i++) {
+        arr.push(this.indices[i]);
+      }
+    }
+    return byMat;
+  }
+
+  // Builds a clean compact sub-mesh for a single material ID (for glTF primitives)
+  extractMaterial(matId) {
+    const byMat = this.splitByMaterial();
+    const rawIdx = byMat.get(matId);
+    if (!rawIdx || !rawIdx.length) return null;
+    const map = new Int32Array(this.vertexCount).fill(-1);
+    const positions = [];
+    const normals = [];
+    const ao = [];
+    const indices = [];
+    for (let i = 0; i < rawIdx.length; i++) {
+      const oldI = rawIdx[i];
+      let newI = map[oldI];
+      if (newI === -1) {
+        newI = positions.length / 3;
+        map[oldI] = newI;
+        positions.push(this.positions[oldI * 3], this.positions[oldI * 3 + 1], this.positions[oldI * 3 + 2]);
+        normals.push(this.normals[oldI * 3], this.normals[oldI * 3 + 1], this.normals[oldI * 3 + 2]);
+        ao.push(this.ao[oldI]);
+      }
+      indices.push(newI);
+    }
+    return { matId, positions, normals, ao, indices };
+  }
+}
+
+// Compute smooth grid vertex normals with optional seam wrapping in theta
+function computeGridNormals(grid, rings, segs, wrapTheta = true) {
+  const normals = new Array(rings);
+  for (let r = 0; r < rings; r++) {
+    normals[r] = new Array(segs);
+    const r0 = Math.max(0, r - 1);
+    const r1 = Math.min(rings - 1, r + 1);
+    for (let s = 0; s < segs; s++) {
+      const s0 = wrapTheta ? (s - 1 + segs) % segs : Math.max(0, s - 1);
+      const s1 = wrapTheta ? (s + 1) % segs : Math.min(segs - 1, s + 1);
+      const pL = grid[r][s0];
+      const pR = grid[r][s1];
+      const pD = grid[r0][s];
+      const pU = grid[r1][s];
+      const tTheta = v3.sub(pR, pL);
+      const tV = v3.sub(pU, pD);
+      let n = v3.cross(tTheta, tV);
+      if (v3.lenSq(n) < 1e-14) {
+        // Fallback radial
+        n = v3.sub(grid[r][s], [0, grid[r][s][1], 0]);
+      }
+      normals[r][s] = v3.norm(n);
+    }
+  }
+  return normals;
+}
+
+// Verify average winding against outward radial direction from ring centers
+function detectFlipWinding(grid, centers, rings, segs) {
+  let score = 0;
+  const rStart = Math.min(1, rings - 2);
+  const rEnd = Math.max(rStart + 1, rings - 1);
+  for (let r = rStart; r < rEnd; r++) {
+    const c = centers[r];
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      const p00 = grid[r][s];
+      const p10 = grid[r][s1];
+      const p01 = grid[r + 1][s];
+      const n = v3.cross(v3.sub(p10, p00), v3.sub(p01, p00));
+      const rad = v3.sub(p00, c);
+      score += v3.dot(n, rad);
+    }
+  }
+  return score < 0;
+}
+
+/**
+ * High-resolution anatomical parametric lofting engine with optional:
+ * - sculpted anatomical relief callback
+ * - vertical edge cut curves (topCut/bottomCut) for Bandai shells
+ * - split-normal chamfered inward shell rims + dark recessed interior caps
+ * - vertex AO callback
+ */
+function loftShell(mb, opts) {
+  const {
+    rings = 32,
+    segs = 40,
+    center,          // (v) => [x, y, z]
+    frame,           // optional (v) => { right, fwd, up } (default world +X/+Z/+Y)
+    radius,          // (theta, v) => [rx, rz] or scalar r
+    sculpt = null,   // optional (pos, theta, v, frameObj, centerPos) => [x,y,z]
+    topCut = null,   // optional (theta) => deltaV (shifts top edge along up) or offset in local Y
+    bottomCut = null,// optional (theta) => deltaV
+    cutInUnits = true, // if true, topCut/bottomCut shift along frame.up in world units
+    matId = 0,
+    aoFunc = null,   // (pos, norm, theta, v) => ao
+    bottomRim = null,// null or { bevel: 0.004, depth: 0.012, inset: 0.008, capMat: 2, capAO: 0.25, closedPole: false }
+    topRim = null,   // null or { bevel: 0.004, depth: 0.012, inset: 0.008, capMat: 2, capAO: 0.25, closedPole: false }
+    bottomPole = false, // smooth closed pole at v=0
+    topPole = false,    // smooth closed pole at v=1
+    seamAO = 0.72,      // subtle AO dip right at chamfered open rims
+  } = opts;
+
+  const grid = new Array(rings);
+  const thetas = new Array(segs);
+  const centers = new Array(rings);
+  const frames = new Array(rings);
+
+  for (let s = 0; s < segs; s++) {
+    // theta = 0 -> +X (character left), theta = PI/2 -> +Z (front), theta = PI -> -X (right), -PI/2 -> -Z (back)
+    thetas[s] = (s / segs) * TAU;
+  }
+
+  for (let r = 0; r < rings; r++) {
+    const v = rings > 1 ? r / (rings - 1) : 0;
+    const c = center(v);
+    centers[r] = c;
+    let f;
+    if (frame) {
+      f = frame(v);
+    } else {
+      // Derive smooth tangent frame from center derivative
+      const eps = 0.002;
+      const c0 = center(Math.max(0, v - eps));
+      const c1 = center(Math.min(1, v + eps));
+      const upDir = v3.sub(c1, c0);
+      f = v3.lenSq(upDir) > 1e-10 ? makeBasisFromUp(upDir, [0, 0, 1]) : { right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] };
+    }
+    frames[r] = f;
+    grid[r] = new Array(segs);
+
+    for (let s = 0; s < segs; s++) {
+      const th = thetas[s];
+      let vEff = v;
+      let upShift = 0;
+      if (topCut || bottomCut) {
+        const bOff = bottomCut ? bottomCut(th) : 0;
+        const tOff = topCut ? topCut(th) : 0;
+        if (cutInUnits) {
+          upShift = lerp(bOff, tOff, v);
+        } else {
+          vEff = clamp(lerp(bOff, 1 + tOff, v), 0, 1);
+        }
+      }
+      const cUse = cutInUnits ? c : center(vEff);
+      const rad = radius(th, vEff);
+      const rx = Array.isArray(rad) ? rad[0] : rad;
+      const rz = Array.isArray(rad) ? rad[1] : rad;
+      const cx = Math.cos(th) * rx;
+      const cz = Math.sin(th) * rz;
+      let p = [
+        cUse[0] + f.right[0] * cx + f.fwd[0] * cz + f.up[0] * upShift,
+        cUse[1] + f.right[1] * cx + f.fwd[1] * cz + f.up[1] * upShift,
+        cUse[2] + f.right[2] * cx + f.fwd[2] * cz + f.up[2] * upShift,
+      ];
+      if (sculpt) {
+        p = sculpt(p, th, vEff, f, cUse);
+      }
+      grid[r][s] = p;
+    }
+  }
+
+  const flip = detectFlipWinding(grid, centers, rings, segs);
+  const rawNormals = computeGridNormals(grid, rings, segs, true);
+
+  // Orient normals outward
+  const norms = new Array(rings);
+  for (let r = 0; r < rings; r++) {
+    norms[r] = new Array(segs);
+    for (let s = 0; s < segs; s++) {
+      const n = rawNormals[r][s];
+      norms[r][s] = flip ? [-n[0], -n[1], -n[2]] : n;
+    }
+  }
+
+  // Average pole normals if closed
+  if (bottomPole) {
+    const avg = v3.norm(grid[0].reduce((acc, _, s) => v3.add(acc, norms[0][s]), [0, 0, 0]));
+    const pAvg = v3.scale(grid[0].reduce((acc, p) => v3.add(acc, p), [0, 0, 0]), 1 / segs);
+    for (let s = 0; s < segs; s++) {
+      grid[0][s] = pAvg;
+      norms[0][s] = v3.dot(avg, v3.scale(frames[0].up, -1)) >= 0 ? avg : v3.scale(frames[0].up, -1);
+    }
+  }
+  if (topPole) {
+    const r = rings - 1;
+    const avg = v3.norm(grid[r].reduce((acc, _, s) => v3.add(acc, norms[r][s]), [0, 0, 0]));
+    const pAvg = v3.scale(grid[r].reduce((acc, p) => v3.add(acc, p), [0, 0, 0]), 1 / segs);
+    for (let s = 0; s < segs; s++) {
+      grid[r][s] = pAvg;
+      norms[r][s] = v3.dot(avg, frames[r].up) >= 0 ? avg : frames[r].up;
+    }
+  }
+
+  // Emit outer shell vertices (duplicate s=segs seam is unnecessary since no UV wrapping)
+  const vIdx = new Array(rings);
+  for (let r = 0; r < rings; r++) {
+    const v = rings > 1 ? r / (rings - 1) : 0;
+    vIdx[r] = new Array(segs);
+    for (let s = 0; s < segs; s++) {
+      const p = grid[r][s];
+      const n = norms[r][s];
+      let ao = aoFunc ? aoFunc(p, n, thetas[s], v) : 1.0;
+      if (bottomRim && r === 0) ao *= lerp(seamAO, 1.0, 0.3);
+      if (topRim && r === rings - 1) ao *= lerp(seamAO, 1.0, 0.3);
+      vIdx[r][s] = mb.addVertex(p[0], p[1], p[2], n[0], n[1], n[2], ao, matId);
+    }
+  }
+
+  // Emit outer shell triangles
+  for (let r = 0; r < rings - 1; r++) {
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      const a = vIdx[r][s];
+      const b = vIdx[r][s1];
+      const c = vIdx[r + 1][s1];
+      const d = vIdx[r + 1][s];
+      if (flip) {
+        mb.addQuad(a, d, c, b, matId);
+      } else {
+        mb.addQuad(a, b, c, d, matId);
+      }
+    }
+  }
+
+  // Helper to emit a split-normal chamfered inward rim + optional recessed interior cap
+  const emitRim = (isTop, rimOpts) => {
+    const r = isTop ? rings - 1 : 0;
+    const f = frames[r];
+    const upSign = isTop ? 1 : -1;
+    const endDir = v3.scale(f.up, upSign);
+    const bevel = rimOpts.bevel ?? 0.003;
+    const inset = rimOpts.inset ?? 0.0055;
+    const depth = rimOpts.depth ?? 0.008;
+    const capMat = rimOpts.capMat ?? 2;
+    const capAO = rimOpts.capAO ?? 0.24;
+    const rimAO = rimOpts.rimAO ?? seamAO;
+    const flatCap = !!rimOpts.flatCap;
+    const rimMat = rimOpts.rimMat ?? matId;
+
+    const ringOuter = new Array(segs);
+    const ringInner = new Array(segs);
+    const ringRecess = new Array(segs);
+
+    // Compute centroid of edge ring
+    let centroid = [0, 0, 0];
+    for (let s = 0; s < segs; s++) centroid = v3.add(centroid, grid[r][s]);
+    centroid = v3.scale(centroid, 1 / segs);
+
+    const innerPts = new Array(segs);
+    const recessPts = new Array(segs);
+
+    for (let s = 0; s < segs; s++) {
+      const p = grid[r][s];
+      const toC = v3.sub(centroid, p);
+      // Project toward centroid perpendicular to endDir
+      const radialIn = v3.sub(toC, v3.scale(endDir, v3.dot(toC, endDir)));
+      const radLen = v3.len(radialIn);
+      const inDir = radLen > 1e-6 ? v3.scale(radialIn, 1 / radLen) : [0, 0, 0];
+      const insetClamped = Math.min(inset, radLen * 0.55);
+      const pIn = v3.add(
+        v3.addScaled(p, inDir, insetClamped),
+        v3.scale(endDir, -bevel * 0.35)
+      );
+      const pRec = v3.add(
+        pIn,
+        v3.scale(endDir, -depth)
+      );
+      innerPts[s] = pIn;
+      recessPts[s] = pRec;
+
+      // Crisp split-normal bevel facing outward+end
+      const bevelN = v3.norm(v3.add(v3.scale(norms[r][s], 0.45), v3.scale(endDir, 0.89)));
+      ringOuter[s] = mb.addVertex(p[0], p[1], p[2], bevelN[0], bevelN[1], bevelN[2], rimAO * 1.05, rimMat);
+      ringInner[s] = mb.addVertex(pIn[0], pIn[1], pIn[2], bevelN[0], bevelN[1], bevelN[2], rimAO * 0.72, rimMat);
+      if (!flatCap) {
+        const wallN = v3.norm(v3.add(v3.scale(inDir, 0.92), v3.scale(endDir, 0.39)));
+        ringRecess[s] = mb.addVertex(pRec[0], pRec[1], pRec[2], wallN[0], wallN[1], wallN[2], capAO, capMat);
+      }
+    }
+
+    // Connect outer -> inner chamfer ring (ensure winding matches endDir)
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      const a = ringOuter[s], b = ringOuter[s1], c = ringInner[s1], d = ringInner[s];
+      const pA = grid[r][s], pB = grid[r][s1], pD = innerPts[s];
+      const triN = v3.cross(v3.sub(pB, pA), v3.sub(pD, pA));
+      if (v3.dot(triN, endDir) >= 0) {
+        mb.addQuad(a, b, c, d, rimMat);
+      } else {
+        mb.addQuad(a, d, c, b, rimMat);
+      }
+    }
+
+    if (flatCap) {
+      const capCenter = mb.addVertex(centroid[0], centroid[1], centroid[2], endDir[0], endDir[1], endDir[2], capAO, capMat);
+      const capRing = innerPts.map((p) => mb.addVertex(p[0], p[1], p[2], endDir[0], endDir[1], endDir[2], capAO, capMat));
+      for (let s = 0; s < segs; s++) {
+        const s1 = (s + 1) % segs;
+        const triN = v3.cross(v3.sub(innerPts[s], centroid), v3.sub(innerPts[s1], centroid));
+        if (v3.dot(triN, endDir) >= 0) {
+          mb.addTri(capCenter, capRing[s], capRing[s1], capMat);
+        } else {
+          mb.addTri(capCenter, capRing[s1], capRing[s], capMat);
+        }
+      }
+    } else if (rimOpts.cap !== false) {
+      // Connect inner -> recess wall + recessed cap
+      const wallTop = innerPts.map((p, s) => {
+        const toC = v3.sub(centroid, p);
+        const radialIn = v3.sub(toC, v3.scale(endDir, v3.dot(toC, endDir)));
+        const inDir = v3.lenSq(radialIn) > 1e-10 ? v3.norm(radialIn) : [0, 0, 0];
+        return mb.addVertex(p[0], p[1], p[2], inDir[0], inDir[1], inDir[2], rimAO * 0.48, capMat);
+      });
+      for (let s = 0; s < segs; s++) {
+        const s1 = (s + 1) % segs;
+        const a = wallTop[s], b = wallTop[s1], c = ringRecess[s1], d = ringRecess[s];
+        const triN = v3.cross(v3.sub(innerPts[s1], innerPts[s]), v3.sub(recessPts[s], innerPts[s]));
+        const toC = v3.sub(centroid, innerPts[s]);
+        if (v3.dot(triN, toC) >= 0) {
+          mb.addQuad(a, b, c, d, capMat);
+        } else {
+          mb.addQuad(a, d, c, b, capMat);
+        }
+      }
+      const capPos = v3.addScaled(centroid, endDir, -depth);
+      const capCenter = mb.addVertex(capPos[0], capPos[1], capPos[2], endDir[0], endDir[1], endDir[2], capAO, capMat);
+      const capRing = recessPts.map((p) => mb.addVertex(p[0], p[1], p[2], endDir[0], endDir[1], endDir[2], capAO, capMat));
+      for (let s = 0; s < segs; s++) {
+        const s1 = (s + 1) % segs;
+        const triN = v3.cross(v3.sub(recessPts[s], capPos), v3.sub(recessPts[s1], capPos));
+        if (v3.dot(triN, endDir) >= 0) {
+          mb.addTri(capCenter, capRing[s], capRing[s1], capMat);
+        } else {
+          mb.addTri(capCenter, capRing[s1], capRing[s], capMat);
+        }
+      }
+    }
+  };
+
+  if (bottomRim && !bottomPole) emitRim(false, bottomRim);
+  if (topRim && !topPole) emitRim(true, topRim);
+}
+
+// Smooth UV sphere primitive
+function addSphere(mb, center, radius, segs = 24, rings = 16, matId = 1, ao = 0.92, scaleXYZ = [1, 1, 1]) {
+  const idxGrid = [];
+  for (let r = 0; r <= rings; r++) {
+    const phi = (r / rings) * PI; // 0=+Y, PI=-Y
+    const sp = Math.sin(phi), cp = Math.cos(phi);
+    const row = [];
+    for (let s = 0; s < segs; s++) {
+      const th = (s / segs) * TAU;
+      const nx = sp * Math.cos(th);
+      const ny = cp;
+      const nz = sp * Math.sin(th);
+      const px = center[0] + nx * radius * scaleXYZ[0];
+      const py = center[1] + ny * radius * scaleXYZ[1];
+      const pz = center[2] + nz * radius * scaleXYZ[2];
+      const nn = v3.norm([nx / scaleXYZ[0], ny / scaleXYZ[1], nz / scaleXYZ[2]]);
+      row.push(mb.addVertex(px, py, pz, nn[0], nn[1], nn[2], ao, matId));
+    }
+    idxGrid.push(row);
+  }
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      const a = idxGrid[r][s];
+      const b = idxGrid[r][s1];
+      const c = idxGrid[r + 1][s1];
+      const d = idxGrid[r + 1][s];
+      mb.addQuad(a, c, b, a, matId); // replaced cleanly below
+    }
+  }
+}
+
+// Clean sphere without degenerate quad shortcut
+function addCleanSphere(mb, center, radius, segs = 24, rings = 16, matId = 1, ao = 0.92, scaleXYZ = [1, 1, 1], aoFunc = null) {
+  const idxGrid = [];
+  for (let r = 0; r <= rings; r++) {
+    const phi = (r / rings) * PI;
+    const sp = Math.sin(phi), cp = Math.cos(phi);
+    const row = [];
+    for (let s = 0; s < segs; s++) {
+      const th = (s / segs) * TAU;
+      const nx = sp * Math.cos(th);
+      const ny = cp;
+      const nz = sp * Math.sin(th);
+      const p = [
+        center[0] + nx * radius * scaleXYZ[0],
+        center[1] + ny * radius * scaleXYZ[1],
+        center[2] + nz * radius * scaleXYZ[2],
+      ];
+      const nn = v3.norm([nx / scaleXYZ[0], ny / scaleXYZ[1], nz / scaleXYZ[2]]);
+      const vAO = aoFunc ? aoFunc(p, nn) : ao;
+      row.push(mb.addVertex(p[0], p[1], p[2], nn[0], nn[1], nn[2], vAO, matId));
+    }
+    idxGrid.push(row);
+  }
+  // Verify winding once on mid-ring
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      const a = idxGrid[r][s];
+      const b = idxGrid[r][s1];
+      const c = idxGrid[r + 1][s1];
+      const d = idxGrid[r + 1][s];
+      if (r === 0) {
+        mb.addTri(a, c, d, matId);
+      } else if (r === rings - 1) {
+        mb.addTri(a, b, c, matId);
+      } else {
+        mb.addQuad(a, b, c, d, matId);
+      }
+    }
+  }
+  // Quick outward check: fix last added sphere if inverted? Instead verify analytically:
+  // For phi increasing from +Y to -Y and theta going +X -> +Z, d/dphi points downward, d/dth points +Z at th=0,
+  // cross(b-a, d-a) = cross(+Z, -Y) = +X (outward!). Let's verify: (0,0,1)x(0,-1,0) = (1,0,0). Correct!
+}
+
+// Oriented capped cylinder between p0 and p1 with optional end radii
+function addCylinder(mb, p0, p1, r0, r1 = r0, segs = 24, matId = 1, ao = 0.88, cap = true, rxScale = 1, rzScale = 1) {
+  const axis = v3.sub(p1, p0);
+  const len = v3.len(axis);
+  if (len < 1e-6) return;
+  const f = makeBasisFromUp(axis, [0, 0, 1]);
+  const ring0 = [];
+  const ring1 = [];
+  for (let s = 0; s < segs; s++) {
+    const th = (s / segs) * TAU;
+    const ct = Math.cos(th), st = Math.sin(th);
+    const dx0 = ct * r0 * rxScale, dz0 = st * r0 * rzScale;
+    const dx1 = ct * r1 * rxScale, dz1 = st * r1 * rzScale;
+    const q0 = [
+      p0[0] + f.right[0] * dx0 + f.fwd[0] * dz0,
+      p0[1] + f.right[1] * dx0 + f.fwd[1] * dz0,
+      p0[2] + f.right[2] * dx0 + f.fwd[2] * dz0,
+    ];
+    const q1 = [
+      p1[0] + f.right[0] * dx1 + f.fwd[0] * dz1,
+      p1[1] + f.right[1] * dx1 + f.fwd[1] * dz1,
+      p1[2] + f.right[2] * dx1 + f.fwd[2] * dz1,
+    ];
+    const slope = (r0 - r1) / len;
+    const nRad = v3.norm([
+      f.right[0] * (ct / rxScale) + f.fwd[0] * (st / rzScale) + f.up[0] * slope,
+      f.right[1] * (ct / rxScale) + f.fwd[1] * (st / rzScale) + f.up[1] * slope,
+      f.right[2] * (ct / rxScale) + f.fwd[2] * (st / rzScale) + f.up[2] * slope,
+    ]);
+    ring0.push(mb.addVertex(q0[0], q0[1], q0[2], nRad[0], nRad[1], nRad[2], ao, matId));
+    ring1.push(mb.addVertex(q1[0], q1[1], q1[2], nRad[0], nRad[1], nRad[2], ao, matId));
+  }
+  for (let s = 0; s < segs; s++) {
+    const s1 = (s + 1) % segs;
+    mb.addQuad(ring0[s], ring1[s], ring1[s1], ring0[s1], matId);
+  }
+  if (cap) {
+    const nBot = v3.scale(f.up, -1);
+    const nTop = f.up;
+    const cBot = mb.addVertex(p0[0], p0[1], p0[2], nBot[0], nBot[1], nBot[2], ao * 0.85, matId);
+    const cTop = mb.addVertex(p1[0], p1[1], p1[2], nTop[0], nTop[1], nTop[2], ao * 0.85, matId);
+    const cap0 = [];
+    const cap1 = [];
+    for (let s = 0; s < segs; s++) {
+      const th = (s / segs) * TAU;
+      const ct = Math.cos(th), st = Math.sin(th);
+      const q0 = [
+        p0[0] + f.right[0] * ct * r0 * rxScale + f.fwd[0] * st * r0 * rzScale,
+        p0[1] + f.right[1] * ct * r0 * rxScale + f.fwd[1] * st * r0 * rzScale,
+        p0[2] + f.right[2] * ct * r0 * rxScale + f.fwd[2] * st * r0 * rzScale,
+      ];
+      const q1 = [
+        p1[0] + f.right[0] * ct * r1 * rxScale + f.fwd[0] * st * r1 * rzScale,
+        p1[1] + f.right[1] * ct * r1 * rxScale + f.fwd[1] * st * r1 * rzScale,
+        p1[2] + f.right[2] * ct * r1 * rxScale + f.fwd[2] * st * r1 * rzScale,
+      ];
+      cap0.push(mb.addVertex(q0[0], q0[1], q0[2], nBot[0], nBot[1], nBot[2], ao * 0.88, matId));
+      cap1.push(mb.addVertex(q1[0], q1[1], q1[2], nTop[0], nTop[1], nTop[2], ao * 0.88, matId));
+    }
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      mb.addTri(cBot, cap0[s], cap0[s1], matId);
+      mb.addTri(cTop, cap1[s1], cap1[s], matId);
+    }
+  }
+}
+
+// Smooth capsule between p0 and p1 with end radii r0/r1
+function addCapsule(mb, p0, p1, r0, r1 = r0, segs = 20, capRings = 6, matId = 0, ao = 0.96, oval = null) {
+  const axis = v3.sub(p1, p0);
+  const len = v3.len(axis);
+  if (len < 1e-6) {
+    addCleanSphere(mb, p0, r0, segs, capRings * 2, matId, ao);
+    return;
+  }
+  const f = makeBasisFromUp(axis, [0, 0, 1]);
+  const ox = oval ? oval[0] : 1;
+  const oz = oval ? oval[1] : 1;
+  const stations = [];
+  for (let i = 0; i <= capRings; i++) {
+    const a = (i / capRings) * (PI * 0.5);
+    stations.push({ pos: v3.addScaled(p0, f.up, -Math.cos(a) * r0), r: Math.sin(a) * r0 });
+  }
+  const midSteps = 4;
+  for (let i = 1; i < midSteps; i++) {
+    const t = i / midSteps;
+    stations.push({ pos: v3.lerp(p0, p1, t), r: lerp(r0, r1, t) });
+  }
+  for (let i = 0; i <= capRings; i++) {
+    const a = (i / capRings) * (PI * 0.5);
+    stations.push({ pos: v3.addScaled(p1, f.up, Math.sin(a) * r1), r: Math.cos(a) * r1 });
+  }
+  loftShell(mb, {
+    rings: stations.length,
+    segs,
+    center: (v) => stations[Math.min(stations.length - 1, Math.round(v * (stations.length - 1)))].pos,
+    frame: () => f,
+    radius: (th, v) => {
+      const r = stations[Math.min(stations.length - 1, Math.round(v * (stations.length - 1)))].r;
+      return [Math.max(0.0002, r * ox), Math.max(0.0002, r * oz)];
+    },
+    matId,
+    aoFunc: () => ao,
+    bottomPole: true,
+    topPole: true,
+  });
+}
+
+// Torus ring centered at center with normal axis
+function addTorus(mb, center, axisDir, majorR, minorR, majorSegs = 32, minorSegs = 14, matId = 1, ao = 0.85, majorOval = [1, 1]) {
+  const f = makeBasisFromUp(axisDir, [0, 0, 1]);
+  const grid = [];
+  for (let i = 0; i < majorSegs; i++) {
+    const u = (i / majorSegs) * TAU;
+    const cu = Math.cos(u), su = Math.sin(u);
+    const ringC = [
+      center[0] + f.right[0] * cu * majorR * majorOval[0] + f.fwd[0] * su * majorR * majorOval[1],
+      center[1] + f.right[1] * cu * majorR * majorOval[0] + f.fwd[1] * su * majorR * majorOval[1],
+      center[2] + f.right[2] * cu * majorR * majorOval[0] + f.fwd[2] * su * majorR * majorOval[1],
+    ];
+    const radOut = v3.norm([
+      f.right[0] * (cu / majorOval[0]) + f.fwd[0] * (su / majorOval[1]),
+      f.right[1] * (cu / majorOval[0]) + f.fwd[1] * (su / majorOval[1]),
+      f.right[2] * (cu / majorOval[0]) + f.fwd[2] * (su / majorOval[1]),
+    ]);
+    const row = [];
+    for (let j = 0; j < minorSegs; j++) {
+      const v = (j / minorSegs) * TAU;
+      const cv = Math.cos(v), sv = Math.sin(v);
+      const n = v3.norm([
+        radOut[0] * cv + f.up[0] * sv,
+        radOut[1] * cv + f.up[1] * sv,
+        radOut[2] * cv + f.up[2] * sv,
+      ]);
+      const p = v3.addScaled(ringC, n, minorR);
+      row.push(mb.addVertex(p[0], p[1], p[2], n[0], n[1], n[2], ao, matId));
+    }
+    grid.push(row);
+  }
+  for (let i = 0; i < majorSegs; i++) {
+    const i1 = (i + 1) % majorSegs;
+    for (let j = 0; j < minorSegs; j++) {
+      const j1 = (j + 1) % minorSegs;
+      mb.addQuad(grid[i][j], grid[i][j1], grid[i1][j1], grid[i1][j], matId);
+    }
+  }
+}
+
+// Oriented bevel-free box (for habaki / mechanical blocks)
+function addBox(mb, center, size, matId = 1, ao = 0.86) {
+  const hx = size[0] * 0.5, hy = size[1] * 0.5, hz = size[2] * 0.5;
+  const cx = center[0], cy = center[1], cz = center[2];
+  const faces = [
+    { n: [1, 0, 0], v: [[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz],[hx,-hy,hz]] },
+    { n: [-1, 0, 0], v: [[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz],[-hx,-hy,-hz]] },
+    { n: [0, 1, 0], v: [[-hx,hy,-hz],[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz]] },
+    { n: [0, -1, 0], v: [[-hx,-hy,hz],[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz]] },
+    { n: [0, 0, 1], v: [[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]] },
+    { n: [0, 0, -1], v: [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]] },
+  ];
+  for (const fc of faces) {
+    const idxs = fc.v.map((p) => mb.addVertex(cx + p[0], cy + p[1], cz + p[2], fc.n[0], fc.n[1], fc.n[2], ao, matId));
+    mb.addQuad(idxs[0], idxs[1], idxs[2], idxs[3], matId);
+  }
+}
+
+// Helper to orient a cylinder using local frame and verify winding matches outward radial
+function fixBoxOrTriCheck(mb) {
+  // Placeholder utility kept for API symmetry
+  return mb;
+}
+
+// Hyper-accurate articulated male Bandai S.H.Figuarts Body-kun (Gray Color Ver.)
+// Coordinate convention: Right-handed Y-up, soles at Y=0, total height ~1.50 units (1:10 of 150mm),
+// +Z = character front, +X = character LEFT (viewer's right from front), -X = character RIGHT.
+
+// Anatomical landmark offsets in local neutral pose (total height ~1.50)
+// Pelvis center Y=0.775 sits inside waist; feet soles end at Y=0.000
+const JOINT_LAYOUT = {
+  pelvis: [0, 0.785, 0],
+  abdomen: [0, 0.068, 0.002],
+  chest: [0, 0.140, -0.003],
+  neck_lower: [0, 0.244, 0.004],
+  neck_upper: [0, 0.046, 0.004],
+  head: [0, 0.024, 0.001],
+
+  // Shoulders inside chest shell
+  shoulder_R: [-0.158, 0.198, -0.006],
+  shoulder_L: [0.158, 0.198, -0.006],
+  upper_arm_R: [-0.036, -0.104, -0.002],
+  upper_arm_L: [0.036, -0.104, -0.002],
+  elbow_R: [0, -0.146, -0.004],
+  elbow_L: [0, -0.146, -0.004],
+  forearm_R: [0, -0.020, 0.002],
+  forearm_L: [0, -0.020, 0.002],
+  wrist_R: [0, -0.208, 0.004],
+  wrist_L: [0, -0.208, 0.004],
+  hand_R: [0, -0.016, 0],
+  hand_L: [0, -0.016, 0],
+
+  // Hips inside pelvis arches
+  hip_R: [-0.082, -0.020, 0.002],
+  hip_L: [0.082, -0.020, 0.002],
+  thigh_R: [-0.005, -0.080, 0.002],
+  thigh_L: [0.005, -0.080, 0.002],
+  knee_R: [0, -0.284, -0.005],
+  knee_L: [0, -0.284, -0.005],
+  shin_R: [0, -0.030, -0.002],
+  shin_L: [0, -0.030, -0.002],
+  ankle_R: [0, -0.302, -0.011],
+  ankle_L: [0, -0.302, -0.011],
+  foot_R: [0, -0.014, 0],
+  foot_L: [0, -0.014, 0],
+  toe_R: [0, -0.038, 0.104],
+  toe_L: [0, -0.038, 0.104],
+};
+
+// ---------------------------------------------------------------------------
+// 1. HEAD (featureless Body-kun sculpted cranium + facial planes + ears)
+// ---------------------------------------------------------------------------
+function buildHead() {
+  const mb = new MeshBuilder('head');
+  const height = 0.214; // +6% fuller cranial scale matching all 3 Bandai photos
+  loftShell(mb, {
+    rings: 52,
+    segs: 48,
+    center: (v) => {
+      const y = -0.016 + v * height;
+      const zShift = evalCurve([
+        [0.0, 0.044],
+        [0.14, 0.036],
+        [0.32, 0.014],
+        [0.55, -0.004],
+        [0.80, -0.014],
+        [1.0, -0.012],
+      ], v);
+      return [0, y, zShift];
+    },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const st = Math.sin(th);
+      const isFront = Math.max(0, st);
+      const isBack = Math.max(0, -st);
+
+      const rxBase = evalCurve([
+        [0.0, 0.007],
+        [0.06, 0.023],
+        [0.16, 0.043],
+        [0.30, 0.059],
+        [0.44, 0.068],
+        [0.58, 0.072],
+        [0.72, 0.070],
+        [0.84, 0.060],
+        [0.93, 0.039],
+        [0.98, 0.018],
+        [1.0, 0.002],
+      ], v);
+
+      const rzFront = evalCurve([
+        [0.0, 0.007],
+        [0.07, 0.029],
+        [0.18, 0.050],
+        [0.34, 0.069],
+        [0.48, 0.076],
+        [0.64, 0.080],
+        [0.80, 0.070],
+        [0.92, 0.045],
+        [1.0, 0.002],
+      ], v);
+
+      const rzBack = evalCurve([
+        [0.0, 0.005],
+        [0.10, 0.024],
+        [0.24, 0.049],
+        [0.40, 0.070],
+        [0.56, 0.084],
+        [0.72, 0.084],
+        [0.85, 0.068],
+        [0.94, 0.042],
+        [1.0, 0.002],
+      ], v);
+
+      const rzBase = isFront >= isBack
+        ? lerp(rxBase * 1.05, rzFront, smoothstep(0, 0.4, isFront))
+        : lerp(rxBase * 1.05, rzBack, smoothstep(0, 0.4, isBack));
+
+      const p = 2.0 + 0.14 * gauss(v - 0.50, 0.22);
+      const [sx, sz] = superEllipse(th, rxBase, rzBase, p);
+      return [Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rxBase,
+              Math.abs(Math.sin(th)) > 1e-5 ? sz / Math.sin(th) : rzBase];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const ax = Math.abs(x);
+      const front = smoothstep(0.0, 0.55, Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+
+      // Crisp smooth Body-kun brow-to-nose central ridge
+      const noseProfile = gauss(x, 0.0125) * evalCurve([
+        [0.0, 0.0],
+        [0.22, 0.0],
+        [0.29, 0.0072],
+        [0.39, 0.0058],
+        [0.50, 0.0032],
+        [0.58, 0.0045],
+        [0.68, 0.001],
+        [1.0, 0.0],
+      ], v);
+      z += noseProfile * front;
+
+      // Soft brow ridge shelf
+      const brow = gauss(v - 0.565, 0.046) * gauss(ax - 0.026, 0.024) * front;
+      z += brow * 0.0028;
+
+      // Gentle orbital eye-socket planes (60% softer than before — sleek Bandai mannequin face)
+      const orbit = gauss2(ax - 0.028, 0.020, v - 0.485, 0.052) * front;
+      z -= orbit * 0.0024;
+
+      // Smooth cheekbone planes (no lumpy cheek highlights)
+      const cheek = gauss2(ax - 0.046, 0.025, v - 0.405, 0.060) * smoothstep(-0.1, 0.4, Math.sin(th));
+      x += Math.sign(x) * cheek * 0.0018;
+      z += cheek * 0.0018;
+
+      // Subtle lower cheek taper
+      const cheekHollow = gauss2(ax - 0.043, 0.025, v - 0.255, 0.076) * smoothstep(0.0, 0.5, Math.sin(th));
+      x -= Math.sign(x) * cheekHollow * 0.0010;
+      z -= cheekHollow * 0.0006;
+
+      // Subtle mandibular jaw corner
+      const jawCorner = gauss2(ax - 0.048, 0.017, v - 0.285, 0.044);
+      x += Math.sign(x) * jawCorner * 0.0018 * (1 - front * 0.5);
+
+      // Gentle temple flatness
+      const temple = gauss2(ax - 0.062, 0.015, v - 0.62, 0.095) * side;
+      x -= Math.sign(x) * temple * 0.0018;
+
+      // Clean rounded chin point
+      const chin = gauss2(ax, 0.020, v - 0.095, 0.055) * front;
+      z += chin * 0.0046;
+      y -= chin * 0.0022;
+
+      if (v < 0.22 && Math.sin(th) < 0.15) {
+        const backUnder = smoothstep(0.22, 0.02, v) * smoothstep(0.15, -0.5, Math.sin(th));
+        y += backUnder * 0.015;
+      }
+
+      const occiput = gauss(v - 0.62, 0.14) * smoothstep(0.0, -0.7, Math.sin(th));
+      z -= occiput * 0.004;
+
+      const sideFace = gauss2(ax - 0.020, 0.019, v - 0.34, 0.13) * front;
+      z += sideFace * 0.0010;
+
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const ax = Math.abs(p[0]);
+      const front = smoothstep(0.0, 0.5, Math.sin(th));
+      const orbitAO = gauss2(ax - 0.028, 0.020, v - 0.485, 0.052) * front * 0.06;
+      const underJawAO = smoothstep(0.16, 0.0, v) * 0.22;
+      const earShadow = gauss2(ax - 0.066, 0.010, v - 0.44, 0.08) * 0.08;
+      return 1.0 - orbitAO - underJawAO - earShadow;
+    },
+    bottomPole: true,
+    topPole: true,
+  });
+
+  // Recessed neck socket tucked cleanly inside underside of skull
+  addCleanSphere(mb, [0, 0.022, -0.006], 0.026, 20, 12, 2, 0.22, [1.0, 0.40, 1.0]);
+
+  // Anatomical left & right ears (outer helix + inner concha depression + lobe)
+  for (const sgn of [-1, 1]) {
+    const ear = new MeshBuilder(`ear_${sgn > 0 ? 'L' : 'R'}`);
+    loftShell(ear, {
+      rings: 18,
+      segs: 24,
+      center: (v) => [
+        sgn * (0.002 + 0.005 * Math.sin(v * PI)),
+        -0.026 + v * 0.054,
+        -0.003 - v * 0.007,
+      ],
+      frame: () => ({ right: [sgn, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+      radius: (th, v) => {
+        const w = evalCurve([
+          [0.0, 0.0035],
+          [0.18, 0.0085],
+          [0.50, 0.0110],
+          [0.82, 0.0120],
+          [0.95, 0.0075],
+          [1.0, 0.0025],
+        ], v);
+        const depth = evalCurve([
+          [0.0, 0.004],
+          [0.20, 0.010],
+          [0.52, 0.0155],
+          [0.84, 0.0165],
+          [0.95, 0.0095],
+          [1.0, 0.003],
+        ], v);
+        return [w, depth];
+      },
+      sculpt: (p, th, v) => {
+        let [x, y, z] = p;
+        // Indent the front-outer face slightly to form the concha dish
+        const dish = gauss2(v - 0.50, 0.22, Math.sin(th) - 0.15, 0.55) * smoothstep(0.0, 0.65, Math.cos(th));
+        x -= sgn * dish * 0.0045;
+        // Flare top helix rim outward/back
+        const rim = gauss(v - 0.72, 0.20) * smoothstep(0.2, -0.8, Math.sin(th));
+        x += sgn * rim * 0.0032;
+        return [x, y, z];
+      },
+      aoFunc: (p, n, th, v) => {
+        const dish = gauss2(v - 0.50, 0.22, Math.sin(th) - 0.15, 0.55) * smoothstep(0.0, 0.65, Math.cos(th));
+        const behind = smoothstep(0.2, -0.7, Math.cos(th)) * 0.22;
+        return 0.96 - dish * 0.24 - behind;
+      },
+      bottomPole: true,
+      topPole: true,
+      matId: 0,
+    });
+    const m = m4.multiply(
+      m4.translation(sgn * 0.062, 0.077, -0.006),
+      m4.multiply(m4.rotY(-sgn * 0.34), m4.rotZ(-sgn * 0.14))
+    );
+    mb.merge(ear, m);
+  }
+
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 2. NECK (lower ball collar + anatomical column with SCM tendons)
+// ---------------------------------------------------------------------------
+function buildNeckLower() {
+  const mb = new MeshBuilder('neck_lower');
+  // Deeply seated lower ball core tucked cleanly inside chest cavity
+  addCleanSphere(mb, [0, -0.022, -0.003], 0.038, 20, 12, 1, 0.48, [1.05, 0.70, 1.0]);
+  // Main neck column starting deeper inside chest shell with natural trapezius base flare
+  loftShell(mb, {
+    rings: 26,
+    segs: 36,
+    center: (v) => [0, -0.032 + v * 0.104, -0.006 + v * 0.012],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.059],
+        [0.24, 0.050],
+        [0.62, 0.045],
+        [1.0, 0.044],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.057],
+        [0.24, 0.049],
+        [0.62, 0.046],
+        [1.0, 0.046],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const front = smoothstep(-0.1, 0.65, Math.sin(th));
+      const back = smoothstep(0.1, -0.65, Math.sin(th));
+      const scmAngle = Math.abs(Math.abs(x) - lerp(0.011, 0.036, v));
+      const scm = gauss(scmAngle, 0.008) * front * smoothstep(0.04, 0.25, v);
+      z += scm * 0.0038;
+      x += Math.sign(x) * scm * 0.0018;
+      const larynx = gauss2(x, 0.010, v - 0.68, 0.14) * front;
+      z += larynx * 0.0030;
+      const trap = smoothstep(0.55, 0.0, v) * back;
+      x += Math.sign(x) * trap * 0.018 * Math.abs(Math.cos(th));
+      const notch = gauss2(x, 0.014, v - 0.14, 0.10) * front;
+      z -= notch * 0.0040;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const botAO = smoothstep(0.28, 0.0, v) * 0.20;
+      const topAO = smoothstep(0.76, 1.0, v) * 0.18;
+      const notch = gauss2(p[0], 0.014, v - 0.14, 0.10) * smoothstep(0.0, 0.7, Math.sin(th)) * 0.12;
+      return 0.98 - botAO - topAO - notch;
+    },
+    bottomRim: { bevel: 0.003, inset: 0.006, depth: 0.008, capMat: 2, capAO: 0.22 },
+    topRim: { bevel: 0.0028, inset: 0.005, depth: 0.008, capMat: 0, capAO: 0.75 },
+    seamAO: 0.68,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildNeckUpper() {
+  const mb = new MeshBuilder('neck_upper');
+  // Broad skin-colored upper-neck transition dome seated cleanly inside skull base (zero shadow notch!)
+  addCleanSphere(mb, [0, 0.016, 0.002], 0.041, 24, 14, 0, 0.84, [1.02, 0.92, 1.04]);
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 3. UPPER TORSO / RIBCAGE SHELL (iconic V-tapered pecs, clavicles, butterfly shoulders)
+// ---------------------------------------------------------------------------
+function buildChest() {
+  const mb = new MeshBuilder('chest');
+  const h = 0.256;
+  loftShell(mb, {
+    rings: 48,
+    segs: 64,
+    center: (v) => [0, v * h, lerp(0.006, -0.008, v) + 0.008 * Math.sin(v * PI)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    // Iconic Bandai arched lower ribcage cut: higher in front center (solar plexus), lower on sides/back
+    bottomCut: (th) => {
+      const frontCenter = Math.max(0, Math.sin(th));
+      const backCenter = Math.max(0, -Math.sin(th));
+      return 0.022 * Math.pow(frontCenter, 2.2) - 0.014 * Math.pow(Math.abs(Math.cos(th)), 1.6) - 0.006 * backCenter;
+    },
+    // Slight dip at sternal notch, high trapezius ridge at neck flanks
+    topCut: (th) => {
+      const front = Math.max(0, Math.sin(th));
+      const back = Math.max(0, -Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+      return -0.018 * Math.pow(front, 2.4) + 0.014 * Math.pow(side, 1.3) * (1 - front * 0.5) - 0.005 * Math.pow(back, 2);
+    },
+    radius: (th, v) => {
+      const st = Math.sin(th);
+      const isFront = st >= 0;
+      const rx = evalCurve([
+        [0.0, 0.134], // wider overhanging lower ribcage hem matching all 3 Bandai photos
+        [0.18, 0.138],
+        [0.42, 0.156],
+        [0.64, 0.167],
+        [0.78, 0.158],
+        [0.90, 0.118],
+        [0.97, 0.072],
+        [1.0, 0.056],
+      ], v);
+      const rzFront = evalCurve([
+        [0.0, 0.095],
+        [0.24, 0.102],
+        [0.48, 0.117],
+        [0.68, 0.108],
+        [0.86, 0.081],
+        [1.0, 0.055],
+      ], v);
+      const rzBack = evalCurve([
+        [0.0, 0.083],
+        [0.25, 0.091],
+        [0.54, 0.108],
+        [0.76, 0.097],
+        [0.90, 0.075],
+        [1.0, 0.054],
+      ], v);
+      const rz = isFront ? rzFront : rzBack;
+      const p = lerp(2.25, 2.55, gauss(v - 0.48, 0.24));
+      const [sx, sz] = superEllipse(th, rx, rz, p);
+      return [
+        Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
+        Math.abs(Math.sin(th)) > 1e-5 ? sz / Math.sin(th) : rz,
+      ];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const ax = Math.abs(x);
+      const front = smoothstep(-0.08, 0.42, Math.sin(th));
+      const back = smoothstep(0.08, -0.42, Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+
+      // Broad squared-off Bandai pectoralis major pads
+      const pecX = smoothstep(0.008, 0.032, ax) * smoothstep(0.145, 0.088, ax);
+      const pecY = smoothstep(0.24, 0.42, v) * smoothstep(0.84, 0.62, v);
+      const pecShelf = smoothstep(0.22, 0.34, v) * gauss(v - 0.36, 0.11);
+      const pec = pecX * pecY * front;
+      z += pec * 0.022 + pecShelf * pecX * front * 0.006;
+      // Sharp underside taper right below lower pec edge
+      const underPec = gauss(v - 0.23, 0.055) * pecX * front;
+      z -= underPec * 0.008;
+
+      // Central sternum groove
+      const sternum = gauss(ax, 0.014) * smoothstep(0.15, 0.32, v) * smoothstep(0.92, 0.72, v) * front;
+      z -= sternum * 0.0085;
+
+      // Subtle sculpted collarbones (clavicles)
+      const clavLine = v - (0.83 + 0.055 * smoothstep(0.02, 0.13, ax));
+      const clav = gauss(clavLine, 0.026) * smoothstep(0.015, 0.04, ax) * smoothstep(0.148, 0.105, ax) * front;
+      z += clav * 0.0062;
+      y += clav * 0.0022;
+      const supraClav = gauss(clavLine - 0.058, 0.028) * smoothstep(0.03, 0.06, ax) * smoothstep(0.12, 0.08, ax) * front;
+      z -= supraClav * 0.004;
+
+      // Deltopectoral groove separating chest from shoulder ball
+      const dpDist = ax - (0.115 + 0.036 * smoothstep(0.32, 0.85, v));
+      const dpGroove = gauss(dpDist, 0.012) * smoothstep(0.32, 0.55, v) * smoothstep(0.88, 0.70, v) * front;
+      z -= dpGroove * 0.0065;
+
+      // Sculpted latissimus dorsi flare on lower flanks
+      const lat = gauss2(v - 0.44, 0.22, side - 0.92, 0.24);
+      x += Math.sign(x) * lat * 0.007;
+
+      // Sculpted trapezius ridges sloping from neck to shoulders
+      const trap = gauss(v - 0.91, 0.08) * smoothstep(0.04, 0.08, ax) * smoothstep(0.15, 0.10, ax) * back;
+      y += trap * 0.012;
+      z -= trap * 0.006;
+
+      // Scapulae (shoulder blade mounds) + central thoracic spine furrow
+      const scap = gauss2(ax - 0.072, 0.036, v - 0.62, 0.16) * back;
+      z -= scap * 0.012;
+      const spineFurrow = gauss(ax, 0.015) * smoothstep(0.05, 0.22, v) * smoothstep(0.95, 0.78, v) * back;
+      z += spineFurrow * 0.009;
+
+      // Carve lateral shoulder socket ONLY below y < 0.215 & side-facing so upper clavicle/trapezius stays 100% smooth
+      const shDist = Math.hypot((y - 0.186) / 0.054, (z + 0.006) / 0.052);
+      const yMask = smoothstep(0.215, 0.194, y);
+      const socketIndent = smoothstep(1.15, 0.65, shDist) * smoothstep(0.55, 0.90, side) * yMask;
+      x -= Math.sign(x) * socketIndent * 0.022;
+
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const ax = Math.abs(p[0]);
+      const front = smoothstep(0.0, 0.5, Math.sin(th));
+      const back = smoothstep(0.0, -0.5, Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+      const sternum = gauss(ax, 0.014) * smoothstep(0.20, 0.42, v) * front * 0.13;
+      const underPec = gauss(v - 0.24, 0.055) * smoothstep(0.01, 0.04, ax) * front * 0.16;
+      const spine = gauss(ax, 0.015) * back * 0.14;
+      const shDist = Math.hypot((p[1] - 0.186) / 0.056, (p[2] + 0.006) / 0.052);
+      const yMask = smoothstep(0.216, 0.192, p[1]);
+      const socketAO = smoothstep(1.10, 0.68, shDist) * smoothstep(0.55, 0.90, side) * yMask * 0.34;
+      const neckAO = smoothstep(0.90, 1.0, v) * 0.14;
+      const ribLipAO = smoothstep(0.09, 0.0, v) * 0.22;
+      return 1.0 - sternum - underPec - spine - socketAO - neckAO - ribLipAO;
+    },
+    bottomRim: { bevel: 0.0038, inset: 0.009, depth: 0.018, capMat: 2, capAO: 0.18 },
+    topRim: { bevel: 0.003, inset: 0.009, depth: 0.014, capMat: 2, capAO: 0.22 },
+    seamAO: 0.54,
+    matId: 0,
+  });
+
+  // Recessed neck socket cup sunk deeply inside chest (no protruding ring!)
+  addCleanSphere(mb, [0, 0.224, 0.002], 0.040, 22, 12, 2, 0.18, [1.02, 0.42, 0.94]);
+
+  // Flush skin-toned butterfly shoulder collar plates + compact deep inner cups tucked completely inside shell
+  for (const sgn of [-1, 1]) {
+    addCleanSphere(mb, [sgn * 0.114, 0.186, -0.006], 0.032, 20, 12, 2, 0.16, [0.48, 0.90, 0.88]);
+    addCleanSphere(mb, [sgn * 0.134, 0.190, -0.006], 0.044, 22, 14, 0, 0.82, [0.54, 1.00, 0.98]);
+  }
+
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 4. ABDOMEN (tucked cleanly inside chest overhang & pelvis waist)
+// ---------------------------------------------------------------------------
+function buildAbdomen() {
+  const mb = new MeshBuilder('abdomen');
+  // Spans up into chest cavity and down into pelvis waist
+  loftShell(mb, {
+    rings: 40,
+    segs: 52,
+    center: (v) => [0, -0.028 + v * 0.222, 0.004 - 0.006 * Math.sin(v * PI)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.098], // tapers cleanly inside slightly wider pelvis waist cuff overhang
+        [0.25, 0.103],
+        [0.50, 0.108],
+        [0.75, 0.114],
+        [1.0, 0.108],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.074],
+        [0.28, 0.079],
+        [0.55, 0.085],
+        [0.82, 0.091],
+        [1.0, 0.084],
+      ], v);
+      const [sx, sz] = superEllipse(th, rx, rz, 2.38);
+      return [
+        Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
+        Math.abs(Math.sin(th)) > 1e-5 ? sz / Math.sin(th) : rz,
+      ];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const ax = Math.abs(x);
+      const front = smoothstep(0.05, 0.55, Math.sin(th));
+      const back = smoothstep(-0.05, -0.55, Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+
+      // Sleek athletic rectus abdominis (~35% softer than blocky cubes)
+      const abCol = smoothstep(0.006, 0.017, ax) * smoothstep(0.062, 0.044, ax);
+      const abRow1 = gauss(v - 0.72, 0.088);
+      const abRow2 = gauss(v - 0.47, 0.084);
+      const abRow3 = gauss(v - 0.23, 0.078);
+      z += abCol * (abRow1 * 0.0065 + abRow2 * 0.0062 + abRow3 * 0.0044) * front;
+
+      const lineaAlba = gauss(ax, 0.009) * smoothstep(0.12, 0.25, v) * smoothstep(0.92, 0.78, v) * front;
+      z -= lineaAlba * 0.0038;
+      const sep1 = gauss(v - 0.59, 0.028) * abCol * front;
+      const sep2 = gauss(v - 0.35, 0.027) * abCol * front;
+      z -= (sep1 + sep2) * 0.0028;
+
+      // Subtle semilunaris side grooves framing abs
+      const semi = gauss(ax - 0.059, 0.009) * smoothstep(0.16, 0.30, v) * smoothstep(0.88, 0.72, v) * front;
+      z -= semi * 0.0045;
+
+      // External oblique pads on lower flanks
+      const oblique = gauss2(v - 0.30, 0.14, side - 0.84, 0.26);
+      x += Math.sign(x) * oblique * 0.0068;
+      z += oblique * 0.0025 * front;
+
+      // Subtle serratus anterior diagonal ribs under chest sides
+      const ser = Math.sin((v - 0.65) * 42) * 0.5 + 0.5;
+      const serratus = gauss2(v - 0.74, 0.12, side - 0.78, 0.22) * ser;
+      x += Math.sign(x) * serratus * 0.0022;
+
+      // Lumbar furrow & erector spinae ridges on back
+      const lumbar = gauss(ax, 0.013) * back;
+      z += lumbar * 0.008;
+      const erector = gauss(ax - 0.036, 0.022) * back;
+      z -= erector * 0.007;
+
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const ax = Math.abs(p[0]);
+      const front = smoothstep(0.05, 0.55, Math.sin(th));
+      const back = smoothstep(-0.05, -0.55, Math.sin(th));
+      // Deep realistic shadow under overhanging chest shell
+      const chestOverhang = smoothstep(0.56, 0.86, v) * 0.44;
+      // Waist recess shadow inside pelvis shell
+      const waistShadow = smoothstep(0.24, 0.0, v) * 0.36;
+      const linea = gauss(ax, 0.009) * front * 0.16;
+      const sep1 = gauss(v - 0.59, 0.028) * smoothstep(0.055, 0.020, ax) * front * 0.13;
+      const sep2 = gauss(v - 0.35, 0.026) * smoothstep(0.055, 0.020, ax) * front * 0.10;
+      const semi = gauss(ax - 0.060, 0.011) * front * 0.13;
+      const lumbar = gauss(ax, 0.014) * back * 0.15;
+      return 1.0 - chestOverhang - waistShadow - linea - sep1 - sep2 - semi - lumbar;
+    },
+    bottomRim: { bevel: 0.002, inset: 0.006, depth: 0.008, capMat: 2, capAO: 0.2 },
+    topRim: { bevel: 0.002, inset: 0.006, depth: 0.008, capMat: 2, capAO: 0.2 },
+    matId: 0,
+  });
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 5. PELVIS / HIP SHELL (signature athletic-brief cutouts + glutes + hip sockets)
+// ---------------------------------------------------------------------------
+function buildPelvis() {
+  const mb = new MeshBuilder('pelvis');
+  const h = 0.168;
+  loftShell(mb, {
+    rings: 40,
+    segs: 64,
+    center: (v) => [0, -0.095 + v * h, lerp(0.006, -0.002, v)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    // Sleek compact bluntly-rounded athletic brief bridge with high circular arches (no droopy V-point!)
+    bottomCut: (th) => {
+      const side = Math.abs(Math.cos(th));
+      const front = Math.max(0, Math.sin(th));
+      const back = Math.max(0, -Math.sin(th));
+      return 0.056 * Math.pow(side, 1.45) + 0.012 * front * side + 0.008 * Math.pow(front, 2.2) - 0.004 * Math.pow(back, 2.5);
+    },
+    topCut: () => 0,
+    radius: (th, v) => {
+      const st = Math.sin(th);
+      const isFront = st >= 0;
+      const rx = evalCurve([
+        [0.0, 0.048],
+        [0.24, 0.094],
+        [0.48, 0.124],
+        [0.72, 0.128],
+        [0.90, 0.125],
+        [1.0, 0.122],
+      ], v);
+      const rzFront = evalCurve([
+        [0.0, 0.056],
+        [0.22, 0.078],
+        [0.48, 0.092],
+        [0.76, 0.090],
+        [1.0, 0.084],
+      ], v);
+      const rzBack = evalCurve([
+        [0.0, 0.054],
+        [0.26, 0.082],
+        [0.54, 0.108],
+        [0.80, 0.098],
+        [1.0, 0.086],
+      ], v);
+      const rz = isFront ? rzFront : rzBack;
+      const p = lerp(2.05, 2.40, smoothstep(0.2, 0.8, v));
+      const [sx, sz] = superEllipse(th, rx, rz, p);
+      return [
+        Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
+        Math.abs(Math.sin(th)) > 1e-5 ? sz / Math.sin(th) : rz,
+      ];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const ax = Math.abs(x);
+      const front = smoothstep(-0.05, 0.55, Math.sin(th));
+      const back = smoothstep(0.05, -0.55, Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+
+      // Smooth anatomical anterior groin / athletic cup mound
+      const groin = gauss2(ax, 0.032, v - 0.32, 0.24) * front;
+      z += groin * 0.015;
+      // Subtle brief crease flanking groin
+      const crease = gauss(ax - 0.044, 0.008) * smoothstep(0.05, 0.22, v) * smoothstep(0.68, 0.44, v) * front;
+      z -= crease * 0.0055;
+
+      // Subtle iliac crest flare near waist
+      const iliac = gauss2(v - 0.80, 0.12, side - 0.90, 0.28);
+      x += Math.sign(x) * iliac * 0.0055;
+
+      // Well-sculpted gluteus maximus cheeks + intergluteal cleft
+      const glute = gauss2(ax - 0.054, 0.038, v - 0.44, 0.24) * back;
+      z -= glute * 0.014;
+      const cleft = gauss(ax, 0.012) * smoothstep(0.0, 0.18, v) * smoothstep(0.86, 0.55, v) * back;
+      z += cleft * 0.014;
+
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const ax = Math.abs(p[0]);
+      const front = smoothstep(0.05, 0.55, Math.sin(th));
+      const back = smoothstep(-0.05, -0.55, Math.sin(th));
+      const crease = gauss(ax - 0.044, 0.009) * smoothstep(0.05, 0.25, v) * smoothstep(0.68, 0.44, v) * front * 0.16;
+      const cleft = gauss(ax, 0.013) * back * 0.22;
+      const hipEdgeAO = smoothstep(0.14, 0.0, v) * 0.28;
+      const waistRimAO = smoothstep(0.92, 1.0, v) * 0.14;
+      return 1.0 - crease - cleft - hipEdgeAO - waistRimAO;
+    },
+    bottomRim: { bevel: 0.0036, inset: 0.009, depth: 0.016, capMat: 2, capAO: 0.18 },
+    topRim: { bevel: 0.003, inset: 0.010, depth: 0.016, capMat: 2, capAO: 0.20 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+
+  // Recessed internal hip socket cavities + dark ball-joint shafts bridging into upper thighs
+  for (const sgn of [-1, 1]) {
+    addCleanSphere(mb, [sgn * 0.072, -0.024, 0.002], 0.048, 22, 14, 2, 0.18, [0.85, 1.0, 1.0]);
+    addCylinder(mb, [sgn * 0.042, -0.024, 0.002], [sgn * 0.092, -0.024, 0.002], 0.017, 0.017, 16, 1, 0.45);
+  }
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 6. SHOULDERS, UPPER ARMS, ELBOWS, FOREARMS, WRISTS & HANDS
+// ---------------------------------------------------------------------------
+function buildShoulder(sgn) {
+  const mb = new MeshBuilder(`shoulder_${sgn > 0 ? 'L' : 'R'}`);
+  // Internal shoulder ball joint (dark satin joint hardware seated in chest ring)
+  addCleanSphere(mb, [-sgn * 0.016, -0.002, 0], 0.036, 22, 14, 1, 0.48);
+
+  // Teardrop 3-head deltoid cap ending at crisp planar-horizontal biceps-swivel cut (zero rotation gap!)
+  addCylinder(mb, [sgn * 0.036, -0.090, -0.002], [sgn * 0.036, -0.114, -0.002], 0.030, 0.030, 20, 1, 0.48);
+  loftShell(mb, {
+    rings: 28,
+    segs: 38,
+    center: (v) => [sgn * lerp(0.008, 0.036, v), 0.036 - v * 0.143, -0.002],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    bottomCut: () => 0,
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.010],
+        [0.14, 0.045],
+        [0.36, 0.057],
+        [0.64, 0.052],
+        [0.88, 0.042],
+        [1.0, 0.039],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.010],
+        [0.14, 0.046],
+        [0.38, 0.059],
+        [0.68, 0.053],
+        [0.90, 0.044],
+        [1.0, 0.041],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const outer = Math.max(0, sgn * Math.cos(th));
+      const front = Math.max(0, Math.sin(th));
+      const back = Math.max(0, -Math.sin(th));
+      // Lateral deltoid fullness
+      x += sgn * outer * gauss(v - 0.42, 0.24) * 0.009;
+      // Anterior & posterior deltoid heads
+      z += front * gauss(v - 0.48, 0.22) * 0.0055;
+      z -= back * gauss(v - 0.50, 0.24) * 0.0055;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const inner = Math.max(0, -sgn * Math.cos(th));
+      const armpitAO = inner * smoothstep(0.35, 0.95, v) * 0.26;
+      const cutAO = smoothstep(0.84, 1.0, v) * 0.24;
+      return 1.0 - armpitAO - cutAO;
+    },
+    topPole: true,
+    bottomPole: false,
+    bottomRim: { bevel: 0.0028, inset: 0.0055, depth: 0.009, capMat: 2, capAO: 0.20 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildUpperArm(sgn) {
+  const mb = new MeshBuilder(`upper_arm_${sgn > 0 ? 'L' : 'R'}`);
+  // Solid internal swivel core cylinder bridges deltoid-to-bicep cut with zero gap
+  addCylinder(mb, [0, 0.014, -0.002], [0, -0.014, -0.002], 0.030, 0.030, 20, 1, 0.48);
+  loftShell(mb, {
+    rings: 28,
+    segs: 36,
+    center: (v) => [0, 0.001 - v * 0.149, -0.002 * v],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    topCut: () => 0,
+    bottomCut: (th) => -0.008 * Math.sin(th), // clevis fork dipping subtly at sides
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.0375],
+        [0.25, 0.0385],
+        [0.55, 0.037],
+        [0.82, 0.035],
+        [1.0, 0.030],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.040],
+        [0.32, 0.045],
+        [0.62, 0.043],
+        [0.88, 0.035],
+        [1.0, 0.028],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const front = Math.max(0, Math.sin(th));
+      const back = Math.max(0, -Math.sin(th));
+      const side = Math.abs(Math.cos(th));
+      // Biceps brachii anterior belly
+      z += front * gauss(v - 0.44, 0.24) * 0.0068;
+      // Triceps horseshoe fullness on back
+      z -= back * gauss(v - 0.36, 0.26) * 0.0065;
+      // Slight lateral flattening & distal humeral epicondyle flare
+      const flare = gauss(v - 0.90, 0.10) * side;
+      x += Math.sign(x) * flare * 0.004;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const topAO = smoothstep(0.14, 0.0, v) * 0.26;
+      const botAO = smoothstep(0.84, 1.0, v) * 0.24;
+      const inner = Math.max(0, -sgn * Math.cos(th)) * 0.10;
+      return 1.0 - topAO - botAO - inner;
+    },
+    topRim: { bevel: 0.0028, inset: 0.0055, depth: 0.009, capMat: 2, capAO: 0.22 },
+    bottomRim: { bevel: 0.0025, inset: 0.005, depth: 0.008, capMat: 2, capAO: 0.22 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildElbow() {
+  const mb = new MeshBuilder('elbow');
+  // Bandai double-hinge cylindrical drum (axis along X)
+  addCylinder(mb, [-0.024, 0, 0], [0.024, 0, 0], 0.024, 0.024, 24, 1, 0.55);
+  addCylinder(mb, [-0.025, -0.018, 0.002], [0.025, -0.018, 0.002], 0.020, 0.020, 22, 1, 0.50);
+  // Sculpted olecranon elbow cap shield on back
+  addCleanSphere(mb, [0, -0.007, -0.014], 0.024, 20, 14, 0, 0.90, [0.92, 1.15, 0.72]);
+  return mb;
+}
+
+function buildForearm(sgn) {
+  const mb = new MeshBuilder(`forearm_${sgn > 0 ? 'L' : 'R'}`);
+  loftShell(mb, {
+    rings: 32,
+    segs: 36,
+    center: (v) => [0, -v * 0.214, 0.004 * Math.sin(v * PI * 0.6)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.0285],
+        [0.16, 0.0355],
+        [0.34, 0.0345],
+        [0.62, 0.0275],
+        [0.86, 0.0225],
+        [1.0, 0.0215],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.027],
+        [0.18, 0.037],
+        [0.38, 0.035],
+        [0.68, 0.026],
+        [0.90, 0.0195],
+        [1.0, 0.0180],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const outer = Math.max(0, sgn * Math.cos(th));
+      const front = Math.max(0, Math.sin(th));
+      // Brachioradialis ridge on outer-anterior upper forearm
+      const brachio = gauss(v - 0.20, 0.16) * (outer * 0.7 + front * 0.5);
+      x += sgn * brachio * 0.0048;
+      z += brachio * 0.0042;
+      // Flexor belly on inner-back forearm
+      const flex = gauss(v - 0.26, 0.17) * Math.max(0, -sgn * Math.cos(th));
+      x -= sgn * flex * 0.0042;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const topAO = smoothstep(0.12, 0.0, v) * 0.26;
+      const wristAO = smoothstep(0.88, 1.0, v) * 0.20;
+      return 1.0 - topAO - wristAO;
+    },
+    topRim: { bevel: 0.0026, inset: 0.005, depth: 0.008, capMat: 2, capAO: 0.22 },
+    bottomRim: { bevel: 0.0024, inset: 0.005, depth: 0.009, capMat: 2, capAO: 0.20 },
+    seamAO: 0.58,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildWrist() {
+  const mb = new MeshBuilder('wrist');
+  addCleanSphere(mb, [0, -0.012, 0], 0.0155, 20, 12, 1, 0.54, [1.05, 0.92, 0.95]);
+  addCylinder(mb, [0, 0.004, 0], [0, -0.028, 0], 0.0085, 0.0085, 14, 1, 0.42);
+  return mb;
+}
+
+// Sculpted palm + 5 multi-phalanx fingers (open relaxed, weapon-gripping, OR clenched fist)
+function buildHand(sgn, style = 'open') {
+  const mb = new MeshBuilder(`hand_${sgn > 0 ? 'L' : 'R'}_${style}`);
+  const isGrip = style === 'grip';
+  const isFist = style === 'fist';
+  const HS = 1.14; // +14% larger hands matching all 3 Bandai photos
+
+  // Palm slab (high-res loft tapering cleanly from wrist base to knuckle ridge)
+  loftShell(mb, {
+    rings: 18,
+    segs: 28,
+    center: (v) => [0, -v * 0.068 * HS, (isGrip || isFist ? -0.003 * v : 0.002 * Math.sin(v * PI)) * HS],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.016],
+        [0.25, 0.018],
+        [0.65, 0.0165],
+        [1.0, 0.014],
+      ], v) * HS;
+      const rz = evalCurve([
+        [0.0, 0.021],
+        [0.32, 0.032],
+        [0.72, 0.036],
+        [1.0, 0.033],
+      ], v) * HS;
+      const [sx, sz] = superEllipse(th, rx, rz, 2.45);
+      return [
+        Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
+        Math.abs(Math.sin(th)) > 1e-5 ? sz / Math.sin(th) : rz,
+      ];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const palmSide = Math.max(0, -sgn * Math.cos(th));
+      const dorsal = Math.max(0, sgn * Math.cos(th));
+      const thenar = gauss2(z - 0.018 * HS, 0.014 * HS, v - 0.34, 0.24) * palmSide;
+      x -= sgn * thenar * 0.0068 * HS;
+      const hypo = gauss2(z + 0.018 * HS, 0.012 * HS, v - 0.42, 0.26) * palmSide;
+      x -= sgn * hypo * 0.0040 * HS;
+      const knuck = gauss(v - 0.90, 0.11) * dorsal;
+      x += sgn * knuck * 0.0032 * HS;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const palmCup = Math.max(0, -sgn * Math.cos(th)) * gauss(v - 0.55, 0.25) * 0.16;
+      const wristAO = smoothstep(0.18, 0.0, v) * 0.22;
+      return 1.0 - palmCup - wristAO;
+    },
+    topRim: { bevel: 0.002, inset: 0.004, depth: 0.006, capMat: 2, capAO: 0.25 },
+    bottomPole: true,
+    matId: 0,
+  });
+
+  const addFingerChain = (base, dir0, segLens, segRads, curls, sgnCurl, splayZ = 0) => {
+    let curPos = v3.scale(base, HS);
+    const rotBase = quat.fromAxisAngle([1, 0, 0], splayZ);
+    let curDir = v3.norm(dir0);
+    const curlAxis = v3.norm([0, 0, -sgnCurl]);
+    let totalCurl = 0;
+    for (let i = 0; i < segLens.length; i++) {
+      totalCurl += curls[i];
+      const qStep = quat.fromAxisAngle(curlAxis, totalCurl);
+      const qComb = quat.multiply(rotBase, qStep);
+      const m = m4.fromQuatPosScale(qComb, [0, 0, 0], [1, 1, 1]);
+      const d = v3.norm(v3.transformDir(m, curDir));
+      const nextPos = v3.addScaled(curPos, d, segLens[i] * HS);
+      const r0 = segRads[i] * HS;
+      const r1 = segRads[i + 1] * HS;
+      addCapsule(mb, curPos, nextPos, r0, r1, 14, 4, 0, lerp(0.95, 0.86, i * 0.25), [0.92, 1.05]);
+      addCleanSphere(mb, curPos, r0 * 1.04, 12, 8, 0, 0.84);
+      curPos = nextPos;
+    }
+  };
+
+  if (isFist) {
+    // Tightly clenched fist matching Official Solid Black Body-kun photo
+    const fSpecs = [
+      { z: 0.024, lens: [0.030, 0.023, 0.017], rads: [0.0090, 0.0084, 0.0076, 0.0064], curls: [1.55, 1.62, 1.25] },
+      { z: 0.007, lens: [0.032, 0.025, 0.018], rads: [0.0094, 0.0088, 0.0078, 0.0066], curls: [1.58, 1.64, 1.28] },
+      { z: -0.010, lens: [0.031, 0.023, 0.017], rads: [0.0090, 0.0084, 0.0075, 0.0063], curls: [1.60, 1.64, 1.28] },
+      { z: -0.026, lens: [0.026, 0.019, 0.014], rads: [0.0080, 0.0074, 0.0066, 0.0056], curls: [1.64, 1.64, 1.25] },
+    ];
+    for (const f of fSpecs) {
+      addFingerChain([sgn * 0.002, -0.064, f.z], [0, -1, 0], f.lens, f.rads, f.curls, -sgn, 0);
+    }
+    addFingerChain(
+      [-sgn * 0.013, -0.028, 0.029],
+      [-sgn * 0.38, -0.78, 0.50],
+      [0.028, 0.021],
+      [0.0108, 0.0090, 0.0074],
+      [0.85, 1.15],
+      -sgn,
+      -0.55
+    );
+  } else if (isGrip) {
+    const fSpecs = [
+      { z: 0.024, lens: [0.032, 0.024, 0.018], rads: [0.0088, 0.0082, 0.0074, 0.0062], curls: [1.32, 1.38, 1.10] },
+      { z: 0.007, lens: [0.035, 0.026, 0.019], rads: [0.0092, 0.0086, 0.0077, 0.0064], curls: [1.36, 1.42, 1.12] },
+      { z: -0.010, lens: [0.033, 0.024, 0.018], rads: [0.0088, 0.0082, 0.0073, 0.0061], curls: [1.38, 1.40, 1.12] },
+      { z: -0.026, lens: [0.027, 0.020, 0.015], rads: [0.0078, 0.0072, 0.0064, 0.0054], curls: [1.42, 1.42, 1.10] },
+    ];
+    for (const f of fSpecs) {
+      addFingerChain([sgn * 0.002, -0.064, f.z], [0, -1, 0], f.lens, f.rads, f.curls, -sgn, 0);
+    }
+    addFingerChain(
+      [-sgn * 0.013, -0.028, 0.029],
+      [-sgn * 0.35, -0.78, 0.52],
+      [0.028, 0.022],
+      [0.0105, 0.0088, 0.0072],
+      [0.65, 0.95],
+      -sgn,
+      -0.45
+    );
+  } else {
+    // Relaxed open Body-kun hand (matching right hand in reference photos)
+    const fSpecs = [
+      { z: 0.025, splay: 0.14, lens: [0.034, 0.025, 0.019], rads: [0.0083, 0.0076, 0.0068, 0.0052], curls: [0.22, 0.24, 0.20] },
+      { z: 0.008, splay: 0.03, lens: [0.038, 0.027, 0.020], rads: [0.0086, 0.0078, 0.0069, 0.0054], curls: [0.26, 0.28, 0.22] },
+      { z: -0.009, splay: -0.07, lens: [0.035, 0.025, 0.019], rads: [0.0082, 0.0075, 0.0066, 0.0051], curls: [0.32, 0.34, 0.24] },
+      { z: -0.025, splay: -0.20, lens: [0.028, 0.020, 0.016], rads: [0.0074, 0.0067, 0.0058, 0.0046], curls: [0.38, 0.38, 0.26] },
+    ];
+    for (const f of fSpecs) {
+      addFingerChain([sgn * 0.002, -0.065, f.z], [0, -1, 0], f.lens, f.rads, f.curls, -sgn, f.splay);
+    }
+    addFingerChain(
+      [-sgn * 0.010, -0.026, 0.028],
+      [-sgn * 0.28, -0.76, 0.58],
+      [0.030, 0.024],
+      [0.0098, 0.0082, 0.0062],
+      [0.24, 0.22],
+      -sgn,
+      0.06
+    );
+  }
+
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 7. HIPS, THIGHS, KNEES, SHINS, ANKLES, FEET & TOES
+// ---------------------------------------------------------------------------
+function buildHipCap(sgn) {
+  const mb = new MeshBuilder(`hip_${sgn > 0 ? 'L' : 'R'}`);
+  // Fuller inward hemispherical hip ball filling rounded pelvis arch snugly (ZERO dark inner groin gap!)
+  addCleanSphere(mb, [-sgn * 0.012, 0.004, 0.002], 0.062, 22, 14, 0, 0.78, [1.0, 1.02, 1.05]);
+  addCylinder(mb, [sgn * 0.005, -0.066, 0.002], [sgn * 0.005, -0.094, 0.002], 0.048, 0.048, 22, 1, 0.45);
+  loftShell(mb, {
+    rings: 24,
+    segs: 40,
+    center: (v) => [sgn * lerp(-0.008, 0.005, v), 0.036 - v * 0.118, 0.002],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    // Iconic Bandai oblique thigh-swivel cut sloping down-and-inward
+    bottomCut: (th) => 0.020 * (sgn * Math.cos(th)),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.028],
+        [0.18, 0.061],
+        [0.44, 0.072],
+        [0.75, 0.073],
+        [1.0, 0.070],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.030],
+        [0.18, 0.066],
+        [0.48, 0.079],
+        [0.80, 0.079],
+        [1.0, 0.075],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const outer = Math.max(0, sgn * Math.cos(th));
+      // Subtle recessed outer rectangular hip-mechanism pocket visible on reference figure
+      const pocket = gauss2(v - 0.50, 0.18, Math.sin(th), 0.30) * smoothstep(0.65, 0.92, outer);
+      x -= sgn * pocket * 0.009;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const outer = Math.max(0, sgn * Math.cos(th));
+      const inner = Math.max(0, -sgn * Math.cos(th));
+      const pocketAO = gauss2(v - 0.50, 0.17, Math.sin(th), 0.28) * smoothstep(0.65, 0.92, outer) * 0.55;
+      const cutAO = smoothstep(0.84, 1.0, v) * 0.22;
+      const crotchAO = inner * smoothstep(0.45, 0.05, v) * 0.28;
+      return 1.0 - pocketAO - cutAO - crotchAO;
+    },
+    topRim: { bevel: 0.002, inset: 0.006, depth: 0.006, capMat: 2, capAO: 0.22 },
+    bottomRim: { bevel: 0.003, inset: 0.0065, depth: 0.010, capMat: 2, capAO: 0.20 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildThigh(sgn) {
+  const mb = new MeshBuilder(`thigh_${sgn > 0 ? 'L' : 'R'}`);
+  // Internal swivel core cylinder guarantees zero gap on thigh rotation
+  addCylinder(mb, [0, 0.016, 0.002], [0, -0.022, 0.002], 0.048, 0.048, 22, 1, 0.45);
+  loftShell(mb, {
+    rings: 42,
+    segs: 44,
+    center: (v) => [sgn * lerp(0.0, -0.004, v), -v * 0.284, lerp(0.002, -0.006, v)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    topCut: (th) => 0.020 * (sgn * Math.cos(th)),
+    bottomCut: (th) => 0.012 * Math.sin(th), // slight arch above patella shield
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.070],
+        [0.24, 0.074],
+        [0.54, 0.068],
+        [0.80, 0.055],
+        [1.0, 0.045],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.075],
+        [0.28, 0.079],
+        [0.58, 0.072],
+        [0.84, 0.056],
+        [1.0, 0.045],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const front = Math.max(0, Math.sin(th));
+      const back = Math.max(0, -Math.sin(th));
+      const outer = Math.max(0, sgn * Math.cos(th));
+      const inner = Math.max(0, -sgn * Math.cos(th));
+
+      // +10% crisper sweeping quads & hamstrings matching Solid Black reference
+      const rectus = front * gauss(Math.cos(th), 0.36) * gauss(v - 0.44, 0.28);
+      z += rectus * 0.0115;
+      const lat = gauss(v - 0.40, 0.27) * outer * (0.45 + 0.55 * front);
+      x += sgn * lat * 0.0115;
+      z += lat * 0.0062 * front;
+      const vmo = gauss2(v - 0.74, 0.14, inner - 0.78, 0.34) * (0.4 + 0.6 * front);
+      x -= sgn * vmo * 0.0095;
+      z += vmo * 0.0072 * front;
+      const sart = gauss(v - (0.64 + 0.14 * inner), 0.055) * front * inner * 0.75;
+      z -= sart * 0.0044;
+
+      const ham = back * gauss(v - 0.42, 0.26);
+      z -= ham * 0.0105;
+      const hamGroove = back * gauss(Math.cos(th), 0.16) * smoothstep(0.15, 0.78, v);
+      z += hamGroove * 0.0045;
+      const pop = back * smoothstep(0.76, 1.0, v);
+      z += pop * 0.007;
+
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const inner = Math.max(0, -sgn * Math.cos(th));
+      const back = Math.max(0, -Math.sin(th));
+      const topAO = smoothstep(0.12, 0.0, v) * 0.24;
+      const botAO = smoothstep(0.86, 1.0, v) * 0.24;
+      const innerAO = inner * 0.08;
+      const popAO = back * smoothstep(0.80, 1.0, v) * 0.14;
+      return 1.0 - topAO - botAO - innerAO - popAO;
+    },
+    topRim: { bevel: 0.003, inset: 0.0065, depth: 0.010, capMat: 2, capAO: 0.20 },
+    bottomRim: { bevel: 0.0028, inset: 0.006, depth: 0.010, capMat: 2, capAO: 0.20 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildKnee() {
+  const mb = new MeshBuilder('knee');
+  // Twin-hinge internal Bandai knee drum
+  addCylinder(mb, [-0.036, 0.004, -0.002], [0.036, 0.004, -0.002], 0.030, 0.030, 24, 1, 0.48);
+  addCylinder(mb, [-0.035, -0.024, -0.002], [0.035, -0.024, -0.002], 0.028, 0.028, 24, 1, 0.48);
+  // Sleek vertically-elongated flush almond patella shield nested cleanly between thigh & shin
+  loftShell(mb, {
+    rings: 18,
+    segs: 24,
+    center: (v) => [0, -0.041 + v * 0.062, 0.019 + 0.006 * Math.sin(v * PI)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => {
+      const s = Math.sin(v * PI);
+      const rx = 0.028 * Math.pow(s, 0.60) + 0.0025;
+      const rz = 0.014 * Math.pow(s, 0.55) + 0.002;
+      return [rx, rz];
+    },
+    aoFunc: (p, n, th, v) => 0.98 - (smoothstep(0.18, 0.0, v) + smoothstep(0.82, 1.0, v)) * 0.22,
+    bottomPole: true,
+    topPole: true,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildShin(sgn) {
+  const mb = new MeshBuilder(`shin_${sgn > 0 ? 'L' : 'R'}`);
+  loftShell(mb, {
+    rings: 42,
+    segs: 44,
+    center: (v) => [0, -v * 0.302, lerp(0.002, -0.011, v) - 0.008 * Math.sin(v * PI)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    topCut: (th) => -0.010 * Math.sin(th), // dips slightly under patella shield
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.045],
+        [0.14, 0.053],
+        [0.30, 0.061], // strong athletic asymmetric calf curve tapering to slim ankle cuff
+        [0.50, 0.050],
+        [0.72, 0.034],
+        [0.88, 0.028],
+        [1.0, 0.0285],
+      ], v);
+      const rz = evalCurve([
+        [0.0, 0.045],
+        [0.16, 0.054],
+        [0.32, 0.064],
+        [0.52, 0.053],
+        [0.74, 0.036],
+        [0.90, 0.031],
+        [1.0, 0.031],
+      ], v);
+      return [rx, rz];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const front = Math.max(0, Math.sin(th));
+      const back = Math.max(0, -Math.sin(th));
+      const outer = Math.max(0, sgn * Math.cos(th));
+      const inner = Math.max(0, -sgn * Math.cos(th));
+
+      // Crisp front tibial crest (shin bone) slightly offset inward
+      const shinCrest = gauss(Math.cos(th) + sgn * 0.08, 0.24) * front * smoothstep(0.06, 0.24, v) * smoothstep(0.95, 0.72, v);
+      z += shinCrest * 0.0065;
+
+      // Asymmetric gastrocnemius calf heads: higher outer head, slightly lower fuller inner head
+      const calfOuter = gauss(v - 0.27, 0.14) * back * (0.45 + 0.55 * outer);
+      const calfInner = gauss(v - 0.34, 0.15) * back * (0.45 + 0.55 * inner);
+      x += sgn * calfOuter * 0.0085;
+      x -= sgn * calfInner * 0.0095;
+      z -= (calfOuter * 0.009 + calfInner * 0.010);
+
+      // Subtle central gastrocnemius split + slender Achilles tendon taper
+      const calfSplit = gauss(Math.cos(th), 0.14) * gauss(v - 0.32, 0.14) * back;
+      z += calfSplit * 0.0038;
+      const achilles = gauss(Math.cos(th), 0.22) * smoothstep(0.56, 0.88, v) * back;
+      z -= achilles * 0.0042;
+      const achHollow = (outer + inner) * smoothstep(0.65, 0.90, v) * back;
+      x -= Math.sign(x) * achHollow * 0.004;
+
+      // Subtle ankle bone bumps (higher lateral malleolus, slightly higher medial malleolus)
+      const latMall = gauss(v - 0.95, 0.05) * outer;
+      const medMall = gauss(v - 0.92, 0.05) * inner;
+      x += sgn * latMall * 0.0042;
+      x -= sgn * medMall * 0.0045;
+
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const topAO = smoothstep(0.12, 0.0, v) * 0.24;
+      const botAO = smoothstep(0.86, 1.0, v) * 0.24;
+      const calfShadow = Math.max(0, -Math.sin(th)) * gauss(v - 0.52, 0.18) * 0.10;
+      return 1.0 - topAO - botAO - calfShadow;
+    },
+    topRim: { bevel: 0.0028, inset: 0.006, depth: 0.010, capMat: 2, capAO: 0.20 },
+    bottomRim: { bevel: 0.0028, inset: 0.006, depth: 0.010, capMat: 2, capAO: 0.20 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+  return mb;
+}
+
+function buildAnkle() {
+  const mb = new MeshBuilder('ankle');
+  // Compact Bandai ball-hinge ankle mechanism
+  addCleanSphere(mb, [0, -0.006, 0], 0.020, 20, 12, 1, 0.52, [1.05, 0.95, 1.0]);
+  addCylinder(mb, [-0.023, -0.006, 0], [0.023, -0.006, 0], 0.011, 0.011, 16, 1, 0.44);
+  addCylinder(mb, [0, 0.014, 0], [0, -0.020, 0], 0.011, 0.011, 14, 1, 0.44);
+  return mb;
+}
+
+// Sculptural chunky minimalist Bandai sneaker/loafer foot block (taller instep + collar wrapping ankle)
+function buildFoot(sgn) {
+  const mb = new MeshBuilder(`foot_${sgn > 0 ? 'L' : 'R'}`);
+  const soleY = -0.064;
+  loftShell(mb, {
+    rings: 26,
+    segs: 36,
+    center: (v) => {
+      const z = lerp(-0.052, 0.104, v);
+      const hTop = evalCurve([
+        [0.0, 0.016],
+        [0.14, 0.066],
+        [0.34, 0.074], // +35% taller smooth instep wrapping compact ankle hinge
+        [0.54, 0.062],
+        [0.78, 0.040],
+        [1.0, 0.032],
+      ], v);
+      const xShift = evalCurve([
+        [0.0, 0.0],
+        [0.35, 0.0],
+        [0.72, -sgn * 0.003],
+        [1.0, -sgn * 0.005],
+      ], v);
+      return [xShift, soleY + hTop * 0.50, z];
+    },
+    frame: () => ({ right: [1, 0, 0], fwd: [0, -1, 0], up: [0, 0, 1] }),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.013],
+        [0.14, 0.033],
+        [0.38, 0.0365],
+        [0.68, 0.040],
+        [0.92, 0.042],
+        [1.0, 0.041],
+      ], v);
+      const ry = evalCurve([
+        [0.0, 0.014],
+        [0.14, 0.037],
+        [0.36, 0.042],
+        [0.56, 0.036],
+        [0.80, 0.024],
+        [1.0, 0.0195],
+      ], v);
+      const [sx, sy] = superEllipse(th, rx, ry, 2.85);
+      return [
+        Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
+        Math.abs(Math.sin(th)) > 1e-5 ? sy / Math.sin(th) : ry,
+      ];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const isBot = Math.sin(th) > 0.15;
+      if (isBot) {
+        y = lerp(y, soleY, smoothstep(0.15, 0.65, Math.sin(th)));
+      }
+      // Crisp continuous midsole welt line around bottom 20%
+      const welt = gauss(y - (soleY + 0.013), 0.0026);
+      x += Math.sign(x) * welt * 0.0030;
+      const collar = gauss2(z, 0.030, v - 0.30, 0.14) * smoothstep(-0.2, -0.85, Math.sin(th));
+      y -= collar * 0.008;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const collar = gauss2(p[2], 0.032, v - 0.30, 0.15) * smoothstep(-0.2, -0.85, Math.sin(th)) * 0.32;
+      const weltAO = gauss(p[1] - (soleY + 0.016), 0.0028) * 0.24;
+      const toeSeam = smoothstep(0.88, 1.0, v) * 0.24;
+      return 1.0 - collar - weltAO - toeSeam;
+    },
+    bottomPole: true,
+    topRim: { bevel: 0.0022, inset: 0.004, depth: 0.006, capMat: 2, capAO: 0.25 },
+    seamAO: 0.56,
+    matId: 0,
+  });
+
+  addCleanSphere(mb, [0, 0.004, 0.0], 0.025, 20, 10, 2, 0.22, [1.0, 0.45, 1.1]);
+  // Outer ankle & toe circular pivot pin recesses matching Solid Black Body-kun photo
+  addCylinder(mb, [sgn * 0.036, soleY + 0.024, 0.016], [sgn * 0.041, soleY + 0.024, 0.016], 0.0064, 0.0064, 16, 2, 0.22);
+  addCylinder(mb, [sgn * 0.038, soleY + 0.024, 0.016], [sgn * 0.0418, soleY + 0.024, 0.016], 0.0038, 0.0038, 14, 1, 0.58);
+  addCylinder(mb, [-sgn * 0.034, soleY + 0.024, 0.016], [-sgn * 0.0385, soleY + 0.024, 0.016], 0.0054, 0.0054, 14, 2, 0.26);
+  addCylinder(mb, [sgn * 0.038, soleY + 0.015, 0.094], [sgn * 0.043, soleY + 0.015, 0.094], 0.0044, 0.0044, 14, 2, 0.24);
+  return mb;
+}
+
+function buildToe(sgn) {
+  const mb = new MeshBuilder(`toe_${sgn > 0 ? 'L' : 'R'}`);
+  const soleY = -0.026;
+  loftShell(mb, {
+    rings: 16,
+    segs: 32,
+    center: (v) => [-sgn * lerp(0.005, 0.009, v), soleY + lerp(0.0195, 0.010, v), v * 0.064],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, -1, 0], up: [0, 0, 1] }),
+    radius: (th, v) => {
+      const rx = evalCurve([
+        [0.0, 0.0405],
+        [0.35, 0.0405],
+        [0.72, 0.034],
+        [0.92, 0.021],
+        [1.0, 0.004],
+      ], v);
+      const ry = evalCurve([
+        [0.0, 0.0195],
+        [0.35, 0.018],
+        [0.75, 0.014],
+        [0.94, 0.009],
+        [1.0, 0.002],
+      ], v);
+      const [sx, sy] = superEllipse(th, rx, ry, 2.85);
+      return [
+        Math.abs(Math.cos(th)) > 1e-5 ? sx / Math.cos(th) : rx,
+        Math.abs(Math.sin(th)) > 1e-5 ? sy / Math.sin(th) : ry,
+      ];
+    },
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      const isBot = Math.sin(th) > 0.15;
+      if (isBot) {
+        y = lerp(y, soleY + 0.002 * smoothstep(0.65, 1.0, v), smoothstep(0.15, 0.65, Math.sin(th)));
+      }
+      const welt = gauss(y - (soleY + 0.013), 0.0026);
+      x += Math.sign(x) * welt * 0.0025;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => 1.0 - smoothstep(0.16, 0.0, v) * 0.24 - gauss(p[1] - (soleY + 0.015), 0.0028) * 0.20,
+    bottomRim: { bevel: 0.0022, inset: 0.004, depth: 0.005, capMat: 2, capAO: 0.26 },
+    topPole: true,
+    seamAO: 0.58,
+    matId: 0,
+  });
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 8. KATANA (local origin = center of hand grip; blade extends along +Y)
+// ---------------------------------------------------------------------------
+function buildKatana() {
+  const mb = new MeshBuilder('katana');
+  // Sori curve bends subtly toward -Z (spine direction)
+  const bladeCurveZ = (t) => -0.052 * t * t;
+
+  // Tsuka (hilt) from y=-0.20 to y=+0.085 (hand grips around y=0)
+  loftShell(mb, {
+    rings: 38,
+    segs: 24,
+    center: (v) => [0, -0.20 + v * 0.285, 0.005 * (1 - v) * (1 - v)],
+    frame: () => ({ right: [1, 0, 0], fwd: [0, 0, 1], up: [0, 1, 0] }),
+    radius: (th, v) => [0.0115 * lerp(0.95, 1.05, v), 0.0175 * lerp(0.95, 1.05, v)],
+    sculpt: (p, th, v) => {
+      let [x, y, z] = p;
+      // High-contrast 3D diamond tsuka-ito cord wrap ridges (13 diamonds along hilt)
+      const wrap = Math.abs(Math.sin(v * PI * 13 + Math.abs(Math.cos(th)) * 2.2))
+                 * Math.abs(Math.sin(v * PI * 13 - Math.abs(Math.cos(th)) * 2.2));
+      const bump = smoothstep(0.05, 0.95, v) * (wrap * 0.0046 - 0.0014);
+      x += Math.cos(th) * bump;
+      z += Math.sin(th) * bump;
+      return [x, y, z];
+    },
+    aoFunc: (p, n, th, v) => {
+      const wrap = Math.abs(Math.sin(v * PI * 13 + Math.abs(Math.cos(th)) * 2.2))
+                 * Math.abs(Math.sin(v * PI * 13 - Math.abs(Math.cos(th)) * 2.2));
+      return 0.35 + wrap * 0.65;
+    },
+    bottomRim: { bevel: 0.002, inset: 0.002, depth: 0.004, capMat: 4, capAO: 0.45, flatCap: true },
+    topRim: { bevel: 0.002, inset: 0.002, depth: 0.004, capMat: 4, capAO: 0.45, flatCap: true },
+    matId: 4,
+  });
+
+  // Kashira (pommel cap) & fuchi collar
+  addCylinder(mb, [0, -0.205, 0.005], [0, -0.188, 0.005], 0.013, 0.013, 20, 4, 0.72, true, 1.0, 1.48);
+  addCylinder(mb, [0, 0.072, 0], [0, 0.088, 0], 0.0135, 0.0135, 20, 4, 0.75, true, 1.0, 1.48);
+
+  // Tsuba (handguard disk) with raised rim
+  addCylinder(mb, [0, 0.088, 0], [0, 0.098, 0], 0.044, 0.044, 32, 4, 0.78, true, 0.88, 1.06);
+  addTorus(mb, [0, 0.093, 0], [0, 1, 0], 0.042, 0.004, 32, 10, 4, 0.72, [0.88, 1.06]);
+
+  // Habaki (rectangular blade collar)
+  addCylinder(mb, [0, 0.098, 0], [0, 0.130, 0], 0.010, 0.0095, 16, 3, 0.88, true, 0.82, 1.85);
+
+  // Nagasa (curved single-edged katana blade from y=0.128 to y=1.088 — sleek uniform width + short crisp kissaki!)
+  const bSegs = 20;
+  const bRings = 48;
+  loftShell(mb, {
+    rings: bRings,
+    segs: bSegs,
+    center: (v) => [0, 0.128 + v * 0.96, bladeCurveZ(v)],
+    frame: (v) => {
+      const dzdt = -0.104 * v;
+      const up = v3.norm([0, 0.96, dzdt]);
+      const right = [1, 0, 0];
+      const fwd = v3.norm(v3.cross(right, up));
+      return { right, fwd, up };
+    },
+    radius: (th, v) => {
+      const tipTaper = 1 - smoothstep(0.93, 1.0, v) * 0.85;
+      const width = lerp(0.0155, 0.0135, v) * tipTaper;
+      const thick = lerp(0.0046, 0.0032, v) * (1 - smoothstep(0.94, 1.0, v) * 0.72);
+      return [thick, width];
+    },
+    sculpt: (p, th, v, f, c) => {
+      const halfW = lerp(0.0155, 0.0135, v);
+      const halfT = lerp(0.0046, 0.0032, v) * (1 - smoothstep(0.94, 1.0, v) * 0.75);
+      const s = Math.sin(th); // +1 edge, -1 continuous mune spine
+      const cA = Math.cos(th);
+      let thickScale = s > 0 ? lerp(1.0, 0.06, Math.pow(s, 0.85)) : lerp(1.0, 0.72, Math.pow(-s, 1.6));
+      // Traditional curved kissaki: spine stays continuous along -halfW while cutting edge sweeps up to meet spine!
+      const tipCurve = smoothstep(0.93, 1.0, v);
+      const zShift = lerp(s * halfW, -halfW, tipCurve * tipCurve * (s * 0.5 + 0.5));
+      const outX = Math.sign(cA) * Math.pow(Math.abs(cA), 0.7) * halfT * thickScale;
+      return [
+        c[0] + f.right[0] * outX + f.fwd[0] * zShift,
+        c[1] + f.right[1] * outX + f.fwd[1] * zShift,
+        c[2] + f.right[2] * outX + f.fwd[2] * zShift,
+      ];
+    },
+    aoFunc: (p, n, th, v) => 0.94 + Math.max(0, Math.sin(th)) * 0.06,
+    topPole: true,
+    bottomRim: { bevel: 0.001, inset: 0.001, depth: 0.002, capMat: 3, capAO: 0.5, flatCap: true },
+    matId: 3,
+  });
+
+  return mb;
+}
+
+// ---------------------------------------------------------------------------
+// 9. POSES (Euler XYZ in degrees for readable authoring)
+// ---------------------------------------------------------------------------
+const d = (x, y, z) => [x * DEG2RAD, y * DEG2RAD, z * DEG2RAD];
+const POSES = {
+  reference: {
+    name: 'Reference',
+    showKatana: true,
+    leftHandStyle: 'grip',
+    rightHandStyle: 'open',
+    pelvisPos: [0, 0.785, 0],
+    rot: {
+      // Slight torso lean so figure stands upright with athletic poise
+      pelvis: d(1, 10, -2),
+      abdomen: d(-1, 5, 2),
+      chest: d(1, 5, 2),
+      neck_lower: d(4, -4, -2),
+      neck_upper: d(3, -3, -2),
+      head: d(8, -5, -4),
+
+      // Right arm (-X, viewer's left): hanging cleanly beside body with gentle elbow bend & relaxed open hand
+      shoulder_R: d(6, 12, -19),
+      upper_arm_R: d(0, -12, 0),
+      elbow_R: d(-15, 0, 0),
+      forearm_R: d(0, 12, 0),
+      wrist_R: d(-8, 6, 10),
+      hand_R: d(2, -14, 8),
+
+      // Left arm (+X, viewer's right): solved analytically via 2-bone IK so fist sits UP-OUTWARD
+      // beside left shoulder with elbow tucked beside lower left ribs (exact V-silhouette!)
+      shoulder_L: d(0, 0, 0),
+      upper_arm_L: d(0, 0, 0),
+      elbow_L: d(0, 0, 0),
+      forearm_L: d(0, 0, 0),
+      wrist_L: d(0, 0, 0),
+      hand_L: d(0, 0, 0),
+
+      // Open left armpit V-shape clearing ribcage cleanly + graceful convex-up katana curve
+      leftArmIK: {
+        wristFromChest: [0.35, 0.145, -0.045],
+        poleDir: [0.66, -0.74, -0.14],
+      },
+      katana: null,
+      katanaTargetDir: [-0.89, 0.44, -0.14],
+      katanaEdgeUpHint: [-0.36, -0.88, 0.25],
+      katanaOffset: [-0.030, -0.056, 0.002],
+
+      // Right leg (-X, viewer's left): slightly forward stride matching reference contrapposto
+      hip_R: d(-1, -6, -9),
+      thigh_R: d(0, 3, 0),
+      knee_R: d(4, 0, 0),
+      shin_R: d(0, -2, 0),
+      ankle_R: d(-3, 0, 9),
+      foot_R: d(0, 0, 0),
+      toe_R: d(0, 0, 0),
+
+      // Left leg (+X, viewer's right): stepped slightly wider & back, foot turned out ~54° flat
+      hip_L: d(1, 38, 19),
+      thigh_L: d(0, 12, 0),
+      knee_L: d(6, 0, 0),
+      shin_L: d(0, 0, 0),
+      ankle_L: d(-5, 0, -19),
+      foot_L: d(0, 0, 0),
+      toe_L: d(0, 0, 0),
+    },
+  },
+
+  standing: {
+    name: 'Standing',
+    showKatana: false,
+    leftHandStyle: 'fist',
+    rightHandStyle: 'fist',
+    pelvisPos: [0, 0.785, 0],
+    rot: {
+      pelvis: d(1, -18, 0),
+      abdomen: d(-1, -4, 0),
+      chest: d(1, -4, 0),
+      neck_lower: d(3, 6, 0),
+      neck_upper: d(2, 4, 0),
+      head: d(4, 10, -2),
+
+      shoulder_R: d(2, 6, -18),
+      upper_arm_R: d(0, -6, 0),
+      elbow_R: d(-22, 0, 0),
+      forearm_R: d(0, 8, 0),
+      wrist_R: d(-4, 0, 6),
+      hand_R: d(0, -6, 0),
+
+      shoulder_L: d(4, -6, 19),
+      upper_arm_L: d(0, 6, 0),
+      elbow_L: d(-24, 0, 0),
+      forearm_L: d(0, -8, 0),
+      wrist_L: d(-4, 0, -6),
+      hand_L: d(0, 6, 0),
+
+      katana: d(0, 0, 0),
+      katanaOffset: [-0.030, -0.056, 0.002],
+
+      hip_R: d(-2, -6, -8),
+      thigh_R: d(0, 2, 0),
+      knee_R: d(4, 0, 0),
+      shin_R: d(0, 0, 0),
+      ankle_R: d(-2, 0, 8),
+      foot_R: d(0, 0, 0),
+      toe_R: d(0, 0, 0),
+
+      hip_L: d(-4, 24, 12),
+      thigh_L: d(0, 4, 0),
+      knee_L: d(8, 0, 0),
+      shin_L: d(0, 0, 0),
+      ankle_L: d(-4, 0, -12),
+      foot_L: d(0, 0, 0),
+      toe_L: d(0, 0, 0),
+    },
+  },
+
+  apose: {
+    name: 'A-Pose',
+    showKatana: false,
+    leftHandStyle: 'open',
+    rightHandStyle: 'open',
+    pelvisPos: [0, 0.785, 0],
+    rot: {
+      pelvis: d(0, 0, 0),
+      abdomen: d(0, 0, 0),
+      chest: d(0, 0, 0),
+      neck_lower: d(0, 0, 0),
+      neck_upper: d(0, 0, 0),
+      head: d(0, 0, 0),
+
+      shoulder_R: d(0, 0, -28),
+      upper_arm_R: d(0, 0, 0),
+      elbow_R: d(-8, 0, 0),
+      forearm_R: d(0, 0, 0),
+      wrist_R: d(0, 0, 0),
+      hand_R: d(0, 0, 0),
+
+      shoulder_L: d(0, 0, 28),
+      upper_arm_L: d(0, 0, 0),
+      elbow_L: d(-8, 0, 0),
+      forearm_L: d(0, 0, 0),
+      wrist_L: d(0, 0, 0),
+      hand_L: d(0, 0, 0),
+
+      katana: d(0, 0, 0),
+      katanaOffset: [0.032, -0.056, 0.002],
+
+      hip_R: d(0, -6, -6),
+      thigh_R: d(0, 0, 0),
+      knee_R: d(2, 0, 0),
+      shin_R: d(0, 0, 0),
+      ankle_R: d(-2, 0, 6),
+      foot_R: d(0, 0, 0),
+      toe_R: d(0, 0, 0),
+
+      hip_L: d(0, 6, 6),
+      thigh_L: d(0, 0, 0),
+      knee_L: d(2, 0, 0),
+      shin_L: d(0, 0, 0),
+      ankle_L: d(-2, 0, -6),
+      foot_L: d(0, 0, 0),
+      toe_L: d(0, 0, 0),
+    },
+  },
+
+  action: {
+    name: 'Katana Guard',
+    showKatana: true,
+    leftHandStyle: 'grip',
+    rightHandStyle: 'open',
+    pelvisPos: [0, 0.76, 0],
+    rot: {
+      pelvis: d(6, -18, 2),
+      abdomen: d(6, 12, -2),
+      chest: d(6, 16, -2),
+      neck_lower: d(-6, -10, 2),
+      neck_upper: d(-4, -6, 0),
+      head: d(-4, -8, 2),
+
+      shoulder_R: d(-38, -22, -26),
+      upper_arm_R: d(0, 14, 0),
+      elbow_R: d(-58, 0, 0),
+      forearm_R: d(0, 18, 0),
+      wrist_R: d(-14, 0, 10),
+      hand_R: d(0, -24, 16),
+
+      shoulder_L: d(-58, 26, 20),
+      upper_arm_L: d(0, -10, 0),
+      elbow_L: d(-56, 0, 0),
+      forearm_L: d(0, -28, 0),
+      wrist_L: d(12, 0, 0),
+      hand_L: d(12, 0, -10),
+
+      katana: d(18, 12, 34),
+      katanaOffset: [-0.032, -0.056, 0.002],
+
+      hip_R: d(-22, -16, -14),
+      thigh_R: d(0, 0, 0),
+      knee_R: d(26, 0, 0),
+      shin_R: d(0, 0, 0),
+      ankle_R: d(-10, 0, 12),
+      foot_R: d(0, 0, 0),
+      toe_R: d(0, 0, 0),
+
+      hip_L: d(16, 26, 20),
+      thigh_L: d(0, 0, 0),
+      knee_L: d(18, 0, 0),
+      shin_L: d(0, 0, 0),
+      ankle_L: d(-28, 0, -16),
+      foot_L: d(0, 0, 0),
+      toe_L: d(0, 0, 0),
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// 10. ASSEMBLE HIERARCHICAL FIGURE & GROUND TO Y=0
+// ---------------------------------------------------------------------------
+let _meshCache = null;
+
+function getSharedMeshes() {
+  if (_meshCache) return _meshCache;
+  _meshCache = {
+    pelvis: buildPelvis(),
+    abdomen: buildAbdomen(),
+    chest: buildChest(),
+    neck_lower: buildNeckLower(),
+    neck_upper: buildNeckUpper(),
+    head: buildHead(),
+
+    shoulder_R: buildShoulder(-1),
+    shoulder_L: buildShoulder(1),
+    upper_arm_R: buildUpperArm(-1),
+    upper_arm_L: buildUpperArm(1),
+    elbow_R: buildElbow(),
+    elbow_L: buildElbow(),
+    forearm_R: buildForearm(-1),
+    forearm_L: buildForearm(1),
+    wrist_R: buildWrist(),
+    wrist_L: buildWrist(),
+    hand_R_open: buildHand(-1, 'open'),
+    hand_R_grip: buildHand(-1, 'grip'),
+    hand_R_fist: buildHand(-1, 'fist'),
+    hand_L_open: buildHand(1, 'open'),
+    hand_L_grip: buildHand(1, 'grip'),
+    hand_L_fist: buildHand(1, 'fist'),
+
+    hip_R: buildHipCap(-1),
+    hip_L: buildHipCap(1),
+    thigh_R: buildThigh(-1),
+    thigh_L: buildThigh(1),
+    knee_R: buildKnee(),
+    knee_L: buildKnee(),
+    shin_R: buildShin(-1),
+    shin_L: buildShin(1),
+    ankle_R: buildAnkle(),
+    ankle_L: buildAnkle(),
+    foot_R: buildFoot(-1),
+    foot_L: buildFoot(1),
+    toe_R: buildToe(-1),
+    toe_L: buildToe(1),
+    katana: buildKatana(),
+  };
+  return _meshCache;
+}
+function createBodyKun(poseName = 'reference', options = {}) {
+  const pose = POSES[poseName] || POSES.reference;
+  const showKatana = options.showKatana ?? pose.showKatana;
+  const meshes = getSharedMeshes();
+  const r = pose.rot;
+
+  const nodes = [];
+  const nodeMap = {};
+  const addNode = (name, parent, pos, rot, mesh) => {
+    const node = {
+      name,
+      parent,
+      pos: v3.clone(pos),
+      rot: v3.clone(rot || [0, 0, 0]),
+      mesh,
+      localMatrix: m4.identity(),
+      worldMatrix: m4.identity(),
+      children: [],
+    };
+    nodes.push(node);
+    nodeMap[name] = node;
+    if (parent && nodeMap[parent]) nodeMap[parent].children.push(node);
+    return node;
+  };
+
+  addNode('pelvis', null, pose.pelvisPos, r.pelvis, meshes.pelvis);
+  addNode('abdomen', 'pelvis', JOINT_LAYOUT.abdomen, r.abdomen, meshes.abdomen);
+  addNode('chest', 'abdomen', JOINT_LAYOUT.chest, r.chest, meshes.chest);
+  addNode('neck_lower', 'chest', JOINT_LAYOUT.neck_lower, r.neck_lower, meshes.neck_lower);
+  addNode('neck_upper', 'neck_lower', JOINT_LAYOUT.neck_upper, r.neck_upper, meshes.neck_upper);
+  addNode('head', 'neck_upper', JOINT_LAYOUT.head, r.head, meshes.head);
+
+  // Arms
+  addNode('shoulder_R', 'chest', JOINT_LAYOUT.shoulder_R, r.shoulder_R, meshes.shoulder_R);
+  addNode('upper_arm_R', 'shoulder_R', JOINT_LAYOUT.upper_arm_R, r.upper_arm_R, meshes.upper_arm_R);
+  addNode('elbow_R', 'upper_arm_R', JOINT_LAYOUT.elbow_R, r.elbow_R, meshes.elbow_R);
+  addNode('forearm_R', 'elbow_R', JOINT_LAYOUT.forearm_R, r.forearm_R, meshes.forearm_R);
+  addNode('wrist_R', 'forearm_R', JOINT_LAYOUT.wrist_R, r.wrist_R, meshes.wrist_R);
+  addNode('hand_R', 'wrist_R', JOINT_LAYOUT.hand_R, r.hand_R, meshes[`hand_R_${pose.rightHandStyle}`]);
+
+  addNode('shoulder_L', 'chest', JOINT_LAYOUT.shoulder_L, r.shoulder_L, meshes.shoulder_L);
+  addNode('upper_arm_L', 'shoulder_L', JOINT_LAYOUT.upper_arm_L, r.upper_arm_L, meshes.upper_arm_L);
+  addNode('elbow_L', 'upper_arm_L', JOINT_LAYOUT.elbow_L, r.elbow_L, meshes.elbow_L);
+  addNode('forearm_L', 'elbow_L', JOINT_LAYOUT.forearm_L, r.forearm_L, meshes.forearm_L);
+  addNode('wrist_L', 'forearm_L', JOINT_LAYOUT.wrist_L, r.wrist_L, meshes.wrist_L);
+  addNode('hand_L', 'wrist_L', JOINT_LAYOUT.hand_L, r.hand_L, meshes[`hand_L_${pose.leftHandStyle}`]);
+
+  if (showKatana) {
+    addNode('katana', 'hand_L', r.katanaOffset || [-0.028, -0.052, 0.002], r.katana || [0, 0, 0], meshes.katana);
+  }
+
+  // Legs
+  addNode('hip_R', 'pelvis', JOINT_LAYOUT.hip_R, r.hip_R, meshes.hip_R);
+  addNode('thigh_R', 'hip_R', JOINT_LAYOUT.thigh_R, r.thigh_R, meshes.thigh_R);
+  addNode('knee_R', 'thigh_R', JOINT_LAYOUT.knee_R, r.knee_R, meshes.knee_R);
+  addNode('shin_R', 'knee_R', JOINT_LAYOUT.shin_R, r.shin_R, meshes.shin_R);
+  addNode('ankle_R', 'shin_R', JOINT_LAYOUT.ankle_R, r.ankle_R, meshes.ankle_R);
+  addNode('foot_R', 'ankle_R', JOINT_LAYOUT.foot_R, r.foot_R, meshes.foot_R);
+  addNode('toe_R', 'foot_R', JOINT_LAYOUT.toe_R, r.toe_R, meshes.toe_R);
+
+  addNode('hip_L', 'pelvis', JOINT_LAYOUT.hip_L, r.hip_L, meshes.hip_L);
+  addNode('thigh_L', 'hip_L', JOINT_LAYOUT.thigh_L, r.thigh_L, meshes.thigh_L);
+  addNode('knee_L', 'thigh_L', JOINT_LAYOUT.knee_L, r.knee_L, meshes.knee_L);
+  addNode('shin_L', 'knee_L', JOINT_LAYOUT.shin_L, r.shin_L, meshes.shin_L);
+  addNode('ankle_L', 'shin_L', JOINT_LAYOUT.ankle_L, r.ankle_L, meshes.ankle_L);
+  addNode('foot_L', 'ankle_L', JOINT_LAYOUT.foot_L, r.foot_L, meshes.foot_L);
+  addNode('toe_L', 'foot_L', JOINT_LAYOUT.toe_L, r.toe_L, meshes.toe_L);
+
+  const updateWorld = () => {
+    for (const n of nodes) {
+      n.localMatrix = m4.trs(n.pos, n.rot, [1, 1, 1]);
+      if (n.parent) {
+        n.worldMatrix = m4.multiply(nodeMap[n.parent].worldMatrix, n.localMatrix);
+      } else {
+        n.worldMatrix = n.localMatrix;
+      }
+    }
+  };
+
+  updateWorld();
+
+  // Keep both feet perfectly level on the floor (auto-level ankle roll & pitch so soles sit flat on Y=0)
+  for (const side of ['R', 'L']) {
+    const fNode = nodeMap[`foot_${side}`];
+    const aNode = nodeMap[`ankle_${side}`];
+    const wm = fNode.worldMatrix;
+    const fUp = v3.norm([wm[4], wm[5], wm[6]]);
+    // Compute world-space rotation that tilts fUp cleanly to [0, 1, 0], converted into ankle's parent frame
+    const pWM = nodeMap[`shin_${side}`].worldMatrix;
+    const pUp = v3.norm([pWM[4], pWM[5], pWM[6]]);
+    const fFwd = v3.norm([wm[8], 0, wm[10]]);
+    const targetBasisRight = v3.norm(v3.cross([0, 1, 0], fFwd));
+    const targetBasisFwd = v3.norm(v3.cross(targetBasisRight, [0, 1, 0]));
+    // Build desired world rotation matrix for foot
+    const pInv3 = m4.normalMatrix3(pWM); // orthogonal inverse = transpose for rigid transforms
+    // Actually transpose upper-left 3x3 of parent worldMatrix:
+    const Rw = [
+      targetBasisRight[0], targetBasisRight[1], targetBasisRight[2],
+      0, 1, 0,
+      targetBasisFwd[0], targetBasisFwd[1], targetBasisFwd[2],
+    ];
+    const RpT = [
+      pWM[0], pWM[4], pWM[8],
+      pWM[1], pWM[5], pWM[9],
+      pWM[2], pWM[6], pWM[10],
+    ];
+    // Rlocal = Rp^T * Rw (column-major multiply of 3x3)
+    const mul3 = (A, B) => {
+      const o = new Float32Array(9);
+      for (let c = 0; c < 3; c++) {
+        for (let rw = 0; rw < 3; rw++) {
+          o[c * 3 + rw] = A[0 * 3 + rw] * B[c * 3 + 0] + A[1 * 3 + rw] * B[c * 3 + 1] + A[2 * 3 + rw] * B[c * 3 + 2];
+        }
+      }
+      return o;
+    };
+    const Rloc = mul3(RpT, Rw);
+    const sy = clamp(-Rloc[2], -1, 1);
+    const ry = Math.asin(sy);
+    const rx = Math.abs(sy) < 0.9999 ? Math.atan2(Rloc[5], Rloc[8]) : Math.atan2(-Rloc[7], Rloc[4]);
+    const rz = Math.abs(sy) < 0.9999 ? Math.atan2(Rloc[1], Rloc[0]) : 0;
+    aNode.rot = [rx, ry, rz];
+    fNode.rot = [0, 0, 0];
+  }
+  updateWorld();
+
+  // Analytical 2-bone IK solver for left arm (exact V-silhouette + katana grip raised beside left shoulder)
+  if (r.leftArmIK) {
+    const chestWM = nodeMap.chest.worldMatrix;
+    const S = v3.transformPoint(nodeMap.shoulder_L.worldMatrix, [0, 0, 0]);
+    const chestOrigin = v3.transformPoint(chestWM, [0, 0, 0]);
+    const T = v3.add(chestOrigin, r.leftArmIK.wristFromChest);
+
+    // Measure exact bone segment lengths in local space
+    const uVec = v3.add(JOINT_LAYOUT.upper_arm_L, JOINT_LAYOUT.elbow_L);
+    const fVec = v3.add(JOINT_LAYOUT.forearm_L, JOINT_LAYOUT.wrist_L);
+    const L1 = v3.len(uVec);
+    const L2 = v3.len(fVec);
+    const sToT = v3.sub(T, S);
+    const d = clamp(v3.len(sToT), Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.01);
+    const dir = v3.norm(sToT);
+
+    // Project pole vector perpendicular to S->T line
+    const pole = v3.norm(r.leftArmIK.poleDir);
+    let perp = v3.sub(pole, v3.scale(dir, v3.dot(pole, dir)));
+    if (v3.lenSq(perp) < 1e-6) perp = [0, -1, 0];
+    perp = v3.norm(perp);
+
+    // Law of cosines for elbow position
+    const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+    const h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+    const E = v3.add(v3.addScaled(S, dir, a), v3.scale(perp, h));
+
+    const upperDir = v3.norm(v3.sub(E, S));
+    const foreDir = v3.norm(v3.sub(T, E));
+
+    // Helper: convert desired world orthonormal 3x3 basis [right, up, fwd] into EulerXYZ inside parentWM
+    const basisToLocalEuler = (parentWM, right, up, fwd) => {
+      const Rw = [right[0], right[1], right[2], up[0], up[1], up[2], fwd[0], fwd[1], fwd[2]];
+      const RpT = [parentWM[0], parentWM[4], parentWM[8], parentWM[1], parentWM[5], parentWM[9], parentWM[2], parentWM[6], parentWM[10]];
+      const o = new Float32Array(9);
+      for (let c = 0; c < 3; c++) {
+        for (let rw = 0; rw < 3; rw++) {
+          o[c * 3 + rw] = RpT[0 * 3 + rw] * Rw[c * 3 + 0] + RpT[1 * 3 + rw] * Rw[c * 3 + 1] + RpT[2 * 3 + rw] * Rw[c * 3 + 2];
+        }
+      }
+      const sy = clamp(-o[2], -1, 1);
+      const ry = Math.asin(sy);
+      const rx = Math.abs(sy) < 0.9999 ? Math.atan2(o[5], o[8]) : Math.atan2(-o[7], o[4]);
+      const rz = Math.abs(sy) < 0.9999 ? Math.atan2(o[1], o[0]) : 0;
+      return [rx, ry, rz];
+    };
+
+    // Orient shoulder_L so local -Y points S->E, and local +Z faces toward forearm plane
+    const upS = v3.scale(upperDir, -1);
+    let rightS = v3.cross(foreDir, upS);
+    if (v3.lenSq(rightS) < 1e-6) rightS = [1, 0, 0];
+    rightS = v3.norm(rightS);
+    const fwdS = v3.norm(v3.cross(rightS, upS));
+    nodeMap.shoulder_L.rot = basisToLocalEuler(chestWM, rightS, upS, fwdS);
+    nodeMap.upper_arm_L.rot = [0, 0, 0];
+    updateWorld();
+
+    // Orient elbow_L so local -Y points E->T (cleanly inside upper_arm_L frame)
+    const upE = v3.scale(foreDir, -1);
+    const rightE = rightS;
+    const fwdE = v3.norm(v3.cross(rightE, upE));
+    nodeMap.elbow_L.rot = basisToLocalEuler(nodeMap.upper_arm_L.worldMatrix, rightE, upE, fwdE);
+    nodeMap.forearm_L.rot = [0, 0, 0];
+    updateWorld();
+
+    // Orient hand_L cleanly so fingers curl upward/around katana hilt axis
+    if (r.katanaTargetDir) {
+      const kDir = v3.norm(r.katanaTargetDir);
+      // Local +Y of hand points wrist->knuckles; align hand wrist->knuckles perpendicular to katana blade (up-inward)
+      const hUp = v3.norm(v3.cross(kDir, [0, 0, -1]));
+      const hRight = v3.norm(v3.cross(hUp, kDir));
+      const hFwd = kDir;
+      nodeMap.hand_L.rot = basisToLocalEuler(nodeMap.wrist_L.worldMatrix, hRight, hUp, hFwd);
+      updateWorld();
+    }
+  }
+
+  // If katana specifies a world-space direction target, solve its local EulerXYZ inside hand_L cleanly
+  if (showKatana && r.katanaTargetDir) {
+    const hWM = nodeMap.hand_L.worldMatrix;
+    const up = v3.norm(r.katanaTargetDir);
+    const fwdHint = v3.norm(r.katanaEdgeUpHint || [0, -1, 0]);
+    const right = v3.norm(v3.cross(up, fwdHint));
+    const fwd = v3.norm(v3.cross(right, up));
+    const Rw = [right[0], right[1], right[2], up[0], up[1], up[2], fwd[0], fwd[1], fwd[2]];
+    const RpT = [hWM[0], hWM[4], hWM[8], hWM[1], hWM[5], hWM[9], hWM[2], hWM[6], hWM[10]];
+    const o = new Float32Array(9);
+    for (let c = 0; c < 3; c++) {
+      for (let rw = 0; rw < 3; rw++) {
+        o[c * 3 + rw] = RpT[0 * 3 + rw] * Rw[c * 3 + 0] + RpT[1 * 3 + rw] * Rw[c * 3 + 1] + RpT[2 * 3 + rw] * Rw[c * 3 + 2];
+      }
+    }
+    const sy = clamp(-o[2], -1, 1);
+    const ry = Math.asin(sy);
+    const rx = Math.abs(sy) < 0.9999 ? Math.atan2(o[5], o[8]) : Math.atan2(-o[7], o[4]);
+    const rz = Math.abs(sy) < 0.9999 ? Math.atan2(o[1], o[0]) : 0;
+    nodeMap.katana.rot = [rx, ry, rz];
+    updateWorld();
+  }
+
+  // Compute lowest Y across both feet & toes, then shift pelvis cleanly so soles rest at Y=0.000
+  let minFootY = Infinity;
+  for (const name of ['foot_R', 'toe_R', 'foot_L', 'toe_L']) {
+    const n = nodeMap[name];
+    const p = n.mesh.positions;
+    const wm = n.worldMatrix;
+    for (let i = 0; i < p.length; i += 3) {
+      const y = wm[1] * p[i] + wm[5] * p[i + 1] + wm[9] * p[i + 2] + wm[13];
+      if (y < minFootY) minFootY = y;
+    }
+  }
+  nodeMap.pelvis.pos[1] -= minFootY;
+  updateWorld();
+
+  // Compute overall bounding box (body-only and full including katana)
+  const bounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  const bodyBounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  let totalVerts = 0;
+  let totalTris = 0;
+  for (const n of nodes) {
+    const p = n.mesh.positions;
+    const wm = n.worldMatrix;
+    totalVerts += n.mesh.vertexCount;
+    totalTris += n.mesh.triCount;
+    const isBody = n.name !== 'katana';
+    for (let i = 0; i < p.length; i += 3) {
+      const wx = wm[0] * p[i] + wm[4] * p[i + 1] + wm[8] * p[i + 2] + wm[12];
+      const wy = wm[1] * p[i] + wm[5] * p[i + 1] + wm[9] * p[i + 2] + wm[13];
+      const wz = wm[2] * p[i] + wm[6] * p[i + 1] + wm[10] * p[i + 2] + wm[14];
+      if (wx < bounds.min[0]) bounds.min[0] = wx;
+      if (wy < bounds.min[1]) bounds.min[1] = wy;
+      if (wz < bounds.min[2]) bounds.min[2] = wz;
+      if (wx > bounds.max[0]) bounds.max[0] = wx;
+      if (wy > bounds.max[1]) bounds.max[1] = wy;
+      if (wz > bounds.max[2]) bounds.max[2] = wz;
+      if (isBody) {
+        if (wx < bodyBounds.min[0]) bodyBounds.min[0] = wx;
+        if (wy < bodyBounds.min[1]) bodyBounds.min[1] = wy;
+        if (wz < bodyBounds.min[2]) bodyBounds.min[2] = wz;
+        if (wx > bodyBounds.max[0]) bodyBounds.max[0] = wx;
+        if (wy > bodyBounds.max[1]) bodyBounds.max[1] = wy;
+        if (wz > bodyBounds.max[2]) bodyBounds.max[2] = wz;
+      }
+    }
+  }
+
+  return {
+    poseName,
+    nodes,
+    nodeMap,
+    bounds,
+    bodyBounds,
+    meshes,
+    updateWorld,
+    stats: {
+      parts: nodes.length,
+      vertices: totalVerts,
+      triangles: totalTris,
+      bodyHeight: bodyBounds.max[1] - bodyBounds.min[1],
+      minY: bodyBounds.min[1],
+    },
+  };
+}
+
+
+// ==================== WebGL2 PBR STUDIO VIEWER ====================
+(function () {
+  const errBox = document.getElementById('errBox');
+  function showErr(msg) {
+    errBox.textContent = msg;
+    errBox.style.display = 'block';
+    console.error(msg);
+  }
+
+  const canvas = document.getElementById('studioCanvas');
+  const gl = canvas.getContext('webgl2', {
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance',
+  });
+  if (!gl) {
+    showErr('WebGL2 is unavailable in this viewer.');
+    return;
+  }
+
+  // ---- Color-coded pastel palette for "Joint Map" diagnostic shading mode ----
+  const JOINT_COLORS = {
+    pelvis: [0.58, 0.72, 0.88],
+    abdomen: [0.68, 0.83, 0.70],
+    chest: [0.89, 0.72, 0.62],
+    neck_lower: [0.84, 0.78, 0.60],
+    neck_upper: [0.50, 0.52, 0.56],
+    head: [0.88, 0.82, 0.75],
+    shoulder_R: [0.76, 0.64, 0.86],
+    shoulder_L: [0.76, 0.64, 0.86],
+    upper_arm_R: [0.60, 0.79, 0.86],
+    upper_arm_L: [0.60, 0.79, 0.86],
+    elbow_R: [0.46, 0.50, 0.58],
+    elbow_L: [0.46, 0.50, 0.58],
+    forearm_R: [0.70, 0.84, 0.75],
+    forearm_L: [0.70, 0.84, 0.75],
+    wrist_R: [0.46, 0.50, 0.58],
+    wrist_L: [0.46, 0.50, 0.58],
+    hand_R: [0.90, 0.78, 0.66],
+    hand_L: [0.90, 0.78, 0.66],
+    hip_R: [0.86, 0.66, 0.72],
+    hip_L: [0.86, 0.66, 0.72],
+    thigh_R: [0.64, 0.76, 0.88],
+    thigh_L: [0.64, 0.76, 0.88],
+    knee_R: [0.46, 0.50, 0.58],
+    knee_L: [0.46, 0.50, 0.58],
+    shin_R: [0.72, 0.83, 0.72],
+    shin_L: [0.72, 0.83, 0.72],
+    ankle_R: [0.46, 0.50, 0.58],
+    ankle_L: [0.46, 0.50, 0.58],
+    foot_R: [0.88, 0.76, 0.66],
+    foot_L: [0.88, 0.76, 0.66],
+    toe_R: [0.80, 0.66, 0.58],
+    toe_L: [0.80, 0.66, 0.58],
+    katana: [0.68, 0.72, 0.78],
+  };
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error('Shader compile error: ' + log);
+    }
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error('Program link error: ' + gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  // ---- Shadow Map Depth Program (RGBA8 packed for 100% SwiftShader/WebGL2 compatibility) ----
+  const SHADOW_SIZE = 2048;
+  const shadowVS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uModel;
+    uniform mat4 uLightVP;
+    void main() {
+      gl_Position = uLightVP * uModel * vec4(aPos, 1.0);
+    }
+  `;
+  const shadowFS = `#version 300 es
+    precision highp float;
+    out vec4 fragColor;
+    vec4 packDepth(float d) {
+      const vec4 bitShift = vec4(1.0, 255.0, 65025.0, 16581375.0);
+      const vec4 bitMask  = vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0);
+      vec4 comp = fract(d * bitShift);
+      comp -= comp.xxyz * bitMask;
+      return comp;
+    }
+    void main() {
+      fragColor = packDepth(gl_FragCoord.z);
+    }
+  `;
+  const shadowProg = createProgram(shadowVS, shadowFS);
+  const shLoc = {
+    uModel: gl.getUniformLocation(shadowProg, 'uModel'),
+    uLightVP: gl.getUniformLocation(shadowProg, 'uLightVP'),
+  };
+
+  // Shadow FBO (RGBA8 color texture + DEPTH_COMPONENT24 renderbuffer)
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SHADOW_SIZE, SHADOW_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const shadowRB = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, shadowRB);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
+
+  const shadowFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadowTex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, shadowRB);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    throw new Error('Shadow framebuffer incomplete');
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // ---- Main PBR Matte-PVC Studio Shader ----
+  const mainVS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in float aAO;
+    layout(location=3) in float aMatId;
+
+    uniform mat4 uModel;
+    uniform mat3 uNormalMat;
+    uniform mat4 uVP;
+    uniform mat4 uLightVP;
+
+    out vec3 vWorldPos;
+    out vec3 vNormal;
+    out float vAO;
+    out float vMatId;
+    out vec4 vShadowCoord;
+
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(uNormalMat * aNorm);
+      vAO = aAO;
+      vMatId = aMatId;
+      vShadowCoord = uLightVP * vec4(wp.xyz + vNormal * 0.004, 1.0);
+      gl_Position = uVP * wp;
+    }
+  `;
+
+  const mainFS = `#version 300 es
+    precision highp float;
+
+    in vec3 vWorldPos;
+    in vec3 vNormal;
+    in float vAO;
+    in float vMatId;
+    in vec4 vShadowCoord;
+
+    uniform vec3 uCamPos;
+    uniform sampler2D uShadowMap;
+    uniform int uShadeMode; // 0 = studio clay, 1 = joint map, 2 = wire overlay
+    uniform vec3 uJointColor;
+    uniform vec3 uMatColor[5];
+    uniform float uMatRough[5];
+    uniform float uMatMetal[5];
+    uniform int uIsWire;
+
+    out vec4 fragColor;
+
+    float unpackDepth(vec4 rgba) {
+      const vec4 bitShift = vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0);
+      return dot(rgba, bitShift);
+    }
+
+    float sampleShadow(vec4 sc, float bias) {
+      vec3 proj = sc.xyz / sc.w;
+      proj = proj * 0.5 + 0.5;
+      if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
+      float texel = 1.0 / 2048.0;
+      float lit = 0.0;
+      for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+          float sd = unpackDepth(texture(uShadowMap, proj.xy + vec2(x, y) * texel * 1.6));
+          lit += (proj.z - bias <= sd) ? 1.0 : 0.0;
+        }
+      }
+      return lit / 9.0;
+    }
+
+    // GGX microfacet specular
+    float D_GGX(float NoH, float a) {
+      float a2 = a * a;
+      float d = (NoH * NoH) * (a2 - 1.0) + 1.0;
+      return a2 / (3.14159265 * d * d + 1e-6);
+    }
+    float G_Smith(float NoV, float NoL, float rough) {
+      float k = (rough + 1.0);
+      k = (k * k) * 0.125;
+      float gv = NoV / (NoV * (1.0 - k) + k + 1e-6);
+      float gl = NoL / (NoL * (1.0 - k) + k + 1e-6);
+      return gv * gl;
+    }
+    vec3 F_Schlick(float cosT, vec3 F0) {
+      return F0 + (1.0 - F0) * pow(1.0 - cosT, 5.0);
+    }
+
+    vec3 evalLight(vec3 N, vec3 V, vec3 L, vec3 radiance, vec3 albedo, float rough, float metal, float wrap) {
+      vec3 H = normalize(V + L);
+      float NoV = max(dot(N, V), 1e-4);
+      float NoLraw = dot(N, L);
+      float NoL = max(NoLraw, 0.0);
+      float NoLwrap = clamp((NoLraw + wrap) / (1.0 + wrap), 0.0, 1.0);
+      float NoH = max(dot(N, H), 0.0);
+      float VoH = max(dot(V, H), 0.0);
+
+      vec3 F0 = mix(vec3(0.04), albedo, metal);
+      float a = max(rough * rough, 0.04);
+      float D = D_GGX(NoH, a);
+      float G = G_Smith(NoV, NoL, rough);
+      vec3 F = F_Schlick(VoH, F0);
+      vec3 spec = (D * G * F) / max(4.0 * NoV * NoL, 0.001);
+      vec3 kD = (vec3(1.0) - F) * (1.0 - metal);
+      vec3 diff = kD * albedo / 3.14159265;
+      return (diff * NoLwrap + spec * NoL) * radiance;
+    }
+
+    vec3 acesTone(vec3 x) {
+      const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    void main() {
+      if (uIsWire == 1) {
+        fragColor = vec4(0.16, 0.20, 0.26, 1.0);
+        return;
+      }
+
+      int mid = clamp(int(floor(vMatId + 0.5)), 0, 4);
+      vec3 albedo = uMatColor[mid];
+      float rough = uMatRough[mid];
+      float metal = uMatMetal[mid];
+
+      if (uShadeMode == 1) {
+        // Keep dark socket interiors readable in joint map
+        albedo = (mid == 2) ? vec3(0.12, 0.13, 0.15) : uJointColor;
+        rough = 0.56;
+        metal = 0.03;
+      }
+
+      vec3 N = normalize(vNormal);
+      vec3 V = normalize(uCamPos - vWorldPos);
+
+      // 3-point photography lighting calibrated for true linear mid-gray & Solid Black Bandai PVC
+      vec3 keyDir  = normalize(vec3(-0.55, 0.85, 0.72));
+      vec3 fillDir = normalize(vec3(0.82, 0.32, 0.52));
+      vec3 rimDir  = normalize(vec3(0.45, 0.65, -0.82));
+
+      float shadowBias = max(0.0020 * (1.0 - max(dot(N, keyDir), 0.0)), 0.0009);
+      float sh = sampleShadow(vShadowCoord, shadowBias);
+      float keyVis = mix(0.24, 1.0, sh);
+
+      vec3 col = vec3(0.0);
+      col += evalLight(N, V, keyDir, vec3(2.22, 2.20, 2.18) * keyVis, albedo, rough, metal, 0.12);
+      col += evalLight(N, V, fillDir, vec3(0.68, 0.72, 0.78), albedo, rough, metal, 0.24);
+      col += evalLight(N, V, rimDir, vec3(1.26, 1.30, 1.36), albedo, rough, metal, 0.08);
+
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 envAmb = mix(vec3(0.16, 0.17, 0.19), vec3(0.42, 0.44, 0.47), hemi);
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.8);
+      vec3 rimSheen = vec3(0.20, 0.21, 0.23) * fres * (1.0 - rough * 0.45);
+
+      float ao = mix(0.20, 1.0, clamp(vAO, 0.0, 1.0));
+      col += (albedo * envAmb + rimSheen) * ao;
+
+      // Subtle height-based floor bounce lift
+      col += albedo * vec3(0.04) * smoothstep(0.35, 0.0, vWorldPos.y) * ao;
+
+      vec3 mapped = acesTone(col * 0.88);
+      vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+      fragColor = vec4(srgb, 1.0);
+    }
+  `;
+  const mainProg = createProgram(mainVS, mainFS);
+  const mLoc = {
+    uModel: gl.getUniformLocation(mainProg, 'uModel'),
+    uNormalMat: gl.getUniformLocation(mainProg, 'uNormalMat'),
+    uVP: gl.getUniformLocation(mainProg, 'uVP'),
+    uLightVP: gl.getUniformLocation(mainProg, 'uLightVP'),
+    uCamPos: gl.getUniformLocation(mainProg, 'uCamPos'),
+    uShadowMap: gl.getUniformLocation(mainProg, 'uShadowMap'),
+    uShadeMode: gl.getUniformLocation(mainProg, 'uShadeMode'),
+    uJointColor: gl.getUniformLocation(mainProg, 'uJointColor'),
+    uMatColor: gl.getUniformLocation(mainProg, 'uMatColor'),
+    uMatRough: gl.getUniformLocation(mainProg, 'uMatRough'),
+    uMatMetal: gl.getUniformLocation(mainProg, 'uMatMetal'),
+    uIsWire: gl.getUniformLocation(mainProg, 'uIsWire'),
+  };
+
+  // ---- Seamless Studio Backdrop + Ground Contact Shadow Shader ----
+  const bgVS = `#version 300 es
+    out vec2 vUV;
+    void main() {
+      vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+      vUV = p * 0.5 + 0.5;
+      gl_Position = vec4(p, 0.9999, 1.0);
+    }
+  `;
+  const bgFS = `#version 300 es
+    precision highp float;
+    in vec2 vUV;
+    out vec4 fragColor;
+    void main() {
+      // Soft studio sweep mimicking Bandai product photography background
+      vec2 d = (vUV - vec2(0.5, 0.44)) * vec2(1.15, 1.0);
+      float r = length(d);
+      vec3 top = vec3(0.895, 0.900, 0.912);
+      vec3 mid = vec3(0.952, 0.955, 0.962);
+      vec3 bot = vec3(0.922, 0.926, 0.935);
+      vec3 base = mix(bot, mid, smoothstep(0.0, 0.45, vUV.y));
+      base = mix(base, top, smoothstep(0.50, 1.0, vUV.y));
+      base -= smoothstep(0.35, 1.25, r) * 0.032;
+      fragColor = vec4(base, 1.0);
+    }
+  `;
+  const bgProg = createProgram(bgVS, bgFS);
+  const bgVAO = gl.createVertexArray();
+
+  const floorVS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uVP;
+    uniform mat4 uLightVP;
+    out vec3 vWP;
+    out vec4 vSC;
+    void main() {
+      vWP = aPos;
+      vSC = uLightVP * vec4(aPos, 1.0);
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+  const floorFS = `#version 300 es
+    precision highp float;
+    in vec3 vWP;
+    in vec4 vSC;
+    uniform sampler2D uShadowMap;
+    out vec4 fragColor;
+    float unpackDepth(vec4 rgba) {
+      return dot(rgba, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0));
+    }
+    void main() {
+      vec3 proj = (vSC.xyz / vSC.w) * 0.5 + 0.5;
+      float texel = 1.0 / 2048.0;
+      float sh = 0.0;
+      for (int x = -2; x <= 2; x++) {
+        for (int y = -2; y <= 2; y++) {
+          float sd = unpackDepth(texture(uShadowMap, proj.xy + vec2(x, y) * texel * 2.2));
+          sh += (proj.z - 0.0012 <= sd) ? 1.0 : 0.0;
+        }
+      }
+      sh /= 25.0;
+      float distFade = 1.0 - smoothstep(0.4, 2.2, length(vWP.xz));
+      float castAlpha = (1.0 - sh) * 0.24 * distFade;
+      float contact = exp(-dot(vWP.xz, vWP.xz) * 7.5) * 0.08;
+      float a = clamp(castAlpha + contact, 0.0, 0.34);
+      fragColor = vec4(0.18, 0.20, 0.23, a);
+    }
+  `;
+  const floorProg = createProgram(floorVS, floorFS);
+  const fLoc = {
+    uVP: gl.getUniformLocation(floorProg, 'uVP'),
+    uLightVP: gl.getUniformLocation(floorProg, 'uLightVP'),
+    uShadowMap: gl.getUniformLocation(floorProg, 'uShadowMap'),
+  };
+
+  // Floor quad
+  const floorVAO = gl.createVertexArray();
+  gl.bindVertexArray(floorVAO);
+  const fVerts = new Float32Array([-3,0,-3,  3,0,-3,  3,0,3,  -3,0,-3,  3,0,3,  -3,0,3]);
+  const fBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, fBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, fVerts, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  // ---- Upload MeshBuilder to GPU VAO (cached per unique MeshBuilder) ----
+  const gpuCache = new Map();
+  function uploadMesh(mb) {
+    if (gpuCache.has(mb)) return gpuCache.get(mb);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mb.positions), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const nrmBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, nrmBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mb.normals), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+    const aoBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, aoBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mb.ao), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 0, 0);
+
+    const matBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, matBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mb.matIds), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 0, 0);
+
+    const useU32 = mb.vertexCount > 65535;
+    const idxArr = useU32 ? new Uint32Array(mb.indices) : new Uint16Array(mb.indices);
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+
+    // Wireframe edge indices
+    const wire = [];
+    for (let i = 0; i < mb.indices.length; i += 3) {
+      const a = mb.indices[i], b = mb.indices[i + 1], c = mb.indices[i + 2];
+      wire.push(a, b, b, c, c, a);
+    }
+    const wireArr = useU32 ? new Uint32Array(wire) : new Uint16Array(wire);
+    const wireBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wireBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, wireArr, gl.STATIC_DRAW);
+
+    // Rebind triangle index buffer as default
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bindVertexArray(null);
+
+    const entry = {
+      vao,
+      idxBuf,
+      wireBuf,
+      triCount: mb.indices.length,
+      wireCount: wire.length,
+      indexType: useU32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+    };
+    gpuCache.set(mb, entry);
+    return entry;
+  }
+
+  // ---- Material uniform arrays ----
+  const matColors = new Float32Array(15);
+  const matRough = new Float32Array(5);
+  const matMetal = new Float32Array(5);
+  MATERIALS.forEach((m, i) => {
+    matColors[i * 3 + 0] = m.baseColor[0];
+    matColors[i * 3 + 1] = m.baseColor[1];
+    matColors[i * 3 + 2] = m.baseColor[2];
+    matRough[i] = m.roughness;
+    matMetal[i] = m.metallic;
+  });
+
+  // ---- Camera presets matching reference photo framing ----
+  const CAM_PRESETS = {
+    ref:   { az: -15 * DEG2RAD, el: -2 * DEG2RAD,  dist: 3.30, target: [-0.01, 0.82, 0.0] },
+    front: { az: 0,             el: 2 * DEG2RAD,   dist: 3.22, target: [0.0,   0.78, 0.0] },
+    side:  { az: 88 * DEG2RAD,  el: 2 * DEG2RAD,   dist: 3.10, target: [0.0,   0.78, 0.0] },
+    back:  { az: 180 * DEG2RAD, el: 3 * DEG2RAD,   dist: 3.22, target: [0.0,   0.78, 0.0] },
+    upper: { az: -12 * DEG2RAD, el: 2 * DEG2RAD,   dist: 1.54, target: [0.03,  1.15, 0.02] },
+    legs:  { az: -12 * DEG2RAD, el: -4 * DEG2RAD,  dist: 1.68, target: [0.0,   0.40, 0.0] },
+  };
+
+  let state = {
+    pose: 'reference',
+    finish: 'gray',
+    katana: true,
+    shade: 0, // 0 clay, 1 joint map, 2 wire
+    az: CAM_PRESETS.ref.az,
+    el: CAM_PRESETS.ref.el,
+    dist: CAM_PRESETS.ref.dist,
+    target: CAM_PRESETS.ref.target.slice(),
+    fig: null,
+  };
+
+  function applyFinish(finish) {
+    state.finish = finish;
+    if (finish === 'black') {
+      // Official Bandai S.H.Figuarts Solid Black Body-kun (satin obsidian plastic)
+      matColors[0] = 0.024; matColors[1] = 0.026; matColors[2] = 0.030; matRough[0] = 0.34; matMetal[0] = 0.08;
+      matColors[3] = 0.016; matColors[4] = 0.018; matColors[5] = 0.022; matRough[1] = 0.30; matMetal[1] = 0.08;
+      matColors[6] = 0.007; matColors[7] = 0.008; matColors[8] = 0.010; matRough[2] = 0.72; matMetal[2] = 0.00;
+      matColors[9] = 0.16;  matColors[10] = 0.17; matColors[11] = 0.19; matRough[3] = 0.28; matMetal[3] = 0.36;
+      matColors[12] = 0.03; matColors[13] = 0.03; matColors[14] = 0.035; matRough[4] = 0.56; matMetal[4] = 0.10;
+    } else {
+      MATERIALS.forEach((m, i) => {
+        matColors[i * 3 + 0] = m.baseColor[0];
+        matColors[i * 3 + 1] = m.baseColor[1];
+        matColors[i * 3 + 2] = m.baseColor[2];
+        matRough[i] = m.roughness;
+        matMetal[i] = m.metallic;
+      });
+    }
+  }
+
+  // Light VP (upper-front-left key casting crisp studio shadows)
+  const keyEye = [-1.65, 2.55, 2.15];
+  const lightView = m4.lookAt(keyEye, [0, 0.72, 0], [0, 1, 0]);
+  const lightProj = m4.ortho(-1.25, 1.25, -1.15, 1.35, 0.4, 7.5);
+  const lightVP = m4.multiply(lightProj, lightView);
+
+  function rebuildFigure() {
+    state.fig = createBodyKun(state.pose, { showKatana: state.katana });
+    for (const n of state.fig.nodes) uploadMesh(n.mesh);
+    const s = state.fig.stats;
+    document.getElementById('statReadout').textContent =
+      s.parts + ' parts · ' + s.triangles.toLocaleString() + ' tris · h=' + s.bodyHeight.toFixed(2);
+    renderShadowMap();
+    renderThumbnails();
+    renderMain();
+  }
+
+  function renderShadowMap() {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+    gl.clearColor(1, 1, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.useProgram(shadowProg);
+    gl.uniformMatrix4fv(shLoc.uLightVP, false, lightVP);
+
+    for (const n of state.fig.nodes) {
+      const g = gpuCache.get(n.mesh);
+      gl.uniformMatrix4fv(shLoc.uModel, false, n.worldMatrix);
+      gl.bindVertexArray(g.vao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idxBuf);
+      gl.drawElements(gl.TRIANGLES, g.triCount, g.indexType, 0);
+    }
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  function renderScene(width, height, camPreset, shadeOverride = null) {
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0.94, 0.945, 0.953, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    // 1. Studio backdrop sweep
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.useProgram(bgProg);
+    gl.bindVertexArray(bgVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Camera matrices
+    const cp = Math.cos(camPreset.el), sp = Math.sin(camPreset.el);
+    const camPos = [
+      camPreset.target[0] + Math.sin(camPreset.az) * cp * camPreset.dist,
+      camPreset.target[1] + sp * camPreset.dist,
+      camPreset.target[2] + Math.cos(camPreset.az) * cp * camPreset.dist,
+    ];
+    const view = m4.lookAt(camPos, camPreset.target, [0, 1, 0]);
+    const proj = m4.perspective(30 * DEG2RAD, width / height, 0.08, 25);
+    const vp = m4.multiply(proj, view);
+
+    // 2. Ground shadow overlay
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(floorProg);
+    gl.uniformMatrix4fv(fLoc.uVP, false, vp);
+    gl.uniformMatrix4fv(fLoc.uLightVP, false, lightVP);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(fLoc.uShadowMap, 0);
+    gl.bindVertexArray(floorVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+
+    // 3. Body-kun articulated nodes
+    const shadeMode = shadeOverride !== null ? shadeOverride : state.shade;
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.useProgram(mainProg);
+    gl.uniformMatrix4fv(mLoc.uVP, false, vp);
+    gl.uniformMatrix4fv(mLoc.uLightVP, false, lightVP);
+    gl.uniform3fv(mLoc.uCamPos, camPos);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(mLoc.uShadowMap, 0);
+    gl.uniform1i(mLoc.uShadeMode, shadeMode === 2 ? 0 : shadeMode);
+    gl.uniform3fv(mLoc.uMatColor, matColors);
+    gl.uniform1fv(mLoc.uMatRough, matRough);
+    gl.uniform1fv(mLoc.uMatMetal, matMetal);
+    gl.uniform1i(mLoc.uIsWire, 0);
+
+    for (const n of state.fig.nodes) {
+      const g = gpuCache.get(n.mesh);
+      const jc = JOINT_COLORS[n.name] || [0.7, 0.7, 0.72];
+      gl.uniform3fv(mLoc.uJointColor, jc);
+      gl.uniformMatrix4fv(mLoc.uModel, false, n.worldMatrix);
+      gl.uniformMatrix3fv(mLoc.uNormalMat, false, m4.normalMatrix3(n.worldMatrix));
+      gl.bindVertexArray(g.vao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.idxBuf);
+      gl.drawElements(gl.TRIANGLES, g.triCount, g.indexType, 0);
+    }
+
+    if (shadeMode === 2) {
+      gl.uniform1i(mLoc.uIsWire, 1);
+      gl.enable(gl.POLYGON_OFFSET_LINE);
+      gl.depthFunc(gl.LEQUAL);
+      for (const n of state.fig.nodes) {
+        const g = gpuCache.get(n.mesh);
+        gl.uniformMatrix4fv(mLoc.uModel, false, n.worldMatrix);
+        gl.bindVertexArray(g.vao);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.wireBuf);
+        gl.drawElements(gl.LINES, g.wireCount, g.indexType, 0);
+      }
+      gl.depthFunc(gl.LESS);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  function sizeMainCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(300, Math.round(rect.width * dpr));
+    const h = Math.max(300, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  }
+
+  function renderMain() {
+    sizeMainCanvas();
+    renderScene(canvas.width, canvas.height, {
+      az: state.az,
+      el: state.el,
+      dist: state.dist,
+      target: state.target,
+    });
+  }
+
+  // Render 4 turntable angle thumbnails synchronously using the same WebGL context
+  function renderThumbnails() {
+    const tw = 240, th = 220;
+    const prevW = canvas.width, prevH = canvas.height;
+    canvas.width = tw;
+    canvas.height = th;
+    const views = [
+      { id: 'thumbFront', preset: CAM_PRESETS.front },
+      { id: 'thumbSide',  preset: CAM_PRESETS.side },
+      { id: 'thumbBack',  preset: CAM_PRESETS.back },
+      { id: 'thumbUpper', preset: CAM_PRESETS.upper },
+    ];
+    for (const v of views) {
+      renderScene(tw, th, v.preset, state.shade === 1 ? 1 : 0);
+      const img = document.getElementById(v.id);
+      if (img) img.src = canvas.toDataURL('image/png');
+    }
+    canvas.width = prevW;
+    canvas.height = prevH;
+  }
+
+  // ---- Interactive Controls ----
+  let dragging = false, panMode = false, lastX = 0, lastY = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    panMode = e.shiftKey || e.button === 2;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (panMode) {
+      const s = state.dist * 0.0016;
+      const rightX = Math.cos(state.az), rightZ = -Math.sin(state.az);
+      state.target[0] -= rightX * dx * s;
+      state.target[2] -= rightZ * dx * s;
+      state.target[1] += dy * s;
+    } else {
+      state.az -= dx * 0.0085;
+      state.el = clamp(state.el + dy * 0.007, -0.85, 1.32);
+    }
+    renderMain();
+  });
+  canvas.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    state.dist = clamp(state.dist * (1 + e.deltaY * 0.001), 0.75, 6.0);
+    renderMain();
+  }, { passive: false });
+
+  function setActive(groupSel, btn) {
+    document.querySelectorAll(groupSel).forEach((el) => el.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
+
+  document.querySelectorAll('[data-pose]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.pose = btn.dataset.pose;
+      state.katana = (state.pose === 'reference' || state.pose === 'action');
+      document.getElementById('btnKatana').classList.toggle('active', state.katana);
+      setActive('[data-pose]', btn);
+      rebuildFigure();
+    });
+  });
+
+  document.querySelectorAll('[data-finish]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyFinish(btn.dataset.finish);
+      setActive('[data-finish]', btn);
+      renderThumbnails();
+      renderMain();
+    });
+  });
+
+  function applyCam(key) {
+    const p = CAM_PRESETS[key];
+    if (!p) return;
+    state.az = p.az;
+    state.el = p.el;
+    state.dist = p.dist;
+    state.target = p.target.slice();
+    document.querySelectorAll('[data-cam]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.cam === key);
+    });
+    renderMain();
+  }
+
+  document.querySelectorAll('[data-cam]').forEach((btn) => {
+    btn.addEventListener('click', () => applyCam(btn.dataset.cam));
+  });
+  document.querySelectorAll('.thumb-card').forEach((card) => {
+    card.addEventListener('click', () => applyCam(card.dataset.thumbCam));
+  });
+
+  document.querySelectorAll('[data-shade]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.shade = parseInt(btn.dataset.shade, 10);
+      setActive('[data-shade]', btn);
+      renderThumbnails();
+      renderMain();
+    });
+  });
+
+  document.getElementById('btnKatana').addEventListener('click', (e) => {
+    state.katana = !state.katana;
+    e.currentTarget.classList.toggle('active', state.katana);
+    rebuildFigure();
+  });
+
+  window.addEventListener('resize', renderMain);
+
+  // Initial synchronous build + shadow + 4-angle strip + main viewport
+  try {
+    rebuildFigure();
+  } catch (e) {
+    showErr(e && e.stack ? e.stack : String(e));
+  }
+})();
+
+</script>
+</body>
+</html>

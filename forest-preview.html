@@ -1,0 +1,1848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dark Misty Forest — Interactive 3D Environment</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #1e2228);
+  }
+  .wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .viewport {
+    position: relative; width: 100%; height: 490px;
+    border-radius: var(--radius, 10px); overflow: hidden;
+    border: 1px solid var(--border, #2b3230); background: #0d1211;
+  }
+  #forestCanvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #forestCanvas:active { cursor: grabbing; }
+  .hud-hint, .hud-stat {
+    position: absolute; bottom: 8px; font-size: 11px;
+    color: #e4ebe7; background: rgba(10,14,13,0.68); backdrop-filter: blur(4px);
+    padding: 3px 8px; border-radius: 6px; pointer-events: none;
+  }
+  .hud-hint { left: 10px; }
+  .hud-stat { right: 10px; font-family: var(--font-mono, ui-monospace, monospace); }
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 6px; padding: 6px 8px; border-radius: var(--radius, 8px);
+    border: 1px solid var(--border, #d6dae0); background: var(--card, #f7f8fa);
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  button.pill {
+    appearance: none; border: 1px solid var(--border, #cdd2d9); background: transparent;
+    color: var(--foreground, #23272e); font-size: 11px; font-weight: 500;
+    padding: 3px 8px; border-radius: 6px; cursor: pointer; line-height: 1.4;
+  }
+  button.pill:hover { background: var(--secondary, #e9ecf0); }
+  button.pill.active {
+    background: var(--primary, #1f2825); color: var(--primary-foreground, #ffffff);
+    border-color: var(--primary, #1f2825);
+  }
+  .thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .thumb-card {
+    position: relative; height: 142px; border-radius: var(--radius, 8px);
+    overflow: hidden; border: 1px solid var(--border, #2c3533); background: #0d1211;
+    cursor: pointer; padding: 0;
+  }
+  .thumb-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb-label {
+    position: absolute; left: 6px; bottom: 5px; font-size: 10px; font-weight: 600;
+    color: #e6ece9; background: rgba(10,14,13,0.72); padding: 1px 6px; border-radius: 4px;
+  }
+  #errBox {
+    display: none; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca;
+    padding: 8px 10px; border-radius: 6px; font-size: 11px; white-space: pre-wrap;
+    font-family: var(--font-mono, monospace);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="errBox"></div>
+  <div class="viewport">
+    <canvas id="forestCanvas" width="712" height="490"></canvas>
+    <div class="hud-hint">Drag to orbit · Scroll to zoom · Shift-drag to pan · WASD to walk</div>
+    <div class="hud-stat" id="statReadout">loading...</div>
+  </div>
+  <div class="controls">
+    <div class="ctrl-group">
+      <button class="pill active" data-cam="deep">Deep Woods</button>
+      <button class="pill" data-cam="trunks">Trunks (Ref 1)</button>
+      <button class="pill" data-cam="trail">Trail (Ref 2)</button>
+      <button class="pill" data-cam="canopy">Canopy</button>
+      <button class="pill" data-cam="overview">Overview</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="pill active" data-mood="mist">Deep Mist</button>
+      <button class="pill" data-mood="twilight">Twilight</button>
+      <button class="pill" data-mood="dawn">Silver Dawn</button>
+      <button class="pill active" id="btnRays">God-Rays</button>
+      <button class="pill" data-shade="1">Clay</button>
+    </div>
+  </div>
+  <div class="thumbs">
+    <button class="thumb-card" data-thumb-cam="trunks" type="button"><img id="thumbTrunks" alt="Trunks view"><span class="thumb-label">Trunks (Ref 1)</span></button>
+    <button class="thumb-card" data-thumb-cam="trail" type="button"><img id="thumbTrail" alt="Trail view"><span class="thumb-label">Trail (Ref 2)</span></button>
+    <button class="thumb-card" data-thumb-cam="canopy" type="button"><img id="thumbCanopy" alt="Canopy view"><span class="thumb-label">Canopy Arch</span></button>
+    <button class="thumb-card" data-thumb-cam="overview" type="button"><img id="thumbOver" alt="Overview"><span class="thumb-label">Overview</span></button>
+  </div>
+</div>
+<script>
+// Core 3D math, vector/matrix/quaternion utilities, and smooth sculpting helpers.
+// Shared between Bun GLB/OBJ exporters and the bundled WebGL2 browser preview.
+const PI = Math.PI;
+const TAU = Math.PI * 2;
+const DEG2RAD = Math.PI / 180;
+function clamp(x, lo, hi) {
+  return x < lo ? lo : x > hi ? hi : x;
+}
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1e-9), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function smootherstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1e-9), 0, 1);
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
+function gauss(d, sigma) {
+  const k = d / sigma;
+  return Math.exp(-0.5 * k * k);
+}
+function gauss2(dx, sx, dy, sy) {
+  const a = dx / sx;
+  const b = dy / sy;
+  return Math.exp(-0.5 * (a * a + b * b));
+}
+function wrapAngle(a) {
+  let r = a % TAU;
+  if (r > PI) r -= TAU;
+  if (r < -PI) r += TAU;
+  return r;
+}
+function angDiff(a, b) {
+  return wrapAngle(a - b);
+}
+function gaussAng(theta, center, sigma) {
+  return gauss(angDiff(theta, center), sigma);
+}
+function superEllipse(theta, rx, rz, p = 2) {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const e = 2 / p;
+  const x = Math.sign(c) * Math.pow(Math.abs(c), e) * rx;
+  const z = Math.sign(s) * Math.pow(Math.abs(s), e) * rz;
+  return [x, z];
+}
+
+// Vec3 helpers (arrays of length 3)
+const v3 = {
+  create: (x = 0, y = 0, z = 0) => [x, y, z],
+  clone: (a) => [a[0], a[1], a[2]],
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  addScaled: (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ],
+  lenSq: (a) => a[0] * a[0] + a[1] * a[1] + a[2] * a[2],
+  len: (a) => Math.hypot(a[0], a[1], a[2]),
+  norm: (a) => {
+    const l = Math.hypot(a[0], a[1], a[2]);
+    return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 1, 0];
+  },
+  lerp: (a, b, t) => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ],
+  dist: (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]),
+  transformPoint: (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  ],
+  transformDir: (m, p) => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2],
+    m[1] * p[0] + m[5] * p[1] + m[9] * p[2],
+    m[2] * p[0] + m[6] * p[1] + m[10] * p[2],
+  ],
+};
+
+// Catmull-Rom 1D & 3D spline evaluation
+function catmullRom1(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (
+    2 * p1 +
+    (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  );
+}
+function catmullRom3(p0, p1, p2, p3, t) {
+  return [
+    catmullRom1(p0[0], p1[0], p2[0], p3[0], t),
+    catmullRom1(p0[1], p1[1], p2[1], p3[1], t),
+    catmullRom1(p0[2], p1[2], p2[2], p3[2], t),
+  ];
+}
+
+// Smooth piecewise interpolation along an array of [t, val] keyframes
+function evalCurve(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  const n = keys.length;
+  if (t >= keys[n - 1][0]) return keys[n - 1][1];
+  let i = 0;
+  while (i < n - 2 && t > keys[i + 1][0]) i++;
+  const k0 = keys[Math.max(0, i - 1)];
+  const k1 = keys[i];
+  const k2 = keys[i + 1];
+  const k3 = keys[Math.min(n - 1, i + 2)];
+  const span = k2[0] - k1[0];
+  const u = span > 1e-9 ? (t - k1[0]) / span : 0;
+  return catmullRom1(k0[1], k1[1], k2[1], k3[1], u);
+}
+function evalPolyline(pts, t) {
+  const n = pts.length;
+  if (n === 1) return v3.clone(pts[0]);
+  const f = clamp(t, 0, 1) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(f));
+  const u = f - i;
+  const p0 = pts[Math.max(0, i - 1)];
+  const p1 = pts[i];
+  const p2 = pts[i + 1];
+  const p3 = pts[Math.min(n - 1, i + 2)];
+  return catmullRom3(p0, p1, p2, p3, u);
+}
+
+// Column-major 4x4 matrices (WebGL & glTF standard)
+const m4 = {
+  identity: () => new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    0, 0, 0, 1,
+  ]),
+  clone: (a) => new Float32Array(a),
+  multiply: (a, b) => {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      const b0 = b[col * 4 + 0];
+      const b1 = b[col * 4 + 1];
+      const b2 = b[col * 4 + 2];
+      const b3 = b[col * 4 + 3];
+      out[col * 4 + 0] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+      out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+      out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+    return out;
+  },
+  translation: (x, y, z) => new Float32Array([
+    1, 0, 0, 0,
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+    x, y, z, 1,
+  ]),
+  rotX: (rad) => {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return new Float32Array([
+      1, 0, 0, 0,
+      0, c, s, 0,
+      0, -s, c, 0,
+      0, 0, 0, 1,
+    ]);
+  },
+  rotY: (rad) => {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return new Float32Array([
+      c, 0, -s, 0,
+      0, 1, 0, 0,
+      s, 0, c, 0,
+      0, 0, 0, 1,
+    ]);
+  },
+  rotZ: (rad) => {
+    const c = Math.cos(rad), s = Math.sin(rad);
+    return new Float32Array([
+      c, s, 0, 0,
+      -s, c, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]);
+  },
+  trs: (pos, rotXYZ, scale = [1, 1, 1]) => {
+    const q = quat.fromEulerXYZ(rotXYZ[0], rotXYZ[1], rotXYZ[2]);
+    return m4.fromQuatPosScale(q, pos, scale);
+  },
+  fromQuatPosScale: (q, pos, s = [1, 1, 1]) => {
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    const x2 = x + x, y2 = y + y, z2 = z + z;
+    const xx = x * x2, xy = x * y2, xz = x * z2;
+    const yy = y * y2, yz = y * z2, zz = z * z2;
+    const wx = w * x2, wy = w * y2, wz = w * z2;
+    const sx = s[0], sy = s[1], sz = s[2];
+    return new Float32Array([
+      (1 - (yy + zz)) * sx, (xy + wz) * sx, (xz - wy) * sx, 0,
+      (xy - wz) * sy, (1 - (xx + zz)) * sy, (yz + wx) * sy, 0,
+      (xz + wy) * sz, (yz - wx) * sz, (1 - (xx + yy)) * sz, 0,
+      pos[0], pos[1], pos[2], 1,
+    ]);
+  },
+  perspective: (fovYRad, aspect, near, far) => {
+    const f = 1 / Math.tan(fovYRad * 0.5);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0,
+    ]);
+  },
+  ortho: (l, r, b, t, n, f) => {
+    const rl = 1 / (r - l);
+    const tb = 1 / (t - b);
+    const fn = 1 / (f - n);
+    return new Float32Array([
+      2 * rl, 0, 0, 0,
+      0, 2 * tb, 0, 0,
+      0, 0, -2 * fn, 0,
+      -(r + l) * rl, -(t + b) * tb, -(f + n) * fn, 1,
+    ]);
+  },
+  lookAt: (eye, target, up = [0, 1, 0]) => {
+    const z = v3.norm(v3.sub(eye, target));
+    let x = v3.cross(up, z);
+    if (v3.lenSq(x) < 1e-8) x = v3.cross([0, 0, 1], z);
+    x = v3.norm(x);
+    const y = v3.cross(z, x);
+    return new Float32Array([
+      x[0], y[0], z[0], 0,
+      x[1], y[1], z[1], 0,
+      x[2], y[2], z[2], 0,
+      -v3.dot(x, eye), -v3.dot(y, eye), -v3.dot(z, eye), 1,
+    ]);
+  },
+  normalMatrix3: (m) => {
+    const a00 = m[0], a01 = m[1], a02 = m[2];
+    const a10 = m[4], a11 = m[5], a12 = m[6];
+    const a20 = m[8], a21 = m[9], a22 = m[10];
+    const b01 = a22 * a11 - a12 * a21;
+    const b11 = -a22 * a10 + a12 * a20;
+    const b21 = a21 * a10 - a11 * a20;
+    let det = a00 * b01 + a01 * b11 + a02 * b21;
+    if (Math.abs(det) < 1e-12) {
+      return new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    }
+    det = 1 / det;
+    // inverse-transpose in column-major
+    return new Float32Array([
+      b01 * det,
+      b11 * det,
+      b21 * det,
+      (-a22 * a01 + a02 * a21) * det,
+      (a22 * a00 - a02 * a20) * det,
+      (-a21 * a00 + a01 * a20) * det,
+      (a12 * a01 - a02 * a11) * det,
+      (-a12 * a00 + a02 * a10) * det,
+      (a11 * a00 - a01 * a10) * det,
+    ]);
+  },
+};
+
+// Quaternions [x, y, z, w]
+const quat = {
+  identity: () => [0, 0, 0, 1],
+  multiply: (a, b) => [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ],
+  normalize: (q) => {
+    const l = Math.hypot(q[0], q[1], q[2], q[3]);
+    return l > 1e-12 ? [q[0] / l, q[1] / l, q[2] / l, q[3] / l] : [0, 0, 0, 1];
+  },
+  // Matches extrinsic Z * Y * X (i.e. apply X, then Y, then Z)
+  fromEulerXYZ: (rx, ry, rz) => {
+    const cx = Math.cos(rx * 0.5), sx = Math.sin(rx * 0.5);
+    const cy = Math.cos(ry * 0.5), sy = Math.sin(ry * 0.5);
+    const cz = Math.cos(rz * 0.5), sz = Math.sin(rz * 0.5);
+    return quat.normalize([
+      sx * cy * cz - cx * sy * sz,
+      cx * sy * cz + sx * cy * sz,
+      cx * cy * sz - sx * sy * cz,
+      cx * cy * cz + sx * sy * sz,
+    ]);
+  },
+  fromAxisAngle: (axis, rad) => {
+    const a = v3.norm(axis);
+    const s = Math.sin(rad * 0.5);
+    return [a[0] * s, a[1] * s, a[2] * s, Math.cos(rad * 0.5)];
+  },
+  fromUnitVectors: (from, to) => {
+    const a = v3.norm(from);
+    const b = v3.norm(to);
+    const d = v3.dot(a, b);
+    if (d < -0.999999) {
+      let ortho = v3.cross([1, 0, 0], a);
+      if (v3.lenSq(ortho) < 1e-6) ortho = v3.cross([0, 0, 1], a);
+      return quat.fromAxisAngle(ortho, PI);
+    }
+    const c = v3.cross(a, b);
+    return quat.normalize([c[0], c[1], c[2], 1 + d]);
+  },
+  toEulerXYZ: (q) => {
+    // Convert quaternion to matrix then extract XYZ matching rotZ*rotY*rotX
+    const m = m4.fromQuatPosScale(q, [0, 0, 0], [1, 1, 1]);
+    // m[2] = -sin(y)
+    const sy = clamp(-m[2], -1, 1);
+    const ry = Math.asin(sy);
+    let rx, rz;
+    if (Math.abs(sy) < 0.9999) {
+      rx = Math.atan2(m[6], m[10]);
+      rz = Math.atan2(m[1], m[0]);
+    } else {
+      rx = Math.atan2(-m[9], m[5]);
+      rz = 0;
+    }
+    return [rx, ry, rz];
+  },
+};
+function makeBasisFromUp(upDir, fwdHint = [0, 0, 1]) {
+  const up = v3.norm(upDir);
+  let right = v3.cross(up, fwdHint);
+  if (v3.lenSq(right) < 1e-6) right = v3.cross(up, [1, 0, 0]);
+  right = v3.norm(right);
+  const fwd = v3.norm(v3.cross(right, up));
+  return { right, fwd, up };
+}
+
+// Photorealistic procedural 3D Dark Misty Forest matching BOTH reference photos:
+// - Image 1: Massive crusty lichen-barked conifer trunks, ultra-dense horizontal dead brittle
+//   branch & fine twig lattices, feathery alpha-cutout olive-amber spruce bough (upper-left),
+//   smooth-shaded craggy wet mossy boulder (lower-right), 5 receding cold silver mist layers.
+// - Image 2: Wild sinuous gnarled ancient trees with low bifurcations overarching a sunken damp
+//   leaf-strewn trail flanked by dense lush feathery emerald ferns and mossy banks beneath a
+//   luminous pale misty skylight break pouring volumetric light shafts down through the canopy.
+const FOREST_MATERIALS = [
+  { id: 0, name: 'Bark_Conifer_Lichen', baseColor: [0.036, 0.033, 0.030], roughness: 0.88, metallic: 0.0, doubleSided: false },
+  { id: 1, name: 'Forest_Floor_Trail',  baseColor: [0.034, 0.038, 0.024], roughness: 0.84, metallic: 0.0, doubleSided: false },
+  { id: 2, name: 'Mossy_Boulder',       baseColor: [0.044, 0.046, 0.047], roughness: 0.78, metallic: 0.02, doubleSided: false },
+  { id: 3, name: 'Spruce_Needles',      baseColor: [0.032, 0.048, 0.022], roughness: 0.74, metallic: 0.0, doubleSided: true },
+  { id: 4, name: 'Canopy_Foliage',      baseColor: [0.024, 0.056, 0.026], roughness: 0.68, metallic: 0.0, doubleSided: true },
+  { id: 5, name: 'Forest_Ferns',        baseColor: [0.022, 0.078, 0.030], roughness: 0.62, metallic: 0.0, doubleSided: true },
+  { id: 6, name: 'Gnarled_Bark_Wet',    baseColor: [0.020, 0.022, 0.020], roughness: 0.74, metallic: 0.0, doubleSided: false },
+];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash2(ix, iz) {
+  const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function hash3(ix, iy, iz) {
+  const n = Math.sin(ix * 127.1 + iy * 311.7 + iz * 74.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function noise2(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = x - ix, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+  return lerp(
+    lerp(hash2(ix, iz), hash2(ix + 1, iz), ux),
+    lerp(hash2(ix, iz + 1), hash2(ix + 1, iz + 1), ux),
+    uz
+  );
+}
+function fbm2(x, z, oct = 4) {
+  let v = 0, amp = 0.5, freq = 1;
+  for (let i = 0; i < oct; i++) {
+    v += amp * (noise2(x * freq, z * freq) * 2 - 1);
+    freq *= 2.04; amp *= 0.5;
+  }
+  return v;
+}
+function noise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+  return lerp(
+    lerp(lerp(hash3(ix, iy, iz), hash3(ix + 1, iy, iz), ux), lerp(hash3(ix, iy + 1, iz), hash3(ix + 1, iy + 1, iz), ux), uy),
+    lerp(lerp(hash3(ix, iy, iz + 1), hash3(ix + 1, iy, iz + 1), ux), lerp(hash3(ix, iy + 1, iz + 1), hash3(ix + 1, iy + 1, iz + 1), ux), uy),
+    uz
+  );
+}
+function fbm3(x, y, z, oct = 3) {
+  let v = 0, amp = 0.5, freq = 1;
+  for (let i = 0; i < oct; i++) {
+    v += amp * (noise3(x * freq, y * freq, z * freq) * 2 - 1);
+    freq *= 2.08; amp *= 0.5;
+  }
+  return v;
+}
+function trailX(z) {
+  return 0.85 * Math.sin(z * 0.14) - 0.32 * Math.cos(z * 0.075);
+}
+function groundHeight(x, z) {
+  const tx = trailX(z);
+  const td = Math.abs(x - tx);
+  const trailDip = -0.28 * (1 - smoothstep(0.45, 1.85, td));
+  const bankHump = 0.28 * Math.exp(-Math.pow((td - 2.30) / 1.30, 2));
+  const rightSlope = smoothstep(-2.0, 14.0, x) * 1.25;
+  const backRise = smoothstep(4.0, -24.0, z) * 1.15;
+  const rolling = fbm2(x * 0.16, z * 0.16, 3) * 0.38 + fbm2(x * 0.55, z * 0.55, 2) * 0.09;
+  return trailDip + bankHump + rightSlope + backRise + rolling;
+}
+
+class ForestMesh {
+  constructor(name, matId) {
+    this.name = name;
+    this.matId = matId;
+    this.doubleSided = !!FOREST_MATERIALS[matId].doubleSided;
+    this.positions = [];
+    this.normals = [];
+    this.uvs = [];
+    this.ao = [];
+    this.indices = [];
+  }
+  get vertexCount() { return this.positions.length / 3; }
+  get triCount() { return this.indices.length / 3; }
+  addV(x, y, z, nx, ny, nz, u, v, ao = 1.0) {
+    const idx = this.positions.length / 3;
+    this.positions.push(x, y, z);
+    this.normals.push(nx, ny, nz);
+    this.uvs.push(u, v);
+    this.ao.push(clamp(ao, 0.08, 1.0));
+    return idx;
+  }
+  addTri(a, b, c) { this.indices.push(a, b, c); }
+  addQuad(a, b, c, d) { this.indices.push(a, b, c, a, c, d); }
+}
+
+// Organic bark-displaced spline tube with flared buttress roots
+function addBarkTube(mesh, pts, radii, segs, opts = {}) {
+  const {
+    barkAmp = 0.0,
+    barkFreq = 10.0,
+    flareLobes = 0,
+    flareAmp = 0.0,
+    aoBot = 0.42,
+    aoTop = 0.94,
+    twist = 0.0,
+    seed = 0,
+    capTop = false,
+  } = opts;
+
+  const rings = pts.length;
+  const grid = new Array(rings);
+  let prevRight = null;
+
+  for (let r = 0; r < rings; r++) {
+    const t = rings > 1 ? r / (rings - 1) : 0;
+    const p0 = pts[Math.max(0, r - 1)];
+    const p1 = pts[Math.min(rings - 1, r + 1)];
+    const tan = v3.norm(v3.sub(p1, p0));
+    let right;
+    if (!prevRight) {
+      right = makeBasisFromUp(tan, [0, 0, 1]).right;
+    } else {
+      right = v3.sub(prevRight, v3.scale(tan, v3.dot(prevRight, tan)));
+      if (v3.lenSq(right) < 1e-6) right = makeBasisFromUp(tan, [1, 0, 0]).right;
+      right = v3.norm(right);
+    }
+    prevRight = right;
+    const fwd = v3.norm(v3.cross(right, tan));
+    const radBase = radii[r];
+    const row = new Array(segs);
+
+    for (let s = 0; s < segs; s++) {
+      const th = (s / segs) * TAU + twist * t;
+      let rad = radBase;
+      if (flareLobes > 0 && t < 0.25) {
+        const ft = 1 - t / 0.25;
+        const lobe = 0.5 + 0.5 * Math.cos(th * flareLobes + seed * 5.0);
+        rad += radBase * ft * ft * (0.48 + flareAmp * Math.pow(lobe, 1.8));
+      }
+      if (barkAmp > 0) {
+        const disp = fbm3(Math.cos(th) * 2.5 + seed * 3.1, t * barkFreq, Math.sin(th) * 2.5 + seed * 1.7, 3);
+        rad = Math.max(0.004, rad + disp * barkAmp * Math.min(1.0, radBase * 4.2));
+      }
+      row[s] = [
+        pts[r][0] + (right[0] * Math.cos(th) + fwd[0] * Math.sin(th)) * rad,
+        pts[r][1] + (right[1] * Math.cos(th) + fwd[1] * Math.sin(th)) * rad,
+        pts[r][2] + (right[2] * Math.cos(th) + fwd[2] * Math.sin(th)) * rad,
+      ];
+    }
+    grid[r] = row;
+  }
+
+  const idxGrid = new Array(rings);
+  for (let r = 0; r < rings; r++) {
+    const t = rings > 1 ? r / (rings - 1) : 0;
+    const r0 = Math.max(0, r - 1), r1 = Math.min(rings - 1, r + 1);
+    const ao = lerp(aoBot, aoTop, smoothstep(0.0, 0.35, t));
+    idxGrid[r] = new Array(segs);
+    for (let s = 0; s < segs; s++) {
+      const sL = (s - 1 + segs) % segs, sR = (s + 1) % segs;
+      let n = v3.cross(v3.sub(grid[r][sR], grid[r][sL]), v3.sub(grid[r1][s], grid[r0][s]));
+      if (v3.lenSq(n) < 1e-12) n = v3.sub(grid[r][s], pts[r]);
+      n = v3.norm(n);
+      if (v3.dot(n, v3.sub(grid[r][s], pts[r])) < 0) n = v3.scale(n, -1);
+      const p = grid[r][s];
+      idxGrid[r][s] = mesh.addV(p[0], p[1], p[2], n[0], n[1], n[2], s / segs, t * 4.0, ao);
+    }
+  }
+  let flip = false;
+  if (rings > 1) {
+    const a = grid[0][0], b = grid[0][1], c = grid[1][0];
+    if (v3.dot(v3.cross(v3.sub(b, a), v3.sub(c, a)), v3.sub(a, pts[0])) < 0) flip = true;
+  }
+  for (let r = 0; r < rings - 1; r++) {
+    for (let s = 0; s < segs; s++) {
+      const s1 = (s + 1) % segs;
+      const a = idxGrid[r][s], b = idxGrid[r][s1], c = idxGrid[r + 1][s1], d = idxGrid[r + 1][s];
+      if (flip) mesh.addQuad(a, d, c, b);
+      else mesh.addQuad(a, b, c, d);
+    }
+  }
+  if (capTop && rings > 1) {
+    const top = pts[rings - 1];
+    const cIdx = mesh.addV(top[0], top[1], top[2], 0, 1, 0, 0.5, 1.0, aoTop);
+    const rr = rings - 1;
+    for (let s = 0; s < segs; s++) {
+      mesh.addTri(cIdx, idxGrid[rr][s], idxGrid[rr][(s + 1) % segs]);
+    }
+  }
+}
+
+// Curved drooping alpha-cutout-ready spruce needle spray card (u=0..1 across twig, v=0..1 base->tip)
+function addCurvedFoliageCard(mesh, basePos, dir, len, width, droop, rollAng, rng, segs = 4) {
+  const f = makeBasisFromUp(dir, [0, 1, 0]);
+  const cr = Math.cos(rollAng), sr = Math.sin(rollAng);
+  const upN = v3.norm(v3.cross(f.right, f.up));
+  const sideV = v3.norm(v3.add(v3.scale(f.right, cr), v3.scale(upN, sr)));
+  const cardN = v3.norm(v3.add(v3.scale(upN, cr), v3.scale(f.right, -sr)));
+  const prev = [];
+  for (let k = 0; k <= segs; k++) {
+    const v = k / segs;
+    const cPos = [
+      basePos[0] + f.up[0] * v * len,
+      basePos[1] + f.up[1] * v * len - v * v * len * droop,
+      basePos[2] + f.up[2] * v * len,
+    ];
+    const hw = width * 0.5;
+    const pL = v3.addScaled(cPos, sideV, -hw);
+    const pR = v3.addScaled(cPos, sideV, hw);
+    const ao = lerp(0.45, 0.98, v);
+    const n = v3.norm(v3.add(cardN, [0, 0.35, 0]));
+    const iL = mesh.addV(pL[0], pL[1], pL[2], n[0], n[1], n[2], 0, v, ao);
+    const iR = mesh.addV(pR[0], pR[1], pR[2], n[0], n[1], n[2], 1, v, ao);
+    if (k > 0) mesh.addQuad(prev[0], prev[1], iR, iL);
+    prev[0] = iL; prev[1] = iR;
+  }
+}
+
+// Multi-layered spruce spray (crossed angled curved needle cards carved by shader discard!)
+function addSpruceSpray(mesh, basePos, dir, length, width, rng) {
+  const f = makeBasisFromUp(dir, [0, 1, 0]);
+  const numSub = 5;
+  for (let i = 0; i < numSub; i++) {
+    const t = i / (numSub - 1);
+    const origin = v3.addScaled(basePos, f.up, t * length * 0.78);
+    const sgn = i % 2 === 0 ? 1 : -1;
+    const sAng = sgn * lerp(0.62, 0.28, t) + (rng() - 0.5) * 0.22;
+    const sDir = v3.norm([
+      f.up[0] * Math.cos(sAng) + f.right[0] * Math.sin(sAng),
+      f.up[1] * Math.cos(sAng) + f.right[1] * Math.sin(sAng) - lerp(0.28, 0.14, t),
+      f.up[2] * Math.cos(sAng) + f.right[2] * Math.sin(sAng),
+    ]);
+    const slen = length * lerp(0.62, 0.38, t);
+    const sw = width * lerp(0.68, 0.42, t);
+    // Emit crossed pair for lush 3D needle silhouette from every camera angle
+    addCurvedFoliageCard(mesh, origin, sDir, slen, sw, 0.26, sgn * 0.38, rng, 3);
+    addCurvedFoliageCard(mesh, origin, sDir, slen * 0.94, sw * 0.85, 0.30, -sgn * 0.85, rng, 3);
+  }
+  // Leading tip shoot
+  addCurvedFoliageCard(mesh, v3.addScaled(basePos, f.up, length * 0.65), f.up, length * 0.48, width * 0.46, 0.24, 0.2, rng, 3);
+}
+
+// Organic layered canopy leaf spray cluster (curved cards carved into overlapping ovate leaves via discard!)
+function addCanopyCluster(mesh, center, radius, count, rng) {
+  for (let i = 0; i < count; i++) {
+    const th = rng() * TAU;
+    const phi = Math.acos(2 * rng() - 1);
+    const r = radius * Math.pow(rng(), 0.55);
+    const base = [
+      center[0] + Math.sin(phi) * Math.cos(th) * r * 1.15,
+      center[1] + Math.cos(phi) * r * 0.55,
+      center[2] + Math.sin(phi) * Math.sin(th) * r * 1.15,
+    ];
+    const dir = v3.norm([Math.cos(th), (rng() - 0.5) * 0.55, Math.sin(th)]);
+    const sz = lerp(0.65, 1.15, rng());
+    addCurvedFoliageCard(mesh, base, dir, sz, sz * 0.92, 0.18, (rng() - 0.5) * 1.4, rng, 2);
+  }
+}
+
+// High-resolution smooth-shaded craggy wet basalt boulder (ZERO flat polygon facets!)
+function addCraggyRock(mesh, center, scaleXYZ, rng, detail = 3) {
+  let verts = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  let tris = [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[4,3,0],[1,3,4],[5,3,1],[0,3,5]];
+  for (let s = 0; s < detail; s++) {
+    const cache = new Map();
+    const mid = (i0, i1) => {
+      const k = i0 < i1 ? `${i0}_${i1}` : `${i1}_${i0}`;
+      if (cache.has(k)) return cache.get(k);
+      const m = v3.norm(v3.add(verts[i0], verts[i1]));
+      const idx = verts.length; verts.push(m); cache.set(k, idx); return idx;
+    };
+    const next = [];
+    for (const [a, b, c] of tris) {
+      const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+      next.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]);
+    }
+    tris = next;
+  }
+  const planes = [];
+  for (let i = 0; i < 6; i++) {
+    const th = rng() * TAU, ph = Math.acos(2 * rng() - 1);
+    planes.push({ n: [Math.sin(ph)*Math.cos(th), Math.cos(ph), Math.sin(ph)*Math.sin(th)], d: 0.72 + rng() * 0.24 });
+  }
+  const seed = rng() * 50;
+  const dispPts = verts.map((v) => {
+    let p = v3.clone(v);
+    for (const pl of planes) {
+      const dot = v3.dot(p, pl.n);
+      if (dot > pl.d) p = v3.addScaled(p, pl.n, -(dot - pl.d) * 0.68);
+    }
+    const n1 = fbm3(p[0] * 2.2 + seed, p[1] * 2.2, p[2] * 2.2, 3);
+    p = v3.scale(p, 1 + n1 * 0.22);
+    return [center[0] + p[0] * scaleXYZ[0], center[1] + p[1] * scaleXYZ[1], center[2] + p[2] * scaleXYZ[2]];
+  });
+
+  // Compute SMOOTH averaged vertex normals so rock renders with organic wet stone curves
+  const accN = verts.map(() => [0, 0, 0]);
+  for (const [a, b, c] of tris) {
+    const pa = dispPts[a], pb = dispPts[b], pc = dispPts[c];
+    let fn = v3.cross(v3.sub(pb, pa), v3.sub(pc, pa));
+    const avg = v3.scale(v3.add(v3.add(pa, pb), pc), 1 / 3);
+    if (v3.dot(fn, v3.sub(avg, center)) < 0) fn = v3.scale(fn, -1);
+    accN[a] = v3.add(accN[a], fn);
+    accN[b] = v3.add(accN[b], fn);
+    accN[c] = v3.add(accN[c], fn);
+  }
+  const baseIdx = mesh.vertexCount;
+  for (let i = 0; i < dispPts.length; i++) {
+    const p = dispPts[i];
+    const n = v3.norm(accN[i]);
+    const ao = lerp(0.28, 0.96, smoothstep(center[1] - scaleXYZ[1] * 0.85, center[1] + scaleXYZ[1] * 0.65, p[1]));
+    mesh.addV(p[0], p[1], p[2], n[0], n[1], n[2], p[0] * 0.7, p[2] * 0.7, ao);
+  }
+  for (const [a, b, c] of tris) {
+    const pa = dispPts[a], pb = dispPts[b], pc = dispPts[c];
+    const avg = v3.scale(v3.add(v3.add(pa, pb), pc), 1 / 3);
+    const fn = v3.cross(v3.sub(pb, pa), v3.sub(pc, pa));
+    if (v3.dot(fn, v3.sub(avg, center)) < 0) mesh.addTri(baseIdx + a, baseIdx + c, baseIdx + b);
+    else mesh.addTri(baseIdx + a, baseIdx + b, baseIdx + c);
+  }
+}
+
+// Arching alpha-cutout fern frond ribbon (u=0..1 across pinnae, v=0..1 base->tip; carved into 18 serrated leaflet pairs!)
+function addFernClump(mesh, basePos, scale, rng) {
+  const numFronds = 10 + Math.floor(rng() * 5);
+  const segs = 6;
+  for (let f = 0; f < numFronds; f++) {
+    const az = (f / numFronds) * TAU + (rng() - 0.5) * 0.42;
+    const len = scale * (0.72 + rng() * 0.48);
+    const width = len * (0.42 + rng() * 0.14);
+    const lift = 0.46 + rng() * 0.44;
+    const dx = Math.cos(az), dz = Math.sin(az);
+    const rx = -dz, rz = dx;
+    const prev = [];
+    for (let k = 0; k <= segs; k++) {
+      const v = k / segs;
+      const dist = v * len;
+      const y = Math.sin(v * PI * 0.86) * len * lift - v * v * len * 0.28;
+      const hw = width * 0.5;
+      const c = [basePos[0] + dx * dist, basePos[1] + y, basePos[2] + dz * dist];
+      const n = v3.norm([dx * 0.15, 0.96, dz * 0.15]);
+      const ao = lerp(0.28, 0.98, v);
+      const iL = mesh.addV(c[0] - rx * hw, c[1] + 0.02 * hw, c[2] - rz * hw, n[0], n[1], n[2], 0, v, ao);
+      const iC = mesh.addV(c[0], c[1], c[2], n[0], n[1], n[2], 0.5, v, ao * 0.86);
+      const iR = mesh.addV(c[0] + rx * hw, c[1] + 0.02 * hw, c[2] + rz * hw, n[0], n[1], n[2], 1, v, ao);
+      if (k > 0) {
+        mesh.addQuad(prev[0], prev[1], iC, iL);
+        mesh.addQuad(prev[1], prev[2], iR, iC);
+      }
+      prev[0] = iL; prev[1] = iC; prev[2] = iR;
+    }
+  }
+}
+function createDarkForest() {
+  const rng = mulberry32(20261223);
+
+  const terrain = new ForestMesh('terrain', 1);
+  const coniferTrunks = new ForestMesh('conifer_trunks', 0);
+  const gnarledTrees = new ForestMesh('gnarled_trees', 6);
+  const deadBranches = new ForestMesh('dead_branches', 6);
+  const spruceBoughs = new ForestMesh('spruce_boughs', 3);
+  const canopyFoliage = new ForestMesh('canopy_foliage', 4);
+  const mossyRocks = new ForestMesh('mossy_rocks', 2);
+  const ferns = new ForestMesh('ferns', 5);
+  const fallenWood = new ForestMesh('fallen_wood', 6);
+
+  // 1. Displaced terrain (104x104 grid covering X[-22,22], Z[-30,16])
+  const nx = 104, nz = 104;
+  const xMin = -22, xMax = 22, zMin = -30, zMax = 16;
+  const colliders = {
+    trunks: [],
+    platforms: [],
+    bounds: { minX: -19.5, maxX: 19.5, minZ: -27.5, maxZ: 13.5 },
+  };
+  const tGrid = [];
+  for (let iz = 0; iz <= nz; iz++) {
+    const z = lerp(zMin, zMax, iz / nz);
+    const row = [];
+    for (let ix = 0; ix <= nx; ix++) {
+      const x = lerp(xMin, xMax, ix / nx);
+      const y = groundHeight(x, z);
+      const eps = 0.25;
+      const n = v3.norm([groundHeight(x - eps, z) - groundHeight(x + eps, z), 2 * eps, groundHeight(x, z - eps) - groundHeight(x, z + eps)]);
+      const trailMask = clamp(smoothstep(0.45, 2.0, Math.abs(x - trailX(z))), 0, 1);
+      const ao = lerp(0.50, 0.96, trailMask) * (1 - smoothstep(-0.3, -24.0, z) * 0.14);
+      row.push(terrain.addV(x, y, z, n[0], n[1], n[2], trailMask, iz / nz, ao));
+    }
+    tGrid.push(row);
+  }
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      terrain.addQuad(tGrid[iz][ix], tGrid[iz + 1][ix], tGrid[iz + 1][ix + 1], tGrid[iz][ix + 1]);
+    }
+  }
+
+  // Ultra-intricate crooked horizontal dead branch & spidery twig lattice (Image 1!)
+  const spawnDeadLimb = (startPos, dir, len, rStart, depth = 0) => {
+    const segs = depth === 0 ? 4 : (depth === 1 ? 3 : 2);
+    const pts = [v3.clone(startPos)];
+    const rads = [rStart];
+    let cur = v3.clone(startPos);
+    let d = v3.norm(dir);
+    for (let i = 1; i <= segs; i++) {
+      const t = i / segs;
+      d = v3.norm([
+        d[0] + (rng() - 0.5) * (depth === 0 ? 0.36 : 0.48),
+        d[1] + (rng() - 0.44) * 0.30 - (depth === 0 ? 0.04 : 0.08),
+        d[2] + (rng() - 0.5) * (depth === 0 ? 0.36 : 0.48),
+      ]);
+      cur = v3.addScaled(cur, d, len / segs);
+      pts.push(cur);
+      rads.push(lerp(rStart, Math.max(0.0045, rStart * (depth === 0 ? 0.28 : 0.35)), t));
+      if (depth < 2 && i >= 1 && i < segs && rng() < (depth === 0 ? 0.85 : 0.62)) {
+        const forkDir = v3.norm([
+          d[0] + (rng() - 0.5) * 1.25,
+          d[1] + (rng() - 0.32) * 0.72,
+          d[2] + (rng() - 0.5) * 1.25,
+        ]);
+        spawnDeadLimb(cur, forkDir, len * (0.38 + rng() * 0.26), rads[i] * 0.62, depth + 1);
+      }
+    }
+    addBarkTube(deadBranches, pts, rads, depth === 0 ? 5 : 4, { aoBot: 0.38, aoTop: 0.82 });
+  };
+
+  // Rugged-barked conifer/spruce trunk
+  const addConifer = (x, z, radius, height, hero = false, extraDeadDensity = 1.0) => {
+    const gy = groundHeight(x, z);
+    colliders.trunks.push({ x, z, r: radius * 1.18 });
+    const rings = hero ? 28 : 11;
+    const segs = hero ? 20 : 9;
+    const pts = [];
+    const rads = [];
+    const leanX = (rng() - 0.5) * 0.38;
+    const leanZ = (rng() - 0.5) * 0.38;
+    const seed = rng() * 100;
+    for (let r = 0; r < rings; r++) {
+      const t = r / (rings - 1);
+      pts.push([
+        x + leanX * t + Math.sin(t * PI * 1.8 + seed) * 0.06 * t,
+        gy - 0.28 + t * (height + 0.28),
+        z + leanZ * t + Math.cos(t * PI * 1.6 + seed) * 0.06 * t,
+      ]);
+      rads.push(radius * lerp(1.0, 0.24, Math.pow(t, 0.88)));
+    }
+    addBarkTube(coniferTrunks, pts, rads, segs, {
+      barkAmp: hero ? 0.048 : 0.018, // stronger 3D ragged scaly bark silhouette!
+      barkFreq: hero ? 16.0 : 8.5,
+      flareLobes: hero ? 5 : 4,
+      flareAmp: hero ? 0.52 : 0.26,
+      aoBot: 0.36,
+      aoTop: 0.94,
+      seed,
+      capTop: true,
+    });
+
+    // Exact photographic polish: lower contrast floor slightly so mid-bark & lichen read vividly against dark crevices
+    const deadCount = Math.round((hero ? 16 + rng() * 5 : 3 + rng() * 3) * extraDeadDensity);
+    for (let b = 0; b < deadCount; b++) {
+      const t = lerp(0.06, 0.62, (b + rng() * 0.6) / deadCount);
+      const rIdx = Math.min(rings - 1, Math.floor(t * (rings - 1)));
+      const bp = pts[rIdx];
+      const ang = rng() * TAU;
+      const bDir = [Math.cos(ang), (rng() - 0.56) * 0.22, Math.sin(ang)];
+      const bLen = (hero ? 1.15 + rng() * 1.45 : 0.65 + rng() * 1.15) * lerp(1.18, 0.68, t);
+      spawnDeadLimb(bp, bDir, bLen, radius * (hero ? 0.12 : 0.11) * lerp(1.08, 0.62, t), 0);
+    }
+
+    const boughCount = hero ? 9 : 4;
+    for (let b = 0; b < boughCount; b++) {
+      const t = lerp(0.56, 0.96, b / Math.max(1, boughCount - 1));
+      const rIdx = Math.min(rings - 1, Math.floor(t * (rings - 1)));
+      const bp = pts[rIdx];
+      const ang = b * 2.399 + seed;
+      addSpruceSpray(spruceBoughs, bp, [Math.cos(ang), -0.18 + (t - 0.5) * 0.25, Math.sin(ang)],
+        lerp(2.3, 1.0, (t - 0.56) / 0.44), lerp(1.15, 0.54, (t - 0.56) / 0.44), rng);
+    }
+  };
+
+  // 2. Massive close hero spruce trio for Trunks (Ref 1) + foreground framing for Deep Woods
+  addConifer(-3.45, -1.2, 0.36, 15.2, true, 1.35);
+  addConifer(-1.92, -1.85, 0.40, 16.0, true, 1.45);
+  addConifer(-1.12, -2.55, 0.31, 15.4, true, 1.35);
+  addConifer(-4.65, 2.2, 0.34, 15.4, true, 1.25);
+  addConifer(3.25, 1.35, 0.33, 14.8, true, 1.20);
+  addConifer(2.35, -1.9, 0.31, 15.5, true, 1.25);
+  addConifer(4.35, -3.4, 0.35, 16.2, true, 1.15);
+  addConifer(-5.1, -4.8, 0.32, 15.5, true, 1.10);
+  addConifer(-2.9, -6.4, 0.27, 15.2, true, 1.15);
+  addConifer(3.2, -6.8, 0.29, 15.8, true, 1.10);
+
+  // 5-tier receding spruce forest (48 trunks across expanded X[-20,20], Z[-28,-2])
+  for (let i = 0; i < 48; i++) {
+    let x, z, tries = 0;
+    do {
+      z = lerp(-2.2, -28.0, Math.pow(rng(), 0.85));
+      x = lerp(-19.5, 19.5, rng());
+      tries++;
+    } while (tries < 20 && Math.abs(x - trailX(z)) < 1.95 && z > -16.0);
+    addConifer(x, z, lerp(0.18, 0.32, rng()), lerp(13.0, 18.0, rng()), false, z > -10 ? 0.9 : 0.55);
+  }
+
+  // 3. Wild, sinuous, crooked ancient gnarled trees with low bifurcations (Image 2!)
+  const spawnGnarledLimb = (startPos, dir, len, rStart, depth) => {
+    const segs = depth === 0 ? 7 : (depth === 1 ? 4 : 3);
+    const pts = [v3.clone(startPos)];
+    const rads = [rStart];
+    let cur = v3.clone(startPos);
+    let d = v3.norm(dir);
+    const seed = rng() * 60;
+    for (let i = 1; i <= segs; i++) {
+      const t = i / segs;
+      d = v3.norm([
+        d[0] + Math.sin(t * PI * 2.8 + seed) * 0.32 + (rng() - 0.5) * 0.22,
+        d[1] + 0.09 + (rng() - 0.45) * 0.22,
+        d[2] + Math.cos(t * PI * 2.3 + seed) * 0.24 + (rng() - 0.5) * 0.20,
+      ]);
+      cur = v3.addScaled(cur, d, len / segs);
+      pts.push(cur);
+      rads.push(lerp(rStart, Math.max(0.015, rStart * (depth === 0 ? 0.38 : 0.30)), t));
+      if (depth < 2 && i >= 2 && i < segs && rng() < (depth === 0 ? 0.65 : 0.45)) {
+        const subDir = v3.norm([
+          d[0] + (rng() - 0.5) * 1.35,
+          d[1] + 0.25 + rng() * 0.38,
+          d[2] + (rng() - 0.5) * 1.15,
+        ]);
+        spawnGnarledLimb(cur, subDir, len * (0.48 + rng() * 0.24), rads[i] * 0.62, depth + 1);
+      }
+    }
+    addBarkTube(gnarledTrees, pts, rads, depth === 0 ? 7 : 5, {
+      barkAmp: depth === 0 ? 0.026 : 0.008, barkFreq: 10.0, twist: 2.0, aoBot: 0.36, aoTop: 0.88, seed,
+    });
+    if (depth >= 1) {
+      const distGap = Math.hypot(cur[0] - 1.1, cur[2] + 12.0);
+      if (distGap > 2.4 || cur[1] < 8.5) {
+        addCanopyCluster(canopyFoliage, cur, depth === 1 ? 1.15 : 0.88, depth === 1 ? 6 : 4, rng);
+      }
+    }
+  };
+
+  const addGnarledTree = (side, zPos, leanFactor = 1.0) => {
+    const tx = trailX(zPos);
+    const x = tx + side * (1.98 + rng() * 1.48);
+    const gy = groundHeight(x, zPos);
+    const h = 8.8 + rng() * 3.8;
+    const rad = 0.24 + rng() * 0.14;
+    colliders.trunks.push({ x, z: zPos, r: rad * 1.25 });
+    const rings = 20;
+    const pts = [];
+    const rads = [];
+    const seed = rng() * 100;
+    for (let r = 0; r < rings; r++) {
+      const t = r / (rings - 1);
+      // Wild sinuous multi-bend S-curve arching over trail
+      const archIn = -side * leanFactor * (Math.pow(t, 1.32) * 2.35 + Math.sin(t * PI * 2.4 + seed) * 0.42);
+      const swayZ = Math.sin(t * PI * 2.6 + seed) * 0.48;
+      pts.push([x + archIn, gy - 0.25 + t * h, zPos + swayZ]);
+      rads.push(rad * lerp(1.0, 0.28, Math.pow(t, 0.82)));
+    }
+    addBarkTube(gnarledTrees, pts, rads, 12, {
+      barkAmp: 0.032, barkFreq: 11.0, flareLobes: 5, flareAmp: 0.60, twist: side * 2.4, aoBot: 0.34, aoTop: 0.90, seed,
+    });
+    // Dramatic low trunk bifurcation (y~1.5..2.8) mimicking ancient cloud forest Image 2!
+    const lowIdx = Math.floor(lerp(3, 6, rng()));
+    const lowDir = v3.norm([-side * (0.48 + rng() * 0.42), 0.72 + rng() * 0.25, (rng() - 0.5) * 0.65]);
+    spawnGnarledLimb(pts[lowIdx], lowDir, 3.8 + rng() * 1.8, rads[lowIdx] * 0.62, 0);
+
+    const crownCount = 3 + Math.floor(rng() * 2);
+    for (let c = 0; c < crownCount; c++) {
+      const idx = Math.floor(lerp(rings * 0.46, rings * 0.95, c / crownCount));
+      const lDir = v3.norm([-side * (0.58 + rng() * 0.45), 0.42 + rng() * 0.45, (rng() - 0.5) * 0.85]);
+      spawnGnarledLimb(pts[idx], lDir, 3.3 + rng() * 2.3, rads[idx] * 0.72, 0);
+    }
+  };
+
+  const trailTreeSpecs = [
+    [-1, 4.8, 1.18], [1, 3.9, 1.08],
+    [-1, 1.5, 1.25], [1, 0.8, 1.20],
+    [-1, -2.4, 1.10], [1, -3.1, 1.25],
+    [-1, -5.8, 1.20], [1, -6.5, 1.12],
+    [-1, -9.4, 1.05], [1, -10.1, 1.18],
+    [-1, -13.2, 1.14], [1, -13.9, 1.00],
+    [-1, -17.0, 1.08], [1, -17.8, 1.04],
+  ];
+  for (const [side, zp, lean] of trailTreeSpecs) addGnarledTree(side, zp, lean);
+
+  // 4. Feathery overhanging foreground dark-olive/amber spruce bough (upper-left corner of Deep Woods & Trunks!)
+  // Lower foreground bough stem slightly so feathery pine-needle tips grace upper-left corner cleanly
+  const boughOrigin = [-3.15, 2.55, 4.10];
+  const boughPts = [];
+  const boughRads = [];
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    boughPts.push([
+      boughOrigin[0] + 0.92 * t * 2.35,
+      boughOrigin[1] - 0.16 * t * 2.35 - t * t * 0.28,
+      boughOrigin[2] + 0.14 * t * 2.35,
+    ]);
+    boughRads.push(lerp(0.044, 0.008, t));
+  }
+  addBarkTube(deadBranches, boughPts, boughRads, 7, { aoBot: 0.48, aoTop: 0.80 });
+  for (let i = 2; i <= 8; i++) {
+    addSpruceSpray(spruceBoughs, boughPts[i], [0.76, -0.36, 0.28], lerp(1.18, 0.72, i / 8), lerp(0.76, 0.44, i / 8), rng);
+    addSpruceSpray(spruceBoughs, boughPts[i], [0.58, -0.44, -0.46], lerp(1.06, 0.62, i / 8), lerp(0.68, 0.38, i / 8), rng);
+  }
+
+  // 5. High-res smooth-shaded craggy wet mossy boulders (detail=3!)
+  const heroRocks = [
+    { x: 1.88, z: 3.30, s: [0.86, 0.60, 0.76] },
+    { x: 2.85, z: 2.40, s: [0.64, 0.44, 0.56] },
+    { x: -2.45, z: 2.55, s: [0.72, 0.48, 0.62] },
+    { x: -1.62, z: -0.95, s: [0.56, 0.38, 0.52] },
+    { x: 2.18, z: -2.2, s: [0.78, 0.52, 0.66] },
+  ];
+  for (const hr of heroRocks) {
+    const gy = groundHeight(hr.x, hr.z);
+    addCraggyRock(mossyRocks, [hr.x, gy + hr.s[1] * 0.36, hr.z], hr.s, rng, 3);
+    colliders.platforms.push({ x: hr.x, z: hr.z, r: Math.max(hr.s[0], hr.s[2]) * 0.82, topY: gy + hr.s[1] * 1.18, baseY: gy - 0.1 });
+  }
+  for (let i = 0; i < 14; i++) {
+    const z = lerp(-22.0, 8.5, rng());
+    const side = rng() < 0.5 ? -1 : 1;
+    const x = trailX(z) + side * (1.85 + rng() * 8.5);
+    const s = lerp(0.34, 0.78, rng());
+    const gy = groundHeight(x, z);
+    addCraggyRock(mossyRocks, [x, gy + s * 0.30, z], [s * 1.2, s * 0.75, s], rng, 2);
+    colliders.platforms.push({ x, z, r: s * 0.92, topY: gy + s * 0.92, baseY: gy - 0.1 });
+  }
+
+  // 6. ~75 lush alpha-cutout feathery emerald fern clumps carpeting both mossy banks
+  const fgFerns = [
+    [-1.42, 5.5, 1.15], [-2.12, 5.0, 1.32], [-1.72, 4.3, 1.08], [-2.55, 3.6, 1.25],
+    [-1.36, 3.2, 0.96], [-2.18, 2.3, 1.20], [-1.52, 1.4, 1.05], [-1.95, 0.4, 1.12],
+    [1.42, 4.7, 1.08], [1.80, 3.9, 0.95], [2.42, 3.5, 1.16], [1.58, 2.5, 1.02], [2.15, 1.2, 1.10],
+  ];
+  for (const [fx, fz, sc] of fgFerns) addFernClump(ferns, [fx, groundHeight(fx, fz) - 0.04, fz], sc, rng);
+  for (let i = 0; i < 62; i++) {
+    const z = lerp(-16.5, 5.9, rng());
+    const side = rng() < 0.56 ? -1 : 1;
+    const x = trailX(z) + side * (1.28 + Math.pow(rng(), 0.7) * 4.4);
+    addFernClump(ferns, [x, groundHeight(x, z) - 0.03, z], lerp(0.68, 1.25, rng()), rng);
+  }
+
+  // 7. Fallen mossy logs & trailside roots
+  const logSpecs = [
+    { x0: -3.2, z0: 0.4, dx: 1.8, dz: -0.9, r: 0.14 },
+    { x0: 2.2, z0: -4.2, dx: 1.9, dz: 1.2, r: 0.16 },
+    { x0: -3.6, z0: -5.8, dx: 2.1, dz: -0.6, r: 0.13 },
+    { x0: 1.8, z0: -9.5, dx: 2.2, dz: -0.8, r: 0.15 },
+    { x0: -2.9, z0: -12.4, dx: 1.7, dz: 0.9, r: 0.14 },
+    { x0: 2.6, z0: 0.2, dx: 1.6, dz: -1.1, r: 0.12 },
+  ];
+  for (const ls of logSpecs) {
+    const pts = [], rads = [];
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const lx = ls.x0 + ls.dx * t, lz = ls.z0 + ls.dz * t;
+      const ly = groundHeight(lx, lz) + ls.r * 0.42;
+      pts.push([lx, ly, lz]);
+      const lr = ls.r * lerp(1.05, 0.72, t);
+      rads.push(lr);
+      if (i % 2 === 1) {
+        colliders.platforms.push({ x: lx, z: lz, r: lr * 2.4, topY: ly + lr * 0.92, baseY: ly - lr });
+      }
+    }
+    addBarkTube(fallenWood, pts, rads, 10, { barkAmp: 0.015, aoBot: 0.32, aoTop: 0.85, capTop: true });
+  }
+
+  const meshes = [
+    terrain, coniferTrunks, gnarledTrees, deadBranches,
+    spruceBoughs, canopyFoliage, mossyRocks, ferns, fallenWood,
+  ];
+  let totalVerts = 0, totalTris = 0;
+  const bounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+  for (const m of meshes) {
+    totalVerts += m.vertexCount; totalTris += m.triCount;
+    for (let i = 0; i < m.positions.length; i += 3) {
+      const x = m.positions[i], y = m.positions[i + 1], z = m.positions[i + 2];
+      if (x < bounds.min[0]) bounds.min[0] = x; if (y < bounds.min[1]) bounds.min[1] = y; if (z < bounds.min[2]) bounds.min[2] = z;
+      if (x > bounds.max[0]) bounds.max[0] = x; if (y > bounds.max[1]) bounds.max[1] = y; if (z > bounds.max[2]) bounds.max[2] = z;
+    }
+  }
+  return { meshes, materials: FOREST_MATERIALS, colliders, bounds, stats: { groups: meshes.length, vertices: totalVerts, triangles: totalTris } };
+}
+
+
+(function () {
+  const errBox = document.getElementById('errBox');
+  function showErr(msg) {
+    errBox.textContent = msg;
+    errBox.style.display = 'block';
+    console.error(msg);
+  }
+
+  const canvas = document.getElementById('forestCanvas');
+  const gl = canvas.getContext('webgl2', {
+    antialias: true,
+    alpha: false,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance',
+  });
+  if (!gl) { showErr('WebGL2 unavailable.'); return; }
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      throw new Error('Shader error: ' + gl.getShaderInfoLog(sh));
+    }
+    return sh;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error('Link error: ' + gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  // Shared GLSL procedural foliage alpha-cutout helper (pine needles, serrated ferns, lacy canopy leaves!)
+  const ALPHA_GLSL = `
+    float aHash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+    float alphaCut(int matId, vec2 uv, vec3 wp) {
+      if (matId == 3) {
+        // Feathery spruce twig + fine angled radiating pine needles
+        float du = abs(uv.x - 0.5) * 2.0; // 0 at stem, 1 at outer edge
+        float stem = step(du, 0.055) * (1.0 - smoothstep(0.88, 1.0, uv.y));
+        float env = sin(clamp(uv.y, 0.0, 1.0) * 3.14159 * 0.92 + 0.12);
+        // Diagonal radiating needle comb (~42 deg angle)
+        float diag = uv.y * 28.0 - du * 7.2;
+        float needleIdx = floor(diag);
+        float fracN = fract(diag);
+        float jitter = aHash(vec2(needleIdx, floor(wp.x * 3.0 + wp.z * 3.0)));
+        float nLen = env * (0.68 + 0.30 * jitter);
+        float comb = step(du, nLen) * step(0.18, fracN) * step(fracN, 0.68);
+        return max(stem, comb);
+      } else if (matId == 5) {
+        // Arching bipinnate woodland fern: slender rachis + 18 pairs of serrated tapering leaflets!
+        float du = abs(uv.x - 0.5) * 2.0;
+        float stem = step(du, 0.032) * (1.0 - smoothstep(0.92, 1.0, uv.y));
+        float env = sin(pow(clamp(uv.y, 0.0, 1.0), 0.72) * 3.14159);
+        float pCoord = uv.y * 18.0 - du * 2.8;
+        float pFrac = fract(pCoord);
+        float pShape = sin(clamp(pFrac, 0.0, 1.0) * 3.14159);
+        // Serration along each leaflet
+        float serrate = 0.86 + 0.14 * sin(du * 26.0);
+        float leaflet = step(du, env * serrate) * step(0.24, pShape);
+        return max(stem, leaflet);
+      } else if (matId == 4) {
+        // Lacy cluster of 7 overlapping ovate woodland leaves per spray card
+        float hit = 0.0;
+        vec2 centers[7] = vec2[7](
+          vec2(0.50, 0.52), vec2(0.26, 0.34), vec2(0.74, 0.38),
+          vec2(0.32, 0.72), vec2(0.70, 0.70), vec2(0.50, 0.22), vec2(0.52, 0.84)
+        );
+        for (int i = 0; i < 7; i++) {
+          vec2 d = (uv - centers[i]) * vec2(3.6, 3.0);
+          float r = length(d) - 0.08 * sin(atan(d.y, d.x) * 3.0);
+          if (r < 0.62) hit = 1.0;
+        }
+        return hit;
+      }
+      return 1.0;
+    }
+  `;
+
+  // ---- RGBA8-packed 2048x2048 Shadow Map WITH Alpha Cutout! ----
+  const SHADOW_SIZE = 2048;
+  const shadowVS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=2) in vec2 aUV;
+    uniform mat4 uLightVP;
+    out vec2 vUV;
+    out vec3 vWP;
+    void main() {
+      vUV = aUV;
+      vWP = aPos;
+      gl_Position = uLightVP * vec4(aPos, 1.0);
+    }
+  `;
+  const shadowFS = `#version 300 es
+    precision highp float;
+    in vec2 vUV;
+    in vec3 vWP;
+    uniform int uMatId;
+    out vec4 fragColor;
+    ${ALPHA_GLSL}
+    void main() {
+      if (alphaCut(uMatId, vUV, vWP) < 0.5) discard;
+      const vec4 bs = vec4(1.0, 255.0, 65025.0, 16581375.0);
+      const vec4 bm = vec4(1.0/255.0, 1.0/255.0, 1.0/255.0, 0.0);
+      vec4 c = fract(gl_FragCoord.z * bs);
+      c -= c.xxyz * bm;
+      fragColor = c;
+    }
+  `;
+  const shadowProg = createProgram(shadowVS, shadowFS);
+  const shLoc = {
+    uLightVP: gl.getUniformLocation(shadowProg, 'uLightVP'),
+    uMatId: gl.getUniformLocation(shadowProg, 'uMatId'),
+  };
+
+  const shadowTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SHADOW_SIZE, SHADOW_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const shadowRB = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, shadowRB);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
+  const shadowFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadowTex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, shadowRB);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  // ---- Luminous Overcast Misty Forest Sky Dome ----
+  const skyVS = `#version 300 es
+    out vec2 vNDC;
+    void main() {
+      vec2 p = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+      vNDC = p;
+      gl_Position = vec4(p, 0.9999, 1.0);
+    }
+  `;
+  const skyFS = `#version 300 es
+    precision highp float;
+    in vec2 vNDC;
+    uniform mat4 uInvVP;
+    uniform vec3 uCamPos;
+    uniform vec3 uLightDir;
+    uniform vec3 uFogCol;
+    uniform vec3 uSkyTop;
+    uniform vec3 uGlowCol;
+    uniform float uGodRay;
+    out vec4 fragColor;
+    vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+    void main() {
+      vec4 far = uInvVP * vec4(vNDC, 1.0, 1.0);
+      vec3 rd = normalize(far.xyz / far.w - uCamPos);
+      float h = clamp(rd.y * 0.5 + 0.5, 0.0, 1.0);
+      vec3 col = mix(uFogCol * 0.88, uSkyTop, smoothstep(0.42, 0.92, h));
+      float mu = max(dot(rd, normalize(uLightDir)), 0.0);
+      float mie = pow(mu, 4.0) * 0.72 + pow(mu, 20.0) * 1.15;
+      col += uGlowCol * mie * (0.55 + 0.50 * uGodRay);
+      col = aces(col);
+      fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+    }
+  `;
+  const skyProg = createProgram(skyVS, skyFS);
+  const skyLoc = {
+    uInvVP: gl.getUniformLocation(skyProg, 'uInvVP'),
+    uCamPos: gl.getUniformLocation(skyProg, 'uCamPos'),
+    uLightDir: gl.getUniformLocation(skyProg, 'uLightDir'),
+    uFogCol: gl.getUniformLocation(skyProg, 'uFogCol'),
+    uSkyTop: gl.getUniformLocation(skyProg, 'uSkyTop'),
+    uGlowCol: gl.getUniformLocation(skyProg, 'uGlowCol'),
+    uGodRay: gl.getUniformLocation(skyProg, 'uGodRay'),
+  };
+  const skyVAO = gl.createVertexArray();
+
+  // ---- Main Procedural PBR + Alpha-Cutout + High-Contrast Fog + 12-Step IGN God-Rays ----
+  const mainVS = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec2 aUV;
+    layout(location=3) in float aAO;
+    uniform mat4 uVP;
+    uniform mat4 uLightVP;
+    out vec3 vWP;
+    out vec3 vN;
+    out vec2 vUV;
+    out float vAO;
+    out vec4 vSC;
+    void main() {
+      vWP = aPos;
+      vN = aNorm;
+      vUV = aUV;
+      vAO = aAO;
+      vSC = uLightVP * vec4(aPos, 1.0);
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const mainFS = `#version 300 es
+    precision highp float;
+
+    in vec3 vWP;
+    in vec3 vN;
+    in vec2 vUV;
+    in float vAO;
+    in vec4 vSC;
+
+    uniform int uMatId;
+    uniform int uShadeMode;
+    uniform float uGodRay;
+    uniform float uFogDensity;
+    uniform float uFogStart;
+    uniform vec3 uCamPos;
+    uniform vec3 uLightDir;
+    uniform vec3 uKeyCol;
+    uniform vec3 uFogCol;
+    uniform vec3 uGlowCol;
+    uniform vec3 uAmbCol;
+    uniform mat4 uLightVP;
+    uniform sampler2D uShadowMap;
+
+    out vec4 fragColor;
+
+    ${ALPHA_GLSL}
+
+    float hash31(vec3 p) {
+      p = fract(p * 0.1031);
+      p += dot(p, p.yzx + 33.33);
+      return fract((p.x + p.y) * p.z);
+    }
+    float n3(vec3 x) {
+      vec3 i = floor(x), f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash31(i+vec3(0,0,0)), hash31(i+vec3(1,0,0)), f.x),
+            mix(hash31(i+vec3(0,1,0)), hash31(i+vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash31(i+vec3(0,0,1)), hash31(i+vec3(1,0,1)), f.x),
+            mix(hash31(i+vec3(0,1,1)), hash31(i+vec3(1,1,1)), f.x), f.y),
+        f.z
+      );
+    }
+    float fbm(vec3 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * n3(p);
+        p = p * 2.08 + 13.7;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    float unpackD(vec4 c) {
+      return dot(c, vec4(1.0, 1.0/255.0, 65025.0/4228250625.0, 1.0/16581375.0));
+    }
+    float unpackDepth(vec4 c) {
+      return dot(c, vec4(1.0, 1.0/255.0, 1.0/65025.0, 1.0/16581375.0));
+    }
+
+    float shadowSample(vec3 wp) {
+      vec4 sc = uLightVP * vec4(wp, 1.0);
+      vec3 proj = (sc.xyz / sc.w) * 0.5 + 0.5;
+      if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
+      return (proj.z - 0.0024 <= unpackDepth(texture(uShadowMap, proj.xy))) ? 1.0 : 0.0;
+    }
+
+    float shadowPCF(vec4 sc, float bias) {
+      vec3 proj = (sc.xyz / sc.w) * 0.5 + 0.5;
+      if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) return 1.0;
+      float t = 1.0 / 2048.0, s = 0.0;
+      for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+          s += (proj.z - bias <= unpackDepth(texture(uShadowMap, proj.xy + vec2(x, y) * t * 1.4))) ? 1.0 : 0.0;
+        }
+      }
+      return s / 9.0;
+    }
+
+    // Smooth Interleaved Gradient Noise (zero blocky grid artifacts!)
+    float ign(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    }
+
+    vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+
+    void main() {
+      if (alphaCut(uMatId, vUV, vWP) < 0.5) discard;
+
+      vec3 N = normalize(vN);
+      if (!gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCamPos - vWP);
+      vec3 L = normalize(uLightDir);
+      float dist = length(uCamPos - vWP);
+
+      vec3 albedo = vec3(0.03);
+      float rough = 0.85;
+      float sss = 0.0;
+      vec3 np = vWP;
+
+      if (uShadeMode == 1) {
+        albedo = vec3(0.28, 0.29, 0.30);
+        rough = 0.72;
+      } else if (uMatId == 0) {
+        // Scaly dark wet conifer bark + crisp high-contrast silvery-sage crustose lichen specks!
+        float plate = fbm(vec3(np.x * 15.0, np.y * 2.2, np.z * 15.0));
+        float fissure = smoothstep(0.22, 0.76, plate);
+        float fine = n3(vec3(np.x * 42.0, np.y * 14.0, np.z * 42.0));
+        float lichN = fbm(vec3(np.x * 8.5, np.y * 6.5, np.z * 8.5));
+        float lichen = smoothstep(0.55, 0.70, lichN) * smoothstep(0.32, 0.76, fine);
+        float mossBase = smoothstep(1.9, 0.08, np.y) * smoothstep(0.42, 0.70, fbm(np * 3.8));
+
+        // Slight lift on bark fissure ridges + crisp crustose lichen flecks (matches Image 1 hero trunks!)
+        vec3 darkBark = vec3(0.015, 0.013, 0.012);
+        vec3 ridgeBark = vec3(0.052, 0.046, 0.041);
+        albedo = mix(darkBark, ridgeBark, fissure);
+        albedo = mix(albedo, vec3(0.28, 0.30, 0.255), lichen * 0.90);
+        albedo = mix(albedo, vec3(0.026, 0.062, 0.022), mossBase * 0.72);
+        // Screen-space derivative bump for razor-sharp bark crevices at any zoom
+        float h = fissure * 0.7 + fine * 0.3;
+        vec3 dx = dFdx(np), dy = dFdy(np);
+        vec3 r1 = cross(dy, N), r2 = cross(N, dx);
+        float det = dot(dx, r1);
+        if (abs(det) > 1e-6) {
+          vec3 surfGrad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+          N = normalize(abs(det) * N - surfGrad * 1.45);
+        }
+        rough = mix(0.90, 0.68, mossBase * 0.4 + lichen * 0.3);
+      } else if (uMatId == 1) {
+        // Sunken damp dark-brown earth + fallen wet autumn leaf specks -> lush dark emerald moss banks
+        float trailMask = vUV.x;
+        float leaf = fbm(np * 5.2);
+        float speck = n3(np * 22.0);
+        float mossN = fbm(np * 2.6 + 4.1);
+        vec3 mud = mix(vec3(0.012, 0.008, 0.005), vec3(0.052, 0.030, 0.018), smoothstep(0.42, 0.78, leaf));
+        mud += vec3(0.032, 0.018, 0.009) * smoothstep(0.72, 0.90, speck);
+        vec3 moss = mix(vec3(0.010, 0.034, 0.013), vec3(0.028, 0.088, 0.030), smoothstep(0.28, 0.78, mossN));
+        albedo = mix(mud, moss, smoothstep(0.18, 0.74, trailMask + (leaf - 0.5) * 0.30));
+        rough = mix(0.52, 0.90, trailMask);
+      } else if (uMatId == 2) {
+        // Smooth-shaded craggy wet dark basalt boulder + tufted olive-emerald moss blanket on top
+        float rockN = fbm(np * 4.8);
+        float speck = n3(np * 28.0);
+        float mossCap = smoothstep(0.36, 0.74, N.y + (rockN - 0.5) * 0.48);
+        vec3 basalt = mix(vec3(0.018, 0.019, 0.021), vec3(0.056, 0.058, 0.057), smoothstep(0.28, 0.78, rockN));
+        basalt += vec3(0.055, 0.058, 0.050) * smoothstep(0.76, 0.92, speck) * 0.48;
+        vec3 moss = mix(vec3(0.018, 0.048, 0.018), vec3(0.048, 0.095, 0.030), speck);
+        albedo = mix(basalt, moss, mossCap * 0.85);
+        float h = rockN * 0.7 + speck * 0.3;
+        vec3 dx = dFdx(np), dy = dFdy(np);
+        vec3 r1 = cross(dy, N), r2 = cross(N, dx);
+        float det = dot(dx, r1);
+        if (abs(det) > 1e-6) {
+          vec3 surfGrad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+          N = normalize(abs(det) * N - surfGrad * 1.15);
+        }
+        rough = mix(0.60, 0.90, mossCap);
+      } else if (uMatId == 3) {
+        // Dark olive-pine spruce needles with subtle warm rusty-amber tips (exact Image 1 bough color!)
+        float nf = fbm(np * 7.5);
+        float du = abs(vUV.x - 0.5) * 2.0;
+        vec3 core = vec3(0.018, 0.014, 0.009);
+        vec3 deepPine = vec3(0.018, 0.036, 0.014);
+        vec3 oliveAmber = vec3(0.098, 0.074, 0.022);
+        vec3 needleCol = mix(deepPine, oliveAmber, smoothstep(0.22, 0.88, du) * (0.45 + 0.50 * nf));
+        albedo = mix(core, needleCol, smoothstep(0.04, 0.14, du));
+        rough = 0.72;
+        sss = 0.65;
+      } else if (uMatId == 4) {
+        float lf = fbm(np * 4.2);
+        albedo = mix(vec3(0.012, 0.036, 0.016), vec3(0.038, 0.082, 0.032), lf);
+        rough = 0.68;
+        sss = 0.72;
+      } else if (uMatId == 5) {
+        // Rich dark woodland emerald fern fronds (moody, never neon)
+        float ff = fbm(np * 5.8);
+        float tip = smoothstep(0.18, 0.95, vUV.y);
+        albedo = mix(vec3(0.012, 0.048, 0.018), vec3(0.036, 0.128, 0.042), tip * (0.55 + 0.45 * ff));
+        rough = 0.60;
+        sss = 0.80;
+      } else {
+        // Deep wet obsidian-umber gnarled bark & brittle dead twigs (Image 2!)
+        float bf = fbm(vec3(np.x * 10.0, np.y * 4.0, np.z * 10.0));
+        float wetMoss = smoothstep(0.46, 0.86, N.y + (bf - 0.5) * 0.35);
+        albedo = mix(vec3(0.008, 0.009, 0.008), vec3(0.026, 0.024, 0.022), bf);
+        albedo = mix(albedo, vec3(0.020, 0.048, 0.020), wetMoss * 0.52);
+        rough = mix(0.72, 0.48, smoothstep(0.5, 0.8, bf));
+      }
+
+      float sh = shadowPCF(vSC, max(0.0028 * (1.0 - max(dot(N, L), 0.0)), 0.0012));
+      float NoL = max(dot(N, L), 0.0);
+      float NoV = max(dot(N, V), 0.0);
+      vec3 H = normalize(V + L);
+      float spec = pow(max(dot(N, H), 0.0), mix(56.0, 10.0, rough)) * (1.0 - rough) * 0.42;
+      float backLit = pow(max(dot(V, -L), 0.0), 3.0) * sss;
+
+      float hemi = N.y * 0.5 + 0.5;
+      float envScale = mix(0.28, 1.25, hemi);
+      vec3 envAmb = uAmbCol * envScale;
+      float ao = mix(0.18, 1.0, clamp(vAO, 0.0, 1.0));
+
+      vec3 col = albedo * envAmb * ao;
+      col += (albedo * NoL + vec3(spec) * NoL) * uKeyCol * mix(0.12, 1.0, sh);
+      col += albedo * vec3(1.18, 1.44, 0.94) * backLit * (0.45 + 0.55 * sh) * 1.05;
+
+      // Crisp wet rim edge separating near-black foreground trunks & twigs from silver mist
+      float rim = pow(1.0 - NoV, 3.4) * (0.18 + 0.60 * max(dot(V, L), 0.0));
+      col += uGlowCol * rim * (1.0 - rough * 0.50) * 0.44 * ao;
+
+      // High-contrast depth fog starting past foreground so hero dark silhouettes stay razor sharp!
+      float fogDist = max(0.0, dist - uFogStart);
+      float heightFactor = exp(-max(0.0, vWP.y + 0.2) * 0.24);
+      float fogAmt = 1.0 - exp(-fogDist * (uFogDensity * (1.0 + 0.62 * heightFactor)));
+      fogAmt = clamp(fogAmt, 0.0, 0.95);
+      float mu = max(dot(-V, L), 0.0);
+      float mie = pow(mu, 4.0) * 0.68 + pow(mu, 16.0) * 0.80;
+      vec3 fogColor = mix(uFogCol, uGlowCol, clamp(mie * 0.85, 0.0, 0.92));
+      col = mix(col, fogColor, fogAmt);
+
+      // 12-step silky Interleaved Gradient Noise volumetric shadow-map god-rays
+      if (uGodRay > 0.01) {
+        float marchDist = min(dist, 24.0);
+        float jitter = ign(gl_FragCoord.xy);
+        float rayAccum = 0.0;
+        vec3 stepVec = (-V) * (marchDist / 12.0);
+        vec3 p = uCamPos + stepVec * jitter;
+        for (int i = 0; i < 12; i++) {
+          float lit = shadowSample(p);
+          float hFade = exp(-max(0.0, p.y - 1.5) * 0.12);
+          rayAccum += lit * hFade;
+          p += stepVec;
+        }
+        float phase = 0.28 + 0.72 * pow(mu, 3.0);
+        col += uGlowCol * (rayAccum / 12.0) * (marchDist / 24.0) * phase * uGodRay * 0.34;
+      }
+
+      col = aces(col * 0.98);
+      fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+    }
+  `;
+  const mainProg = createProgram(mainVS, mainFS);
+  const mLoc = {
+    uVP: gl.getUniformLocation(mainProg, 'uVP'),
+    uLightVP: gl.getUniformLocation(mainProg, 'uLightVP'),
+    uMatId: gl.getUniformLocation(mainProg, 'uMatId'),
+    uShadeMode: gl.getUniformLocation(mainProg, 'uShadeMode'),
+    uGodRay: gl.getUniformLocation(mainProg, 'uGodRay'),
+    uFogDensity: gl.getUniformLocation(mainProg, 'uFogDensity'),
+    uFogStart: gl.getUniformLocation(mainProg, 'uFogStart'),
+    uCamPos: gl.getUniformLocation(mainProg, 'uCamPos'),
+    uLightDir: gl.getUniformLocation(mainProg, 'uLightDir'),
+    uKeyCol: gl.getUniformLocation(mainProg, 'uKeyCol'),
+    uFogCol: gl.getUniformLocation(mainProg, 'uFogCol'),
+    uGlowCol: gl.getUniformLocation(mainProg, 'uGlowCol'),
+    uAmbCol: gl.getUniformLocation(mainProg, 'uAmbCol'),
+    uShadowMap: gl.getUniformLocation(mainProg, 'uShadowMap'),
+  };
+
+  // ---- Build Scene & Upload GPU VAOs ----
+  const scene = createDarkForest();
+  const gpuMeshes = scene.meshes.map((m) => {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const makeBuf = (arr, loc, comps) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+    };
+    makeBuf(m.positions, 0, 3);
+    makeBuf(m.normals, 1, 3);
+    makeBuf(m.uvs, 2, 2);
+    makeBuf(m.ao, 3, 1);
+    const u32 = m.vertexCount > 65535;
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, u32 ? new Uint32Array(m.indices) : new Uint16Array(m.indices), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { name: m.name, matId: m.matId, doubleSided: m.doubleSided, vao, idxBuf, count: m.indices.length, idxType: u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+  });
+
+  // High-contrast atmospheric mood presets
+  const MOODS = {
+    mist: {
+      fogCol: [0.22, 0.25, 0.245],
+      skyTop: [0.58, 0.64, 0.62],
+      glowCol: [0.88, 0.94, 0.91],
+      keyCol: [2.05, 2.15, 2.08],
+      ambCol: [0.16, 0.20, 0.19],
+      fogDensity: 0.095,
+      fogStart: 3.2,
+    },
+    twilight: {
+      fogCol: [0.06, 0.09, 0.13],
+      skyTop: [0.16, 0.22, 0.30],
+      glowCol: [0.36, 0.50, 0.66],
+      keyCol: [1.15, 1.38, 1.75],
+      ambCol: [0.10, 0.14, 0.22],
+      fogDensity: 0.105,
+      fogStart: 2.8,
+    },
+    dawn: {
+      fogCol: [0.30, 0.31, 0.29],
+      skyTop: [0.68, 0.70, 0.64],
+      glowCol: [1.05, 0.98, 0.84],
+      keyCol: [2.45, 2.28, 1.98],
+      ambCol: [0.22, 0.24, 0.21],
+      fogDensity: 0.082,
+      fogStart: 3.5,
+    },
+  };
+
+  // Exact photographic camera presets matching BOTH reference images
+  const CAM_PRESETS = {
+    deep:     { eye: [0.18, 1.50, 7.2],   target: [-0.25, 2.35, -6.2], fov: 42 },
+    trunks:   { eye: [0.42, 2.10, 4.9],   target: [-2.18, 2.50, -2.0], fov: 33 },
+    trail:    { eye: [0.22, 1.15, 6.2],   target: [-0.15, 3.25, -9.8], fov: 48 },
+    canopy:   { eye: [0.05, 1.55, 3.8],   target: [0.85, 10.2, -9.2],  fov: 54 },
+    overview: { eye: [9.4, 8.8, 12.2],    target: [-0.4, 2.6, -5.2],   fov: 44 },
+  };
+
+  const lightEye = [5.5, 22.0, -14.0];
+  const lightTarget = [0.0, 2.0, -4.0];
+  const lightDir = v3.norm(v3.sub(lightEye, lightTarget));
+  const lightVP = m4.multiply(
+    m4.ortho(-14, 14, -14, 14, 2, 46),
+    m4.lookAt(lightEye, lightTarget, [0, 1, 0])
+  );
+
+  // Build shadow map with alpha cutout!
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+  gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+  gl.clearColor(1, 1, 1, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.disable(gl.CULL_FACE);
+  gl.useProgram(shadowProg);
+  gl.uniformMatrix4fv(shLoc.uLightVP, false, lightVP);
+  for (const g of gpuMeshes) {
+    gl.uniform1i(shLoc.uMatId, g.matId);
+    gl.bindVertexArray(g.vao);
+    gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+  }
+  gl.bindVertexArray(null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  let state = {
+    cam: 'deep', mood: 'mist', godRay: 1.0, shade: 0,
+    eye: CAM_PRESETS.deep.eye.slice(), target: CAM_PRESETS.deep.target.slice(), fov: CAM_PRESETS.deep.fov,
+  };
+
+  function invertMat4(m) {
+    const out = new Float32Array(16);
+    const a00=m[0],a01=m[1],a02=m[2],a03=m[3],a10=m[4],a11=m[5],a12=m[6],a13=m[7];
+    const a20=m[8],a21=m[9],a22=m[10],a23=m[11],a30=m[12],a31=m[13],a32=m[14],a33=m[15];
+    const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10;
+    const b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12;
+    const b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30;
+    const b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+    let det = b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+    if (Math.abs(det) < 1e-12) return m4.identity();
+    det = 1/det;
+    out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+    out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+    out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+    out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+    out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+    out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+    out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+    out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+    return out;
+  }
+
+  function renderView(w, h, eye, target, fov, shadeOverride = null) {
+    const mood = MOODS[state.mood];
+    const vp = m4.multiply(m4.perspective(fov * DEG2RAD, w / h, 0.12, 85), m4.lookAt(eye, target, [0, 1, 0]));
+    const invVP = invertMat4(vp);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(mood.fogCol[0], mood.fogCol[1], mood.fogCol[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+    gl.useProgram(skyProg);
+    gl.uniformMatrix4fv(skyLoc.uInvVP, false, invVP);
+    gl.uniform3fv(skyLoc.uCamPos, eye);
+    gl.uniform3fv(skyLoc.uLightDir, lightDir);
+    gl.uniform3fv(skyLoc.uFogCol, mood.fogCol);
+    gl.uniform3fv(skyLoc.uSkyTop, mood.skyTop);
+    gl.uniform3fv(skyLoc.uGlowCol, mood.glowCol);
+    gl.uniform1f(skyLoc.uGodRay, state.godRay);
+    gl.bindVertexArray(skyVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(mainProg);
+    gl.uniformMatrix4fv(mLoc.uVP, false, vp);
+    gl.uniformMatrix4fv(mLoc.uLightVP, false, lightVP);
+    gl.uniform1i(mLoc.uShadeMode, shadeOverride !== null ? shadeOverride : state.shade);
+    gl.uniform1f(mLoc.uGodRay, state.godRay);
+    gl.uniform1f(mLoc.uFogDensity, mood.fogDensity);
+    gl.uniform1f(mLoc.uFogStart, mood.fogStart);
+    gl.uniform3fv(mLoc.uCamPos, eye);
+    gl.uniform3fv(mLoc.uLightDir, lightDir);
+    gl.uniform3fv(mLoc.uKeyCol, mood.keyCol);
+    gl.uniform3fv(mLoc.uFogCol, mood.fogCol);
+    gl.uniform3fv(mLoc.uGlowCol, mood.glowCol);
+    gl.uniform3fv(mLoc.uAmbCol, mood.ambCol);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+    gl.uniform1i(mLoc.uShadowMap, 0);
+
+    for (const g of gpuMeshes) {
+      if (g.doubleSided) gl.disable(gl.CULL_FACE);
+      else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+      gl.uniform1i(mLoc.uMatId, g.matId);
+      gl.bindVertexArray(g.vao);
+      gl.drawElements(gl.TRIANGLES, g.count, g.idxType, 0);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  function sizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect();
+    const w = Math.max(300, Math.round(r.width * dpr));
+    const h = Math.max(260, Math.round(r.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+  function renderMain() { sizeCanvas(); renderView(canvas.width, canvas.height, state.eye, state.target, state.fov); }
+  function renderThumbs() {
+    const tw = 240, th = 190, pw = canvas.width, ph = canvas.height;
+    canvas.width = tw; canvas.height = th;
+    for (const [id, p] of [['thumbTrunks', CAM_PRESETS.trunks], ['thumbTrail', CAM_PRESETS.trail], ['thumbCanopy', CAM_PRESETS.canopy], ['thumbOver', CAM_PRESETS.overview]]) {
+      renderView(tw, th, p.eye, p.target, p.fov, state.shade === 1 ? 1 : 0);
+      const el = document.getElementById(id); if (el) el.src = canvas.toDataURL('image/png');
+    }
+    canvas.width = pw; canvas.height = ph;
+  }
+
+  let dragging = false, panMode = false, lx = 0, ly = 0;
+  canvas.addEventListener('pointerdown', (e) => { dragging = true; panMode = e.shiftKey || e.button === 2; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    const off = v3.sub(state.eye, state.target);
+    if (panMode) {
+      const fwd = v3.norm(v3.sub(state.target, state.eye));
+      const right = v3.norm(v3.cross(fwd, [0, 1, 0]));
+      const shift = v3.add(v3.scale(right, -dx * 0.014), [0, dy * 0.014, 0]);
+      state.eye = v3.add(state.eye, shift); state.target = v3.add(state.target, shift);
+    } else {
+      const r = v3.len(off);
+      const az = Math.atan2(off[0], off[2]) - dx * 0.006;
+      const el = clamp(Math.asin(clamp(off[1] / r, -0.99, 0.99)) + dy * 0.005, -0.45, 1.35);
+      state.eye = [state.target[0] + Math.sin(az)*Math.cos(el)*r, state.target[1] + Math.sin(el)*r, state.target[2] + Math.cos(az)*Math.cos(el)*r];
+    }
+    renderMain();
+  });
+  canvas.addEventListener('pointerup', () => { dragging = false; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const fwd = v3.norm(v3.sub(state.target, state.eye));
+    state.eye = v3.addScaled(state.eye, fwd, -clamp(e.deltaY * 0.008, -1.5, 1.5));
+    renderMain();
+  }, { passive: false });
+
+  function applyCam(key) {
+    const p = CAM_PRESETS[key]; if (!p) return;
+    state.cam = key; state.eye = p.eye.slice(); state.target = p.target.slice(); state.fov = p.fov;
+    document.querySelectorAll('[data-cam]').forEach((b) => b.classList.toggle('active', b.dataset.cam === key));
+    renderMain();
+  }
+  document.querySelectorAll('[data-cam]').forEach((b) => b.addEventListener('click', () => applyCam(b.dataset.cam)));
+  document.querySelectorAll('.thumb-card').forEach((c) => c.addEventListener('click', () => applyCam(c.dataset.thumbCam)));
+  document.querySelectorAll('[data-mood]').forEach((b) => b.addEventListener('click', () => {
+    state.mood = b.dataset.mood;
+    document.querySelectorAll('[data-mood]').forEach((x) => x.classList.toggle('active', x === b));
+    renderThumbs(); renderMain();
+  }));
+  document.getElementById('btnRays').addEventListener('click', (e) => {
+    state.godRay = state.godRay > 0.5 ? 0.0 : 1.0;
+    e.currentTarget.classList.toggle('active', state.godRay > 0.5);
+    renderThumbs(); renderMain();
+  });
+  document.querySelectorAll('[data-shade]').forEach((b) => b.addEventListener('click', () => {
+    state.shade = state.shade === 1 ? 0 : 1;
+    b.classList.toggle('active', state.shade === 1);
+    renderThumbs(); renderMain();
+  }));
+  window.addEventListener('keydown', (e) => {
+    const fwd = v3.norm([state.target[0] - state.eye[0], 0, state.target[2] - state.eye[2]]);
+    const right = v3.norm(v3.cross(fwd, [0, 1, 0]));
+    let move = [0, 0, 0];
+    if (e.key === 'w' || e.key === 'ArrowUp') move = v3.scale(fwd, 0.55);
+    if (e.key === 's' || e.key === 'ArrowDown') move = v3.scale(fwd, -0.55);
+    if (e.key === 'a' || e.key === 'ArrowLeft') move = v3.scale(right, -0.55);
+    if (e.key === 'd' || e.key === 'ArrowRight') move = v3.scale(right, 0.55);
+    if (v3.lenSq(move) > 0) { state.eye = v3.add(state.eye, move); state.target = v3.add(state.target, move); renderMain(); }
+  });
+  window.addEventListener('resize', renderMain);
+
+  document.getElementById('statReadout').textContent =
+    scene.stats.groups + ' groups · ' + scene.stats.triangles.toLocaleString() + ' tris';
+  try { renderThumbs(); renderMain(); } catch (e) { showErr(e && e.stack ? e.stack : String(e)); }
+})();
+
+</script>
+</body>
+</html>
